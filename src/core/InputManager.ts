@@ -11,13 +11,16 @@ export interface InputSnapshot {
   toggleBagQueued: boolean;
 }
 
-interface StickState {
+export interface StickVisualState {
   pointerId: number | null;
   originX: number;
   originY: number;
   dx: number;
   dy: number;
   active: boolean;
+  hasAimed: boolean;
+  lastDirX: number;
+  lastDirY: number;
 }
 
 export class InputManager {
@@ -31,27 +34,33 @@ export class InputManager {
   private reloadQueued = false;
   private toggleBagQueued = false;
 
-  private moveStick: StickState = {
+  private moveStick: StickVisualState = {
     pointerId: null,
     originX: 0,
     originY: 0,
     dx: 0,
     dy: 0,
     active: false,
+    hasAimed: false,
+    lastDirX: 0,
+    lastDirY: -1,
   };
 
-  private aimStick: StickState = {
+  private aimStick: StickVisualState = {
     pointerId: null,
     originX: 0,
     originY: 0,
     dx: 0,
     dy: 0,
     active: false,
+    hasAimed: false,
+    lastDirX: 0,
+    lastDirY: -1,
   };
 
-  private readonly stickMaxRadius = 48;
+  private readonly stickMaxRadius = 58;
   private aimTransform: ((clientX: number, clientY: number) => Vec2) | null = null;
-  private onStickVisual?: (move: StickState, aim: StickState) => void;
+  private onStickVisual?: (move: StickVisualState, aim: StickVisualState) => void;
   private onToggleBagShortcut?: () => void;
 
   private boundKeyDown: (e: KeyboardEvent) => void;
@@ -72,7 +81,7 @@ export class InputManager {
 
   attach(
     aimTransform: (clientX: number, clientY: number) => Vec2,
-    onStickVisual?: (move: StickState, aim: StickState) => void,
+    onStickVisual?: (move: StickVisualState, aim: StickVisualState) => void,
     onToggleBagShortcut?: () => void
   ): void {
     this.aimTransform = aimTransform;
@@ -112,74 +121,75 @@ export class InputManager {
     this.aimStick.active = false;
     this.aimStick.dx = 0;
     this.aimStick.dy = 0;
+    this.aimStick.hasAimed = false;
     this.notifyStickVisual();
   }
 
-  bindMoveStickZone(el: HTMLElement): void {
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (this.moveStick.pointerId !== null) return;
-      el.setPointerCapture(e.pointerId);
-      const rect = el.getBoundingClientRect();
-      this.moveStick.pointerId = e.pointerId;
-      this.moveStick.originX = rect.left + rect.width / 2;
-      this.moveStick.originY = rect.top + rect.height / 2;
-      this.moveStick.active = true;
-      this.updateStickDelta(this.moveStick, e.clientX, e.clientY);
-      this.notifyStickVisual();
-    });
-    el.addEventListener('pointermove', (e) => {
-      if (this.moveStick.pointerId !== e.pointerId) return;
-      e.preventDefault();
-      e.stopPropagation();
-      this.updateStickDelta(this.moveStick, e.clientX, e.clientY);
-      this.notifyStickVisual();
-    });
-    const endStick = (e: PointerEvent) => {
-      if (this.moveStick.pointerId !== e.pointerId) return;
-      e.stopPropagation();
-      this.moveStick.pointerId = null;
-      this.moveStick.active = false;
-      this.moveStick.dx = 0;
-      this.moveStick.dy = 0;
-      this.notifyStickVisual();
-    };
-    el.addEventListener('pointerup', endStick);
-    el.addEventListener('pointercancel', endStick);
-  }
+  /**
+   * Binds a floating Punicon zone covering an entire screen half (left = move, right = aim & fire).
+   * Touch/pen anywhere in the zone spawns a floating elastic Punicon at the exact contact point.
+   * Mouse dragging still works if started directly on the resting guide element (PC mouse battlefield click keeps aiming/firing normally).
+   */
+  bindFloatingPuniconZone(
+    el: HTMLElement,
+    side: 'move' | 'aim',
+    toLogical: (clientX: number, clientY: number) => Vec2
+  ): void {
+    const stick = side === 'move' ? this.moveStick : this.aimStick;
 
-  bindAimStickZone(el: HTMLElement): void {
     el.addEventListener('pointerdown', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-ui-block="true"]')) return;
+
+      // Allow mouse drag only when started on the resting guide ring; otherwise let PC mouse aim/fire work
+      const isGuide = Boolean(target?.closest('.punicon-rest-guide'));
+      if (e.pointerType === 'mouse' && !isGuide) return;
+
       e.preventDefault();
       e.stopPropagation();
-      if (this.aimStick.pointerId !== null) return;
-      el.setPointerCapture(e.pointerId);
-      const rect = el.getBoundingClientRect();
-      this.aimStick.pointerId = e.pointerId;
-      this.aimStick.originX = rect.left + rect.width / 2;
-      this.aimStick.originY = rect.top + rect.height / 2;
-      this.aimStick.active = true;
-      this.mouseActive = false;
-      this.updateStickDelta(this.aimStick, e.clientX, e.clientY);
+      if (stick.pointerId !== null) return;
+
+      const lp = toLogical(e.clientX, e.clientY);
+      stick.pointerId = e.pointerId;
+      stick.originX = lp.x;
+      stick.originY = lp.y;
+      stick.dx = 0;
+      stick.dy = 0;
+      stick.active = true;
+      stick.hasAimed = false;
+
+      if (side === 'aim') {
+        this.mouseActive = false;
+      }
+
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failure on synthetic events
+      }
       this.notifyStickVisual();
     });
+
     el.addEventListener('pointermove', (e) => {
-      if (this.aimStick.pointerId !== e.pointerId) return;
+      if (stick.pointerId !== e.pointerId) return;
       e.preventDefault();
       e.stopPropagation();
-      this.updateStickDelta(this.aimStick, e.clientX, e.clientY);
+      const lp = toLogical(e.clientX, e.clientY);
+      this.updateStickDelta(stick, lp.x, lp.y);
       this.notifyStickVisual();
     });
+
     const endStick = (e: PointerEvent) => {
-      if (this.aimStick.pointerId !== e.pointerId) return;
+      if (stick.pointerId !== e.pointerId) return;
       e.stopPropagation();
-      this.aimStick.pointerId = null;
-      this.aimStick.active = false;
-      this.aimStick.dx = 0;
-      this.aimStick.dy = 0;
+      stick.pointerId = null;
+      stick.active = false;
+      stick.dx = 0;
+      stick.dy = 0;
+      stick.hasAimed = false;
       this.notifyStickVisual();
     };
+
     el.addEventListener('pointerup', endStick);
     el.addEventListener('pointercancel', endStick);
   }
@@ -192,9 +202,9 @@ export class InputManager {
     this.reloadQueued = true;
   }
 
-  private updateStickDelta(stick: StickState, clientX: number, clientY: number): void {
-    const rawX = clientX - stick.originX;
-    const rawY = clientY - stick.originY;
+  private updateStickDelta(stick: StickVisualState, lx: number, ly: number): void {
+    const rawX = lx - stick.originX;
+    const rawY = ly - stick.originY;
     const dist = Math.hypot(rawX, rawY);
     if (dist > this.stickMaxRadius) {
       stick.dx = (rawX / dist) * this.stickMaxRadius;
@@ -202,6 +212,11 @@ export class InputManager {
     } else {
       stick.dx = rawX;
       stick.dy = rawY;
+    }
+    if (dist > 6) {
+      stick.hasAimed = true;
+      stick.lastDirX = rawX / dist;
+      stick.lastDirY = rawY / dist;
     }
   }
 
@@ -246,6 +261,7 @@ export class InputManager {
     if (e.pointerType !== 'mouse') return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('[data-ui-block="true"]')) return;
+    if (target?.closest('.punicon-rest-guide')) return;
     this.mouseClientX = e.clientX;
     this.mouseClientY = e.clientY;
     this.mouseActive = true;
@@ -290,8 +306,11 @@ export class InputManager {
 
     if (this.aimStick.active) {
       const mag = Math.hypot(this.aimStick.dx, this.aimStick.dy);
-      if (mag > 8) {
+      if (mag > 6) {
         aimDir = { x: this.aimStick.dx / mag, y: this.aimStick.dy / mag };
+        firing = true;
+      } else if (this.aimStick.hasAimed) {
+        aimDir = { x: this.aimStick.lastDirX, y: this.aimStick.lastDirY };
         firing = true;
       }
     } else if (this.mouseActive && this.aimTransform) {

@@ -1,4 +1,4 @@
-export type SceneId = 'title' | 'tokyo-map' | 'raid' | 'result';
+export type SceneId = 'title' | 'base' | 'tokyo-map' | 'raid' | 'result';
 
 export type ItemTier = 'white' | 'green' | 'blue' | 'purple' | 'gold';
 
@@ -30,6 +30,51 @@ export interface AppraisedItem {
   valueYen: number;
   description: string;
   savedViaFulton: boolean;
+}
+
+export type VestId = 'none' | 'fulton_2' | 'fulton_3';
+
+export type EquippedMods = Record<WeaponModSlot, string | null>;
+
+export type FacilityId = 'stash' | 'antenna' | 'workbench' | 'fultonPort';
+
+export type FacilityLevels = Record<FacilityId, number>;
+
+export interface PlayerStatsSummary {
+  totalKills: number;
+  eliteKills: number;
+  cratesBroken: number;
+  extractions: number;
+  raidsPlayed: number;
+}
+
+export interface PlayerProfile {
+  version: 1;
+  yen: number;
+  scrap: number;
+  equippedVest: VestId;
+  equippedMods: EquippedMods;
+  stash: AppraisedItem[];
+  facilities: FacilityLevels;
+  stats: PlayerStatsSummary;
+  claimedTasks: string[];
+}
+
+export interface WeaponComputedStats {
+  damage: number;
+  bulletSpeed: number;
+  bulletRange: number;
+  fireIntervalSec: number;
+  magazineSize: number;
+  reloadTimeSec: number;
+  pierceBonus: number;
+  lightRange: number;
+  lightHalfAngle: number;
+  initialSubAmmo: number;
+  grenadeBlastRadius: number;
+  grenadeDamage: number;
+  safetyPocketCapacity: number;
+  sellBonusMultiplier: number;
 }
 
 export type BuffId =

@@ -48,11 +48,16 @@ export class LootSystem {
   drops: GroundDrop[] = [];
   bag: UnidentifiedLoot[] = [];
   safetyPocket: UnidentifiedLoot[] = [];
+  safetyPocketCapacity: number;
   autoPocketPurplePlus = true;
   cratesBroken = 0;
 
   private dropCounter = 1;
   private crateCounter = 1;
+
+  constructor(safetyPocketCapacity = SAFETY_POCKET_CAPACITY) {
+    this.safetyPocketCapacity = Math.max(0, safetyPocketCapacity);
+  }
 
   loadSpawns(spawns: CrateSpawn[]): void {
     this.crates = spawns.map((s) => ({
@@ -192,7 +197,7 @@ export class LootSystem {
         (this.autoPocketPurplePlus &&
           d.loot &&
           TIER_META[d.loot.tier].rank >= TIER_META.purple.rank &&
-          this.safetyPocket.length < SAFETY_POCKET_CAPACITY);
+          this.safetyPocket.length < this.safetyPocketCapacity);
 
       if (!canStoreLoot) {
         if (dist < AUTO_PICKUP_RADIUS) {
@@ -232,7 +237,7 @@ export class LootSystem {
     if (
       this.autoPocketPurplePlus &&
       isPurpleOrHigher &&
-      this.safetyPocket.length < SAFETY_POCKET_CAPACITY
+      this.safetyPocket.length < this.safetyPocketCapacity
     ) {
       item.inSafetyPocket = true;
       this.safetyPocket.push(item);
@@ -247,7 +252,7 @@ export class LootSystem {
   }
 
   moveToSafetyPocket(uid: string): boolean {
-    if (this.safetyPocket.length >= SAFETY_POCKET_CAPACITY) return false;
+    if (this.safetyPocket.length >= this.safetyPocketCapacity) return false;
     const idx = this.bag.findIndex((i) => i.uid === uid);
     if (idx < 0) return false;
     const [item] = this.bag.splice(idx, 1);

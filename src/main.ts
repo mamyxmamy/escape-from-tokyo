@@ -1,6 +1,7 @@
 import './styles/base.css';
 import './styles/pwa.css';
 import './styles/title.css';
+import './styles/base-menu.css';
 import './styles/tokyo-map.css';
 import './styles/hud.css';
 import './styles/result.css';

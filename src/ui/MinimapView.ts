@@ -16,7 +16,7 @@ export class MinimapView {
 
     this.element.innerHTML = `
       <div class="minimap-frame">
-        <canvas class="minimap-canvas" width="158" height="158"></canvas>
+        <canvas class="minimap-canvas" width="196" height="196"></canvas>
       </div>
       <div class="radio-ping-row">
         <button class="radio-ping-btn radio-ping-btn--rally" data-ping="rally" type="button">集合</button>
@@ -31,6 +31,9 @@ export class MinimapView {
     this.ctx = ctx;
 
     this.element.querySelectorAll<HTMLButtonElement>('.radio-ping-btn').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
       btn.addEventListener('click', () => {
         soundManager.unlock();
         const type = btn.dataset.ping as RadioPingType;
@@ -41,8 +44,8 @@ export class MinimapView {
 
   update(world: RaidWorld, time: number): void {
     const ctx = this.ctx;
-    const W = 158;
-    const H = 158;
+    const W = 196;
+    const H = 196;
     const sx = W / world.map.width;
     const sy = H / world.map.height;
 

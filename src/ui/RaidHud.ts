@@ -1,8 +1,8 @@
 import { soundManager } from '../audio/SoundManager';
-import type { InputManager } from '../core/InputManager';
+import type { InputManager, StickVisualState } from '../core/InputManager';
 import { viewportManager } from '../core/ViewportManager';
 import type { RaidWorld } from '../game/RaidWorld';
-import { MAGAZINE_SIZE, RELOAD_TIME_SEC } from '../shared/constants';
+import type { Vec2 } from '../shared/types';
 import { BagModal } from './BagModal';
 import { BuffSelectBar } from './BuffSelectBar';
 import { DevPanel } from './DevPanel';
@@ -29,105 +29,139 @@ export class RaidHud {
   private announcementEl: HTMLElement;
   private subBadgeEl: HTMLElement;
   private bagBadgeEl: HTMLElement;
-  private moveKnobEl: HTMLElement;
-  private aimKnobEl: HTMLElement;
+  private bagSubLabelEl: HTMLElement;
   private downedCtaEl: HTMLElement;
   private downedTimerEl: HTMLElement;
   private shockwaveBtnEl: HTMLButtonElement;
 
+  private movePuniconEl: HTMLElement;
+  private moveKnobEl: HTMLElement;
+  private moveStemEl: HTMLElement;
+  private moveRestEl: HTMLElement;
+
+  private aimPuniconEl: HTMLElement;
+  private aimKnobEl: HTMLElement;
+  private aimStemEl: HTMLElement;
+  private aimRestEl: HTMLElement;
+
   constructor(
     private readonly getWorld: () => RaidWorld,
-    input: InputManager
+    input: InputManager,
+    stageRoot: HTMLElement
   ) {
+    const world = getWorld();
+    const initStats = world.loadoutStats;
+
     this.element = document.createElement('div');
     this.element.className = 'raid-hud-layer';
 
     this.element.innerHTML = `
-      <!-- Top Left: HP, Squad toggle, Ammo, Reload, Buff Chips -->
-      <div class="hud-top-left" data-ui-block="true">
-        <div class="hud-panel">
-          <div class="hud-row-between">
-            <span class="hud-label">OPERATOR HP</span>
-            <span class="hud-hp-num" id="hud-hp-num">100 / 100</span>
+      <!-- Dedicated lower layer for full-half floating Punicon swipe catchers -->
+      <div class="punicon-layer">
+        <div class="punicon-zone punicon-zone--left" id="punicon-left-zone" data-interactive="true">
+          <div class="punicon-rest-guide punicon-rest-guide--move" id="punicon-move-rest">
+            <div class="punicon-rest-dot"></div>
+            <span>MOVE ぷにコン<br /><small>左半分どこでも</small></span>
           </div>
-          <div class="hud-hp-bar">
-            <div class="hud-hp-fill" id="hud-hp-fill"></div>
-          </div>
-          <div class="hud-ammo-row">
-            <span class="hud-label">MG FULL-AUTO</span>
-            <span class="hud-ammo-num" id="hud-ammo-num">${MAGAZINE_SIZE}<span class="hud-ammo-inf">/ ∞</span></span>
-          </div>
-          <div class="hud-reload-track" id="hud-reload-track">
-            <div class="hud-reload-fill" id="hud-reload-fill"></div>
-          </div>
-          <div class="hud-zone-line" id="hud-zone-line">靖国通り・一番街ゲート</div>
         </div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <button id="btn-squad-toggle" data-interactive="true" type="button"
-            style="font-size:9px;padding:3px 7px;border:1px solid rgba(148,163,184,.3);border-radius:2px;background:rgba(10,14,20,.78);color:#94a3b8">
-            SQUAD枠表示
-          </button>
-          <span style="font-size:9px;color:rgba(148,163,184,.65)">ソロ出撃（味方Botなし）</span>
+        <div class="punicon-zone punicon-zone--right" id="punicon-right-zone" data-interactive="true">
+          <div class="punicon-rest-guide punicon-rest-guide--aim" id="punicon-aim-rest">
+            <div class="punicon-rest-dot punicon-rest-dot--aim"></div>
+            <span>AIM&amp;FIRE ぷにコン<br /><small>右半分どこでも</small></span>
+          </div>
         </div>
-        <div class="hud-squad-box" id="hud-squad-box">
-          <div class="hud-squad-slot">ALLY 2: 空枠</div>
-          <div class="hud-squad-slot">ALLY 3: 空枠</div>
+
+        <!-- Active Floating Punicon Elastic Visuals -->
+        <div class="punicon-active punicon-active--move" id="punicon-move-visual">
+          <div class="punicon-anchor-ring"></div>
+          <div class="punicon-stem" id="punicon-move-stem"></div>
+          <div class="punicon-thumb" id="punicon-move-knob"></div>
         </div>
-        <div class="hud-buff-badges" id="hud-buff-badges"></div>
+        <div class="punicon-active punicon-active--aim" id="punicon-aim-visual">
+          <div class="punicon-anchor-ring"></div>
+          <div class="punicon-stem" id="punicon-aim-stem"></div>
+          <div class="punicon-thumb" id="punicon-aim-knob"></div>
+        </div>
       </div>
 
-      <!-- Top Center: Timer + DEV + Fullscreen + Announcement -->
-      <div class="hud-top-center">
-        <div class="hud-timer-row">
-          <div class="hud-timer-pill" id="hud-timer-pill">
-            <span class="hud-timer-phase" id="hud-timer-phase">探索フェーズ</span>
-            <span class="hud-timer-clock" id="hud-timer-clock">03:00</span>
+      <!-- Dedicated upper layer for interactive HUD controls (always above Punicon) -->
+      <div class="hud-chrome-layer" id="hud-chrome-layer">
+        <!-- Top Left: HP, Squad toggle, Ammo, Reload, Buff Chips -->
+        <div class="hud-top-left" data-ui-block="true">
+          <div class="hud-panel">
+            <div class="hud-row-between">
+              <span class="hud-label">OPERATOR HP</span>
+              <span class="hud-hp-num" id="hud-hp-num">100 / 100</span>
+            </div>
+            <div class="hud-hp-bar">
+              <div class="hud-hp-fill" id="hud-hp-fill"></div>
+            </div>
+            <div class="hud-ammo-row">
+              <span class="hud-label">MG FULL-AUTO</span>
+              <span class="hud-ammo-num" id="hud-ammo-num">${initStats.magazineSize}<span class="hud-ammo-inf">/ ∞</span></span>
+            </div>
+            <div class="hud-reload-track" id="hud-reload-track">
+              <div class="hud-reload-fill" id="hud-reload-fill"></div>
+            </div>
+            <div class="hud-zone-line" id="hud-zone-line">靖国通り・一番街ゲート</div>
           </div>
-          <div id="hud-dev-slot"></div>
-          <button id="btn-raid-fullscreen" class="fullscreen-toggle-btn" data-interactive="true" data-ui-block="true" type="button" title="全画面表示切替">
-            ⛶
-          </button>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button id="btn-squad-toggle" data-interactive="true" type="button"
+              style="font-size:10px;padding:4px 8px;border:1px solid rgba(148,163,184,.35);border-radius:3px;background:rgba(10,14,20,.82);color:#cbd5e1">
+              SQUAD枠
+            </button>
+            <span style="font-size:9px;color:rgba(203,213,225,.7)">ソロ（味方Botなし）</span>
+          </div>
+          <div class="hud-squad-box" id="hud-squad-box">
+            <div class="hud-squad-slot">ALLY 2: 空枠</div>
+            <div class="hud-squad-slot">ALLY 3: 空枠</div>
+          </div>
+          <div class="hud-buff-badges" id="hud-buff-badges"></div>
         </div>
+
+        <!-- Top Center: Timer + DEV + Fullscreen -->
+        <div class="hud-top-center" data-ui-block="true">
+          <div class="hud-timer-row">
+            <div class="hud-timer-pill" id="hud-timer-pill">
+              <span class="hud-timer-phase" id="hud-timer-phase">探索フェーズ</span>
+              <span class="hud-timer-clock" id="hud-timer-clock">03:00</span>
+            </div>
+            <div id="hud-dev-slot"></div>
+            <button id="btn-raid-fullscreen" class="fullscreen-toggle-btn" data-interactive="true" data-ui-block="true" type="button" title="全画面表示切替">
+              ⛶
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Center Announcement (keeps red neon Kabukicho arch unobstructed!) -->
         <div class="hud-announcement" id="hud-announcement"></div>
-      </div>
 
-      <!-- Downed CTA -->
-      <div class="downed-overlay-cta" id="downed-cta" data-interactive="true" data-ui-block="true">
-        <div class="downed-title" id="downed-timer-label">DOWNED — 出血残り 10.0s</div>
-        <button id="btn-shockwave-revive" class="tactical-btn tactical-btn--extract" type="button"
-          style="display:none;padding:8px 18px;font-size:12px">
-          衝撃波で自己復帰（1回）
-        </button>
-      </div>
+        <!-- Downed CTA -->
+        <div class="downed-overlay-cta" id="downed-cta" data-interactive="true" data-ui-block="true">
+          <div class="downed-title" id="downed-timer-label">DOWNED — 出血残り 10.0s</div>
+          <button id="btn-shockwave-revive" class="tactical-btn tactical-btn--extract" type="button"
+            style="display:none;padding:10px 22px;font-size:13px">
+            衝撃波で自己復帰（1回）
+          </button>
+        </div>
 
-      <!-- Bottom Left: Virtual Move Stick -->
-      <div class="stick-zone stick-zone--move" id="stick-move" data-interactive="true" data-ui-block="true">
-        <div class="stick-knob" id="stick-move-knob"></div>
-        <span class="stick-caption">MOVE / WASD</span>
-      </div>
-
-      <!-- Bottom Right: Spaced Action Buttons (SUB / RELOAD / BAG) -->
-      <div class="hud-action-cluster" data-ui-block="true">
-        <button id="btn-hud-sub" class="hud-circle-btn hud-circle-btn--sub" data-interactive="true" type="button">
-          <span style="font-size:12px">GL</span>
-          <span style="font-size:9px;opacity:.85">SUB</span>
-          <span class="hud-btn-badge" id="hud-sub-badge">3</span>
-        </button>
-        <button id="btn-hud-reload" class="hud-circle-btn" data-interactive="true" type="button">
-          <span style="font-size:13px">↻</span>
-          <span style="font-size:9px">RLD</span>
-        </button>
-        <button id="btn-hud-bag" class="hud-circle-btn hud-circle-btn--bag" data-interactive="true" type="button">
-          <span style="font-size:12px">BAG</span>
-          <span style="font-size:9px;opacity:.85">20+2</span>
-          <span class="hud-btn-badge hud-btn-badge--blue" id="hud-bag-badge">0</span>
-        </button>
-      </div>
-
-      <!-- Bottom Right: Virtual Aim & Full-Auto Fire Stick -->
-      <div class="stick-zone stick-zone--aim" id="stick-aim" data-interactive="true" data-ui-block="true">
-        <div class="stick-knob" id="stick-aim-knob"></div>
-        <span class="stick-caption">AIM & FIRE</span>
+        <!-- Bottom Right: ENLARGED Thumb-Friendly Action Buttons (BAG / RLD / SUB) -->
+        <div class="hud-action-cluster" data-ui-block="true">
+          <button id="btn-hud-bag" class="hud-circle-btn hud-circle-btn--bag" data-interactive="true" data-ui-block="true" type="button">
+            <span class="hud-btn-main">BAG</span>
+            <span class="hud-btn-sub" id="hud-bag-sub-label">20+${initStats.safetyPocketCapacity}</span>
+            <span class="hud-btn-badge hud-btn-badge--blue" id="hud-bag-badge">0</span>
+          </button>
+          <button id="btn-hud-reload" class="hud-circle-btn hud-circle-btn--rld" data-interactive="true" data-ui-block="true" type="button">
+            <span class="hud-btn-icon">↻</span>
+            <span class="hud-btn-sub">RLD</span>
+          </button>
+          <button id="btn-hud-sub" class="hud-circle-btn hud-circle-btn--sub" data-interactive="true" data-ui-block="true" type="button">
+            <span class="hud-btn-main hud-btn-main--lg">GL</span>
+            <span class="hud-btn-sub">SUB</span>
+            <span class="hud-btn-badge" id="hud-sub-badge">${initStats.initialSubAmmo}</span>
+          </button>
+        </div>
       </div>
     `;
 
@@ -146,15 +180,25 @@ export class RaidHud {
     this.announcementEl = this.element.querySelector('#hud-announcement') as HTMLElement;
     this.subBadgeEl = this.element.querySelector('#hud-sub-badge') as HTMLElement;
     this.bagBadgeEl = this.element.querySelector('#hud-bag-badge') as HTMLElement;
-    this.moveKnobEl = this.element.querySelector('#stick-move-knob') as HTMLElement;
-    this.aimKnobEl = this.element.querySelector('#stick-aim-knob') as HTMLElement;
+    this.bagSubLabelEl = this.element.querySelector('#hud-bag-sub-label') as HTMLElement;
     this.downedCtaEl = this.element.querySelector('#downed-cta') as HTMLElement;
     this.downedTimerEl = this.element.querySelector('#downed-timer-label') as HTMLElement;
     this.shockwaveBtnEl = this.element.querySelector('#btn-shockwave-revive') as HTMLButtonElement;
 
-    // Compose child UI components
+    this.movePuniconEl = this.element.querySelector('#punicon-move-visual') as HTMLElement;
+    this.moveKnobEl = this.element.querySelector('#punicon-move-knob') as HTMLElement;
+    this.moveStemEl = this.element.querySelector('#punicon-move-stem') as HTMLElement;
+    this.moveRestEl = this.element.querySelector('#punicon-move-rest') as HTMLElement;
+
+    this.aimPuniconEl = this.element.querySelector('#punicon-aim-visual') as HTMLElement;
+    this.aimKnobEl = this.element.querySelector('#punicon-aim-knob') as HTMLElement;
+    this.aimStemEl = this.element.querySelector('#punicon-aim-stem') as HTMLElement;
+    this.aimRestEl = this.element.querySelector('#punicon-aim-rest') as HTMLElement;
+
+    // Compose child UI components inside upper HUD chrome layer
+    const chromeLayer = this.element.querySelector('#hud-chrome-layer') as HTMLElement;
     this.minimap = new MinimapView((type) => this.getWorld().sendRadioPing(type));
-    this.element.appendChild(this.minimap.element);
+    chromeLayer.appendChild(this.minimap.element);
 
     this.devPanel = new DevPanel({
       skipToExtraction: () => this.getWorld().devSkipToExtraction(),
@@ -164,6 +208,9 @@ export class RaidHud {
     });
     this.element.querySelector('#hud-dev-slot')?.appendChild(this.devPanel.element);
 
+    this.element.querySelector('#btn-raid-fullscreen')?.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
     this.element.querySelector('#btn-raid-fullscreen')?.addEventListener('click', (e) => {
       e.stopPropagation();
       soundManager.unlock();
@@ -179,10 +226,29 @@ export class RaidHud {
     });
     this.element.appendChild(this.bagModal.element);
 
-    // Bind sticks & action buttons
-    input.bindMoveStickZone(this.element.querySelector('#stick-move') as HTMLElement);
-    input.bindAimStickZone(this.element.querySelector('#stick-aim') as HTMLElement);
+    // Coordinate converter from client pixels to logical stage coordinates
+    const toLogical = (clientX: number, clientY: number): Vec2 => {
+      const rect = stageRoot.getBoundingClientRect();
+      const sz = viewportManager.getSize();
+      return {
+        x: ((clientX - rect.left) / rect.width) * sz.width,
+        y: ((clientY - rect.top) / rect.height) * sz.height,
+      };
+    };
 
+    // Bind full-half floating Punicon zones
+    input.bindFloatingPuniconZone(
+      this.element.querySelector('#punicon-left-zone') as HTMLElement,
+      'move',
+      toLogical
+    );
+    input.bindFloatingPuniconZone(
+      this.element.querySelector('#punicon-right-zone') as HTMLElement,
+      'aim',
+      toLogical
+    );
+
+    // Stop pointerdown propagation on all enlarged action buttons so Punicon never activates beneath them
     this.element.querySelector('#btn-hud-sub')?.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -205,6 +271,9 @@ export class RaidHud {
       this.bagModal.toggle();
     });
 
+    this.element.querySelector('#btn-squad-toggle')?.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
     this.element.querySelector('#btn-squad-toggle')?.addEventListener('click', () => {
       soundManager.playUiClick();
       this.squadBoxEl.classList.toggle('is-visible');
@@ -216,9 +285,35 @@ export class RaidHud {
     });
   }
 
-  updateStickVisuals(moveDx: number, moveDy: number, aimDx: number, aimDy: number): void {
-    this.moveKnobEl.style.transform = `translate(${moveDx}px, ${moveDy}px)`;
-    this.aimKnobEl.style.transform = `translate(${aimDx}px, ${aimDy}px)`;
+  updatePuniconVisuals(move: StickVisualState, aim: StickVisualState): void {
+    this.applyPuniconVisual(move, this.movePuniconEl, this.moveKnobEl, this.moveStemEl, this.moveRestEl);
+    this.applyPuniconVisual(aim, this.aimPuniconEl, this.aimKnobEl, this.aimStemEl, this.aimRestEl);
+  }
+
+  private applyPuniconVisual(
+    stick: StickVisualState,
+    containerEl: HTMLElement,
+    knobEl: HTMLElement,
+    stemEl: HTMLElement,
+    restEl: HTMLElement
+  ): void {
+    if (!stick.active) {
+      containerEl.classList.remove('is-active');
+      restEl.classList.remove('is-hidden');
+      return;
+    }
+
+    restEl.classList.add('is-hidden');
+    containerEl.classList.add('is-active');
+    containerEl.style.left = `${stick.originX}px`;
+    containerEl.style.top = `${stick.originY}px`;
+    knobEl.style.transform = `translate(${stick.dx}px, ${stick.dy}px)`;
+
+    const len = Math.hypot(stick.dx, stick.dy);
+    const angleDeg = (Math.atan2(stick.dy, stick.dx) * 180) / Math.PI;
+    stemEl.style.width = `${len}px`;
+    stemEl.style.transform = `rotate(${angleDeg}deg)`;
+    stemEl.style.opacity = len > 4 ? '1' : '0';
   }
 
   update(world: RaidWorld, time: number): void {
@@ -236,13 +331,14 @@ export class RaidHud {
       : `${p.ammo}<span class="hud-ammo-inf">/ ∞</span>`;
     this.reloadTrackEl.classList.toggle('is-active', p.reloading);
     if (p.reloading) {
-      const pct = Math.max(0, Math.min(100, (1 - p.reloadTimer / RELOAD_TIME_SEC) * 100));
+      const pct = Math.max(0, Math.min(100, (1 - p.reloadTimer / p.reloadDurationSec) * 100));
       this.reloadFillEl.style.width = `${pct}%`;
     }
 
     this.zoneEl.textContent = world.getCurrentZoneName();
     this.subBadgeEl.textContent = String(p.subAmmo);
     this.bagBadgeEl.textContent = String(world.loot.getAllUnidentifiedCount());
+    this.bagSubLabelEl.textContent = `20+${world.loot.safetyPocketCapacity}`;
 
     // Active buff chips
     const badges = world.buffs.getActiveBadges();
@@ -270,7 +366,7 @@ export class RaidHud {
       this.timerPhaseEl.textContent = '回収カウント';
       this.timerClockEl.textContent = this.formatClock(world.phaseTimerSec);
     } else {
-      this.timerPhaseEl.textContent = '探索フェーズ';
+      this.timerPhaseEl.textContent = world.isTimeFrozen() ? '時間停止' : '探索フェーズ';
       this.timerClockEl.textContent = this.formatClock(world.phaseTimerSec);
     }
 
@@ -290,10 +386,7 @@ export class RaidHud {
       this.shockwaveBtnEl.style.display = world.buffs.hasShockwaveRevive() ? 'inline-flex' : 'none';
     }
 
-    // 3-choice centered 5-second upgrade modal
-    if (world.isTimeFrozen()) {
-      this.timerPhaseEl.textContent = '時間停止';
-    }
+    // Centered 5-second upgrade modal
     this.buffBar.update(world.buffs.getPendingChoices(), world.buffs.getSelectionTimer());
 
     // Minimap

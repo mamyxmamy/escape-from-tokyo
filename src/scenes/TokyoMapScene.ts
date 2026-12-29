@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { soundManager } from '../audio/SoundManager';
+import { profileStore } from '../core/ProfileStore';
 import { viewportManager } from '../core/ViewportManager';
 import {
   TOKYO_AREAS,
@@ -8,7 +9,7 @@ import {
   TOKYO_MAP_DEFAULT_ZOOM,
   TOKYO_VECTOR_GEOGRAPHY,
 } from '../shared/areas';
-import { MAGAZINE_SIZE } from '../shared/constants';
+import { VEST_CATALOG, WEAPON_MOD_SLOTS } from '../shared/gunsmith';
 import type { AreaDefinition } from '../shared/types';
 
 type MapLayerMode = 'dark' | 'street' | 'vector';
@@ -29,7 +30,7 @@ export class TokyoMapScene {
 
   constructor(
     private readonly onDeploy: (area: AreaDefinition) => void,
-    private readonly onBackToTitle: () => void
+    private readonly onBackToBase: () => void
   ) {
     this.selectedArea = TOKYO_AREAS[0];
 
@@ -46,7 +47,7 @@ export class TokyoMapScene {
       `
       <div class="map-topbar">
         <div class="map-title-block">
-          <button id="btn-map-back" class="map-back-btn" type="button">← TITLE</button>
+          <button id="btn-map-back" class="map-back-btn" type="button">← 拠点メニュー</button>
           <div>
             <h2>TOKYO TACTICAL MAP</h2>
             <div class="map-sub">東京近郊 封鎖区域マップ — 出撃先ピンを選択</div>
@@ -77,7 +78,7 @@ export class TokyoMapScene {
     const backBtn = this.element.querySelector('#btn-map-back') as HTMLButtonElement;
     backBtn.addEventListener('click', () => {
       soundManager.playUiClick();
-      this.onBackToTitle();
+      this.onBackToBase();
     });
 
     this.element.querySelector('#btn-map-fullscreen')?.addEventListener('click', () => {
@@ -366,17 +367,25 @@ export class TokyoMapScene {
         </div>
         ${
           a.unlocked
-            ? `
-          <div class="briefing-loadout">
-            <div class="briefing-loadout-title">CURRENT LOADOUT // 初期検証装備</div>
+            ? (() => {
+                const profile = profileStore.getProfile();
+                const st = profileStore.getComputedStats();
+                const modCount = WEAPON_MOD_SLOTS.filter((s) => profile.equippedMods[s]).length;
+                const vest = VEST_CATALOG[profile.equippedVest];
+                return `
+          <div class="briefing-loadout" style="${profile.equippedVest === 'none' ? 'border-color:rgba(239,68,68,.65)' : ''}">
+            <div class="briefing-loadout-title">CURRENT LOADOUT // 拠点装備連動</div>
             <ul class="briefing-loadout-list">
-              <li>・初期保証フルオートMG（${MAGAZINE_SIZE}発 / 弾ブレなし / 予備弾無限）</li>
-              <li>・サブ: アンダーバレル・グレネード（3発限定）</li>
-              <li>・防具: フルトンベスト（安全ポケット 2枠保護）</li>
+              <li>・保証フルオートMG（${st.magazineSize}発 / 威力${st.damage} / 改造${modCount}/5枠）</li>
+              <li>・サブ: グレネード（${st.initialSubAmmo}発 / 爆風${st.grenadeBlastRadius}）</li>
+              <li style="color:${profile.equippedVest === 'none' ? '#fca5a5' : '#a7f3d0'}">
+                ・防具: ${profile.equippedVest === 'none' ? '⚠ ベスト未装着（安全枠0）' : vest.name}
+              </li>
               <li>・バッグ: 大容量 20枠（紫以上自動格納ON）</li>
             </ul>
           </div>
-        `
+        `;
+              })()
             : `
           <div class="briefing-loadout" style="border-color: rgba(148,163,184,0.28)">
             <div class="briefing-loadout-title" style="color:#94a3b8">ACCESS RESTRICTED // 予告エリア</div>

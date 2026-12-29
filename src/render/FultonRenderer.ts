@@ -60,13 +60,14 @@ export class FultonRenderer {
         });
       }
 
-      g.roundRect(ox - 16, podY - 12, 32, 24, 6).fill({ color: 0x1e293b });
-      g.roundRect(ox - 16, podY - 12, 32, 24, 6).stroke({ width: 2, color: 0xf59e0b });
+      g.roundRect(ox - 18, podY - 12, 36, 24, 6).fill({ color: 0x1e293b });
+      g.roundRect(ox - 18, podY - 12, 36, 24, 6).stroke({ width: 2, color: 0xf59e0b });
 
+      const step = pocket.length >= 3 ? 10 : 12;
       pocket.forEach((item, i) => {
-        const ix = ox + (pocket.length === 1 ? 0 : i === 0 ? -7 : 7);
+        const ix = ox + (i - (pocket.length - 1) / 2) * step;
         const col = TIER_META[item.tier].hex;
-        g.circle(ix, podY, 5).fill({ color: col });
+        g.circle(ix, podY, pocket.length >= 3 ? 4.2 : 5).fill({ color: col });
       });
 
       const br = 22 * balloonScale;

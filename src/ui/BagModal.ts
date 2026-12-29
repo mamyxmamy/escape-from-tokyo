@@ -1,6 +1,6 @@
 import { soundManager } from '../audio/SoundManager';
 import type { RaidWorld } from '../game/RaidWorld';
-import { BAG_CAPACITY, SAFETY_POCKET_CAPACITY, TIER_META } from '../shared/constants';
+import { BAG_CAPACITY, TIER_META } from '../shared/constants';
 
 export class BagModal {
   readonly element: HTMLDivElement;
@@ -82,28 +82,33 @@ export class BagModal {
 
   render(): void {
     const world = this.getWorld();
-    const { bag, safetyPocket } = world.loot;
+    const { bag, safetyPocket, safetyPocketCapacity } = world.loot;
 
-    const pocketCards = Array.from({ length: SAFETY_POCKET_CAPACITY }, (_, idx) => {
-      const item = safetyPocket[idx];
-      if (!item) {
-        return `<div class="loot-slot loot-slot--pocket is-empty">安全ポケット 空き ${idx + 1}</div>`;
-      }
-      const meta = TIER_META[item.tier];
-      return `
-        <div class="loot-slot loot-slot--pocket" style="border-color:${meta.css}">
-          <div class="loot-slot-head">
-            <span class="loot-tier-dot" style="background:${meta.css};box-shadow:0 0 8px ${meta.glowCss}"></span>
-            <span style="color:${meta.css}">未鑑定パーツ [${meta.shortLabel}]</span>
-          </div>
-          <div style="font-size:10px;color:#fde68a">フルトン保護対象（${meta.label}）</div>
-          <div class="loot-slot-actions">
-            <button class="loot-mini-btn" data-action="to-bag" data-uid="${item.uid}" type="button">バッグへ戻す</button>
-            <button class="loot-mini-btn loot-mini-btn--drop" data-action="drop" data-uid="${item.uid}" type="button">地面へ落とす</button>
-          </div>
-        </div>
-      `;
-    }).join('');
+    const pocketCards =
+      safetyPocketCapacity === 0
+        ? `<div class="loot-slot loot-slot--pocket is-empty" style="border-color:rgba(239,68,68,.65);color:#fca5a5">
+             ⚠ フルトンベスト未装着（拠点ショップで再購入可能）
+           </div>`
+        : Array.from({ length: safetyPocketCapacity }, (_, idx) => {
+            const item = safetyPocket[idx];
+            if (!item) {
+              return `<div class="loot-slot loot-slot--pocket is-empty">安全ポケット 空き ${idx + 1}</div>`;
+            }
+            const meta = TIER_META[item.tier];
+            return `
+              <div class="loot-slot loot-slot--pocket" style="border-color:${meta.css}">
+                <div class="loot-slot-head">
+                  <span class="loot-tier-dot" style="background:${meta.css};box-shadow:0 0 8px ${meta.glowCss}"></span>
+                  <span style="color:${meta.css}">未鑑定パーツ [${meta.shortLabel}]</span>
+                </div>
+                <div style="font-size:10px;color:#fde68a">フルトン保護対象（${meta.label}）</div>
+                <div class="loot-slot-actions">
+                  <button class="loot-mini-btn" data-action="to-bag" data-uid="${item.uid}" type="button">バッグへ戻す</button>
+                  <button class="loot-mini-btn loot-mini-btn--drop" data-action="drop" data-uid="${item.uid}" type="button">地面へ落とす</button>
+                </div>
+              </div>
+            `;
+          }).join('');
 
     const bagCards = Array.from({ length: BAG_CAPACITY }, (_, idx) => {
       const item = bag[idx];
@@ -111,7 +116,7 @@ export class BagModal {
         return `<div class="loot-slot is-empty">${idx + 1}</div>`;
       }
       const meta = TIER_META[item.tier];
-      const canMovePocket = safetyPocket.length < SAFETY_POCKET_CAPACITY;
+      const canMovePocket = safetyPocket.length < safetyPocketCapacity;
       return `
         <div class="loot-slot" style="border-color:${meta.css}88">
           <div class="loot-slot-head">
@@ -128,10 +133,10 @@ export class BagModal {
 
     this.bodyEl.innerHTML = `
       <div>
-        <div class="bag-section-title" style="color:#fbbf24">
-          フルトン安全ポケット（${safetyPocket.length} / ${SAFETY_POCKET_CAPACITY}）— 死亡時緊急射出で保護
+        <div class="bag-section-title" style="color:${safetyPocketCapacity > 0 ? '#fbbf24' : '#f87171'}">
+          フルトン安全ポケット（${safetyPocket.length} / ${safetyPocketCapacity}）— 死亡時緊急射出で保護
         </div>
-        <div class="pocket-grid">${pocketCards}</div>
+        <div class="pocket-grid" style="grid-template-columns:repeat(${Math.max(1, safetyPocketCapacity)}, 1fr)">${pocketCards}</div>
       </div>
       <div>
         <div class="bag-section-title">

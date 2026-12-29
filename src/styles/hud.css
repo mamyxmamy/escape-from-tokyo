@@ -22,6 +22,20 @@
   z-index: 20;
 }
 
+.punicon-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.hud-chrome-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+}
+
 .raid-hud-layer [data-interactive='true'] {
   pointer-events: auto;
 }
@@ -31,8 +45,9 @@
    ========================================================================= */
 .hud-top-left {
   position: absolute;
-  top: 14px;
-  left: 16px;
+  top: max(14px, var(--safe-t));
+  left: max(16px, var(--safe-l));
+  z-index: 28;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -183,9 +198,10 @@
    ========================================================================= */
 .hud-top-center {
   position: absolute;
-  top: 10px;
+  top: max(10px, var(--safe-t));
   left: 50%;
   transform: translateX(-50%);
+  z-index: 28;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -309,18 +325,32 @@
 }
 
 .hud-announcement {
-  max-width: 100%;
-  padding: 5px 14px;
+  position: absolute;
+  bottom: max(22px, var(--safe-b));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  max-width: min(520px, calc(100% - 420px));
+  padding: 6px 16px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-align: center;
-  border-radius: 3px;
-  background: rgba(9, 13, 19, 0.88);
+  border-radius: 4px;
+  background: rgba(9, 13, 19, 0.9);
   border: 1px solid rgba(148, 163, 184, 0.35);
   color: #f1f5f9;
   opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
   transition: opacity 0.2s ease;
+}
+
+@media (orientation: portrait) {
+  .hud-announcement {
+    bottom: max(142px, calc(var(--safe-b) + 128px));
+    max-width: calc(100% - 28px);
+  }
 }
 
 .hud-announcement.is-visible {
@@ -536,181 +566,305 @@
 }
 
 /* =========================================================================
-   TOP RIGHT: Minimap + 3 Radio Ping Buttons
+   TOP RIGHT: Enlarged Minimap + Large 3 Radio Ping Buttons (40px tall!)
    ========================================================================= */
 .hud-top-right {
   position: absolute;
-  top: max(14px, var(--safe-t));
+  top: max(12px, var(--safe-t));
   right: max(16px, var(--safe-r));
+  z-index: 28;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 7px;
 }
 
 .minimap-frame {
-  width: 158px;
-  height: 158px;
-  border-radius: 3px;
+  width: 196px;
+  height: 196px;
+  border-radius: 4px;
   overflow: hidden;
   background: rgba(7, 11, 16, 0.92);
-  border: 1px solid rgba(148, 163, 184, 0.38);
+  border: 1.5px solid rgba(148, 163, 184, 0.44);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .minimap-canvas {
   display: block;
-  width: 158px;
-  height: 158px;
+  width: 196px;
+  height: 196px;
 }
 
 .radio-ping-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  width: 158px;
+  gap: 5px;
+  width: 196px;
 }
 
 .radio-ping-btn {
-  padding: 6px 2px;
-  font-size: 10px;
-  font-weight: 700;
-  border-radius: 3px;
-  background: rgba(10, 15, 22, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.32);
-  color: #e2e8f0;
+  height: 40px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 4px;
+  background: rgba(10, 15, 22, 0.92);
+  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  color: #f1f5f9;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.radio-ping-btn:active {
+  transform: scale(0.95);
 }
 
 .radio-ping-btn--rally {
-  border-color: rgba(56, 189, 248, 0.55);
+  border-color: rgba(56, 189, 248, 0.72);
   color: #bae6fd;
 }
 
 .radio-ping-btn--help {
-  border-color: rgba(239, 68, 68, 0.6);
+  border-color: rgba(239, 68, 68, 0.78);
   color: #fecaca;
 }
 
 .radio-ping-btn--retreat {
-  border-color: rgba(245, 158, 11, 0.55);
+  border-color: rgba(245, 158, 11, 0.72);
   color: #fde68a;
 }
 
 /* =========================================================================
-   BOTTOM LEFT / RIGHT: Twin Virtual Sticks & Action Buttons
+   DUAL FLOATING PUNICON ZONES (left 50% = move, right 50% = aim & fire)
    ========================================================================= */
-.stick-zone {
+.punicon-zone {
   position: absolute;
-  bottom: 24px;
-  width: 138px;
-  height: 138px;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 1;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.punicon-zone--left {
+  left: 0;
+}
+
+.punicon-zone--right {
+  right: 0;
+}
+
+.punicon-rest-guide {
+  position: absolute;
+  width: 122px;
+  height: 122px;
   border-radius: 50%;
-  background: rgba(12, 17, 25, 0.42);
-  border: 2px solid rgba(148, 163, 184, 0.32);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  touch-action: none;
+  gap: 5px;
+  text-align: center;
+  background: rgba(12, 18, 28, 0.24);
+  border: 2px dashed rgba(148, 163, 184, 0.34);
+  color: rgba(203, 213, 225, 0.72);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  pointer-events: auto;
+  transition: opacity 0.14s ease;
 }
 
-.stick-zone--move {
-  left: 34px;
-}
-
-.stick-zone--aim {
-  right: 34px;
-  border-color: rgba(239, 68, 68, 0.42);
-}
-
-.stick-knob {
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgba(148, 163, 184, 0.72), rgba(30, 41, 59, 0.88));
-  border: 2px solid rgba(226, 232, 240, 0.6);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
-  pointer-events: none;
-  transition: transform 0.04s linear;
-}
-
-.stick-zone--aim .stick-knob {
-  background: radial-gradient(circle at 35% 30%, rgba(248, 113, 113, 0.72), rgba(69, 10, 10, 0.9));
-  border-color: rgba(252, 165, 165, 0.72);
-}
-
-.stick-caption {
-  position: absolute;
-  bottom: -18px;
-  font-family: var(--font-mono);
+.punicon-rest-guide small {
   font-size: 9px;
-  letter-spacing: 0.14em;
-  color: rgba(148, 163, 184, 0.75);
+  font-weight: 500;
+  opacity: 0.78;
+}
+
+.punicon-rest-guide.is-hidden {
+  opacity: 0;
   pointer-events: none;
 }
 
-/* Spaced Action Buttons near right stick (prevent mis-taps) */
+.punicon-rest-guide--move {
+  left: max(36px, var(--safe-l));
+  bottom: max(36px, var(--safe-b));
+}
+
+.punicon-rest-guide--aim {
+  right: max(92px, var(--safe-r));
+  bottom: max(152px, var(--safe-b));
+  border-color: rgba(248, 113, 113, 0.38);
+  color: rgba(254, 202, 202, 0.78);
+}
+
+.punicon-rest-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.45);
+  border: 2px solid rgba(226, 232, 240, 0.65);
+}
+
+.punicon-rest-dot--aim {
+  background: rgba(239, 68, 68, 0.48);
+  border-color: rgba(252, 165, 165, 0.78);
+}
+
+/* Active floating elastic Punicon visual */
+.punicon-active {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+  display: none;
+}
+
+.punicon-active.is-active {
+  display: block;
+}
+
+.punicon-anchor-ring {
+  position: absolute;
+  left: -58px;
+  top: -58px;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  border: 2px solid rgba(226, 232, 240, 0.55);
+  background: rgba(15, 23, 36, 0.24);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
+}
+
+.punicon-active--aim .punicon-anchor-ring {
+  border-color: rgba(248, 113, 113, 0.68);
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.32);
+}
+
+.punicon-stem {
+  position: absolute;
+  left: 0;
+  top: -11px;
+  height: 22px;
+  border-radius: 999px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.38), rgba(56, 189, 248, 0.72));
+  opacity: 0;
+}
+
+.punicon-active--aim .punicon-stem {
+  background: linear-gradient(90deg, rgba(248, 113, 113, 0.38), rgba(239, 68, 68, 0.78));
+}
+
+.punicon-thumb {
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(226, 232, 240, 0.92), rgba(56, 189, 248, 0.68));
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+
+.punicon-active--aim .punicon-thumb {
+  background: radial-gradient(circle at 35% 30%, rgba(254, 202, 202, 0.95), rgba(220, 38, 38, 0.85));
+  border-color: #fee2e2;
+}
+
+/* =========================================================================
+   ENLARGED RIGHT-SIDE ACTION BUTTONS (SUB 96px / RLD 86px / BAG 86px)
+   ========================================================================= */
 .hud-action-cluster {
   position: absolute;
-  right: 196px;
-  bottom: 26px;
+  right: max(22px, var(--safe-r));
+  bottom: max(20px, var(--safe-b));
+  z-index: 28;
   display: flex;
   flex-direction: row;
   align-items: flex-end;
-  gap: 14px;
+  gap: 18px;
 }
 
 .hud-circle-btn {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 86px;
+  height: 86px;
   border-radius: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  background: rgba(12, 18, 26, 0.88);
-  border: 2px solid rgba(148, 163, 184, 0.45);
+  background: rgba(12, 18, 28, 0.92);
+  border: 2.5px solid rgba(148, 163, 184, 0.56);
   color: #f8fafc;
-  font-size: 10px;
-  font-weight: 700;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.68);
   touch-action: manipulation;
+  pointer-events: auto;
 }
 
 .hud-circle-btn:active {
-  transform: scale(0.93);
+  transform: scale(0.92);
+}
+
+.hud-btn-main {
+  font-size: 16px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
+.hud-btn-main--lg {
+  font-size: 19px;
+}
+
+.hud-btn-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.hud-btn-sub {
+  font-size: 11px;
+  opacity: 0.88;
+  font-family: var(--font-mono);
 }
 
 .hud-circle-btn--sub {
-  border-color: rgba(245, 158, 11, 0.82);
-  color: #fde68a;
-  width: 72px;
-  height: 72px;
+  border-color: rgba(245, 158, 11, 0.92);
+  color: #fef3c7;
+  width: 96px;
+  height: 96px;
+  background: radial-gradient(circle at 35% 30%, rgba(56, 36, 12, 0.95), rgba(20, 14, 8, 0.96));
 }
 
 .hud-circle-btn--bag {
-  border-color: rgba(56, 189, 248, 0.7);
-  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.82);
+  color: #e0f2fe;
 }
 
 .hud-btn-badge {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
+  top: -5px;
+  right: -5px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
   border-radius: 999px;
   background: #f59e0b;
   color: #0b0e13;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #0b0e13;
+  border: 2.5px solid #0b0e13;
 }
 
 .hud-btn-badge--blue {

@@ -4,8 +4,6 @@ import {
   EXTRACTION_DURATION_SEC,
   EXTRACTION_RADIUS,
   FULTON_LAUNCH_DURATION_SEC,
-  GRENADE_BLAST_RADIUS,
-  GRENADE_DAMAGE,
   GRENADE_FUSE_SEC,
   GRENADE_SPEED,
   RADIO_PING_META,
@@ -20,6 +18,7 @@ import type {
   RaidPhase,
   RaidResultSummary,
   Vec2,
+  WeaponComputedStats,
 } from '../shared/types';
 import { BuffSystem } from './BuffSystem';
 import { buildKabukichoMap, pointInRect, type KabukichoMapData } from './KabukichoMap';
@@ -106,6 +105,7 @@ export class RaidWorld {
   readonly zombies: ZombieSystem;
   readonly loot: LootSystem;
   readonly buffs: BuffSystem;
+  readonly loadoutStats: WeaponComputedStats;
 
   phase: RaidPhase = 'exploration';
   elapsedSec = 0;
@@ -134,20 +134,31 @@ export class RaidWorld {
   private bagFullCooldown = 0;
   private pausedForBag = false;
 
-  constructor(area: AreaDefinition, onComplete?: (summary: RaidResultSummary) => void) {
+  constructor(
+    area: AreaDefinition,
+    loadoutStats: WeaponComputedStats,
+    onComplete?: (summary: RaidResultSummary) => void
+  ) {
     this.area = area;
+    this.loadoutStats = loadoutStats;
     this.onComplete = onComplete;
     this.map = buildKabukichoMap();
-    this.player = new PlayerController(this.map.playerSpawn);
+    this.player = new PlayerController(this.map.playerSpawn, loadoutStats);
     this.zombies = new ZombieSystem();
-    this.loot = new LootSystem();
+    this.loot = new LootSystem(loadoutStats.safetyPocketCapacity);
     this.buffs = new BuffSystem();
 
     this.zombies.loadSpawns(this.map.zombieSpawns);
     this.loot.loadSpawns(this.map.crateSpawns);
 
     this.cameraPos = { x: this.player.state.pos.x, y: this.player.state.pos.y };
-    this.showAnnouncement('歌舞伎町封鎖区域に降下。物資箱を破壊し脱出に備えろ。', 'normal', 4.5);
+    this.showAnnouncement(
+      loadoutStats.safetyPocketCapacity > 0
+        ? '歌舞伎町封鎖区域に降下。物資箱を破壊し脱出に備えろ。'
+        : '⚠ 安全ベスト未装着！死亡時は全ロストします。慎重に脱出せよ。',
+      loadoutStats.safetyPocketCapacity > 0 ? 'normal' : 'warning',
+      5.0
+    );
   }
 
   setPausedForBag(paused: boolean): void {
@@ -710,10 +721,12 @@ export class RaidWorld {
   private detonateGrenade(x: number, y: number): void {
     soundManager.playExplosion();
     this.shakeAmount = 14;
+    const blastR = this.loadoutStats.grenadeBlastRadius;
+    const blastDmg = this.loadoutStats.grenadeDamage;
     this.explosions.push({
       x,
       y,
-      radius: GRENADE_BLAST_RADIUS,
+      radius: blastR,
       age: 0,
       maxAge: 0.45,
       color: 0xf97316,
@@ -722,7 +735,7 @@ export class RaidWorld {
 
     // Break nearby crates
     for (const c of this.loot.crates) {
-      if (!c.broken && Math.hypot(c.x - x, c.y - y) <= GRENADE_BLAST_RADIUS) {
+      if (!c.broken && Math.hypot(c.x - x, c.y - y) <= blastR) {
         this.loot.breakCrate(c);
         soundManager.playCrateBreak();
       }
@@ -732,9 +745,9 @@ export class RaidWorld {
     for (let zi = this.zombies.zombies.length - 1; zi >= 0; zi--) {
       const z = this.zombies.zombies[zi];
       const dist = Math.hypot(z.pos.x - x, z.pos.y - y);
-      if (dist <= GRENADE_BLAST_RADIUS + z.radius) {
-        const falloff = 1 - (dist / (GRENADE_BLAST_RADIUS + z.radius)) * 0.35;
-        const res = this.zombies.damageZombie(z, Math.round(GRENADE_DAMAGE * falloff), { x, y }, true);
+      if (dist <= blastR + z.radius) {
+        const falloff = 1 - (dist / (blastR + z.radius)) * 0.35;
+        const res = this.zombies.damageZombie(z, Math.round(blastDmg * falloff), { x, y }, true);
         if (res.killed && z.type === 'elite') {
           this.loot.spawnEliteDrop(z.pos.x, z.pos.y);
           this.showAnnouncement('エリート変異体撃破！高ティア未鑑定品ドロップ！', 'extract', 3.5);

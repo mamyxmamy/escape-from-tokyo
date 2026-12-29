@@ -11,8 +11,8 @@ export class ResultScene {
 
   constructor(
     private readonly summary: RaidResultSummary,
-    private readonly onReturnToMap: () => void,
-    private readonly onRedeploy: () => void
+    private readonly onReturnToBase: () => void,
+    private readonly onReturnToMap: () => void
   ) {
     this.element = document.createElement('div');
     this.element.className = 'scene-layer result-scene';
@@ -49,10 +49,12 @@ export class ResultScene {
       ${
         !isExtract
           ? `<div class="result-loss-banner">
-               ロスト報告：通常バッグ内物資 ${summary.lostBagCount}個・フルトンベスト本体・持ち込み武器は全ロストしました。
-               <strong>安全ポケット内 ${summary.recoveredItems.length}個のみ</strong> 小型バルーンで拠点へ緊急回収・鑑定されました。
+               ロスト報告：通常バッグ内物資 ${summary.lostBagCount}個・装着中フルトンベスト本体・装着パーツは全ロストしました。
+               <strong>安全ポケット内 ${summary.recoveredItems.length}個のみ</strong> 小型バルーンで屋上アジトの倉庫へ緊急回収・鑑定されました。
              </div>`
-          : ''
+          : `<div class="result-loss-banner" style="background:rgba(8,40,28,.85);border-color:rgba(16,185,129,.65);color:#a7f3d0">
+               回収完了：生還物資 ${summary.recoveredItems.length}個を鑑定し、屋上アジトの倉庫へ自動格納しました。
+             </div>`
       }
       <main class="result-main">
         <div class="result-section-bar">
@@ -73,10 +75,10 @@ export class ResultScene {
         <div class="result-total-value" id="result-total-value">推定換金総額: ¥0</div>
         <div class="result-actions">
           <button id="btn-return-map" class="tactical-btn" type="button">
-            東京マップ選択へ戻る
+            東京マップ選択へ
           </button>
-          <button id="btn-redeploy" class="tactical-btn tactical-btn--primary" type="button">
-            新宿へ再出撃
+          <button id="btn-return-base" class="tactical-btn tactical-btn--primary" type="button">
+            拠点メニューへ帰還
           </button>
         </div>
       </footer>
@@ -85,13 +87,13 @@ export class ResultScene {
     this.gridEl = this.element.querySelector('#result-item-grid') as HTMLDivElement;
     this.totalEl = this.element.querySelector('#result-total-value') as HTMLElement;
 
+    this.element.querySelector('#btn-return-base')?.addEventListener('click', () => {
+      soundManager.playUiClick();
+      this.onReturnToBase();
+    });
     this.element.querySelector('#btn-return-map')?.addEventListener('click', () => {
       soundManager.playUiClick();
       this.onReturnToMap();
-    });
-    this.element.querySelector('#btn-redeploy')?.addEventListener('click', () => {
-      soundManager.playUiClick();
-      this.onRedeploy();
     });
     this.element.querySelector('#btn-reveal-all')?.addEventListener('click', () => {
       this.revealedCount = this.summary.recoveredItems.length;

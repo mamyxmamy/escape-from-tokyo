@@ -1,7 +1,7 @@
 import { InputManager } from '../core/InputManager';
 import { RaidWorld } from '../game/RaidWorld';
 import { RaidRenderer } from '../render/RaidRenderer';
-import type { AreaDefinition, RaidResultSummary } from '../shared/types';
+import type { AreaDefinition, RaidResultSummary, WeaponComputedStats } from '../shared/types';
 import { RaidHud } from '../ui/RaidHud';
 
 export class RaidScene {
@@ -20,6 +20,7 @@ export class RaidScene {
   constructor(
     area: AreaDefinition,
     stageRoot: HTMLElement,
+    loadoutStats: WeaponComputedStats,
     onRaidComplete: (summary: RaidResultSummary) => void
   ) {
     this.element = document.createElement('div');
@@ -30,18 +31,18 @@ export class RaidScene {
     this.element.appendChild(canvasHost);
 
     this.input = new InputManager(stageRoot);
-    this.world = new RaidWorld(area, (summary) => {
+    this.world = new RaidWorld(area, loadoutStats, (summary) => {
       if (!this.destroyed) {
         onRaidComplete(summary);
       }
     });
     this.renderer = new RaidRenderer(canvasHost);
-    this.hud = new RaidHud(() => this.world, this.input);
+    this.hud = new RaidHud(() => this.world, this.input, stageRoot);
     this.element.appendChild(this.hud.element);
 
     this.input.attach(
       (cx, cy) => this.renderer.screenToWorld(cx, cy),
-      (move, aim) => this.hud.updateStickVisuals(move.dx, move.dy, aim.dx, aim.dy),
+      (move, aim) => this.hud.updatePuniconVisuals(move, aim),
       () => this.hud.bagModal.toggle()
     );
 

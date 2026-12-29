@@ -1,8 +1,9 @@
+import { profileStore } from './ProfileStore';
+import { BaseScene } from '../scenes/BaseScene';
 import { RaidScene } from '../scenes/RaidScene';
 import { ResultScene } from '../scenes/ResultScene';
 import { TitleScene } from '../scenes/TitleScene';
 import { TokyoMapScene } from '../scenes/TokyoMapScene';
-import { TOKYO_AREAS } from '../shared/areas';
 import type { AreaDefinition, RaidResultSummary } from '../shared/types';
 
 interface ActiveScene {
@@ -12,7 +13,6 @@ interface ActiveScene {
 
 export class AppController {
   private current: ActiveScene | null = null;
-  private lastArea: AreaDefinition = TOKYO_AREAS[0];
 
   constructor(private readonly stageRoot: HTMLElement) {}
 
@@ -30,33 +30,43 @@ export class AppController {
   }
 
   showTitle(): void {
-    this.swap(new TitleScene(() => this.showTokyoMap()));
+    this.swap(new TitleScene(() => this.showBase()));
+  }
+
+  showBase(): void {
+    this.swap(
+      new BaseScene(
+        () => this.showTokyoMap(),
+        () => this.showTitle()
+      )
+    );
   }
 
   showTokyoMap(): void {
     this.swap(
       new TokyoMapScene(
         (area) => this.startRaid(area),
-        () => this.showTitle()
+        () => this.showBase()
       )
     );
   }
 
   startRaid(area: AreaDefinition): void {
-    this.lastArea = area;
+    const loadoutStats = profileStore.getComputedStats();
     this.swap(
-      new RaidScene(area, this.stageRoot, (summary) => {
+      new RaidScene(area, this.stageRoot, loadoutStats, (summary) => {
         this.showResult(summary);
       })
     );
   }
 
   showResult(summary: RaidResultSummary): void {
+    profileStore.applyRaidResult(summary);
     this.swap(
       new ResultScene(
         summary,
-        () => this.showTokyoMap(),
-        () => this.startRaid(this.lastArea)
+        () => this.showBase(),
+        () => this.showTokyoMap()
       )
     );
   }

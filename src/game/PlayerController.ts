@@ -1,20 +1,11 @@
 import {
-  BASE_LIGHT_HALF_ANGLE,
-  BASE_LIGHT_RANGE,
-  BULLET_DAMAGE,
-  BULLET_RANGE,
-  BULLET_SPEED,
   DOWNED_BLEEDOUT_SEC,
-  FIRE_INTERVAL_SEC,
   GRENADE_COOLDOWN_SEC,
-  INITIAL_SUB_AMMO,
-  MAGAZINE_SIZE,
   PLAYER_BASE_SPEED,
   PLAYER_MAX_HP,
   PLAYER_RADIUS,
-  RELOAD_TIME_SEC,
 } from '../shared/constants';
-import type { Vec2 } from '../shared/types';
+import type { Vec2, WeaponComputedStats } from '../shared/types';
 import type { BuffSystem } from './BuffSystem';
 import { resolveCircleRect, type KabukichoMapData } from './KabukichoMap';
 
@@ -28,6 +19,7 @@ export interface PlayerState {
   maxAmmo: number;
   reloading: boolean;
   reloadTimer: number;
+  reloadDurationSec: number;
   fireCooldown: number;
   subAmmo: number;
   subCooldown: number;
@@ -41,32 +33,35 @@ export interface PlayerState {
 
 export class PlayerController {
   readonly state: PlayerState;
+  readonly stats: WeaponComputedStats;
 
-  constructor(spawn: Vec2) {
+  constructor(spawn: Vec2, stats: WeaponComputedStats) {
+    this.stats = stats;
     this.state = {
       pos: { x: spawn.x, y: spawn.y },
       aimAngle: -Math.PI / 2,
       hp: PLAYER_MAX_HP,
       maxHp: PLAYER_MAX_HP,
       radius: PLAYER_RADIUS,
-      ammo: MAGAZINE_SIZE,
-      maxAmmo: MAGAZINE_SIZE,
+      ammo: stats.magazineSize,
+      maxAmmo: stats.magazineSize,
       reloading: false,
       reloadTimer: 0,
+      reloadDurationSec: stats.reloadTimeSec,
       fireCooldown: 0,
-      subAmmo: INITIAL_SUB_AMMO,
+      subAmmo: stats.initialSubAmmo,
       subCooldown: 0,
       muzzleFlashTimer: 0,
       hitFlashTimer: 0,
       downed: false,
       bleedoutTimer: DOWNED_BLEEDOUT_SEC,
-      lightRange: BASE_LIGHT_RANGE,
-      lightHalfAngle: BASE_LIGHT_HALF_ANGLE,
+      lightRange: stats.lightRange,
+      lightHalfAngle: stats.lightHalfAngle,
     };
   }
 
   getMuzzleWorldPos(): Vec2 {
-    const offset = 24;
+    const offset = 22;
     return {
       x: this.state.pos.x + Math.cos(this.state.aimAngle) * offset,
       y: this.state.pos.y + Math.sin(this.state.aimAngle) * offset,
@@ -102,8 +97,8 @@ export class PlayerController {
     for (const o of map.obstacles) {
       resolveCircleRect(s.pos, s.radius, o);
     }
-    s.pos.x = Math.max(s.radius + 44, Math.min(map.width - s.radius - 44, s.pos.x));
-    s.pos.y = Math.max(s.radius + 44, Math.min(map.height - s.radius - 44, s.pos.y));
+    s.pos.x = Math.max(s.radius + 48, Math.min(map.width - s.radius - 48, s.pos.x));
+    s.pos.y = Math.max(s.radius + 48, Math.min(map.height - s.radius - 48, s.pos.y));
 
     // Aim
     if (aimDir) {
@@ -131,14 +126,22 @@ export class PlayerController {
     const s = this.state;
     if (s.downed || s.reloading || s.ammo >= s.maxAmmo) return false;
     s.reloading = true;
-    s.reloadTimer = RELOAD_TIME_SEC;
+    s.reloadTimer = s.reloadDurationSec;
     return true;
   }
 
   tryFireBullet(buffs: BuffSystem): {
     fired: boolean;
     startedAutoReload: boolean;
-    spawnBullets: { x: number; y: number; vx: number; vy: number; damage: number; pierce: number; maxDist: number }[];
+    spawnBullets: {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      damage: number;
+      pierce: number;
+      maxDist: number;
+    }[];
   } {
     const s = this.state;
     if (s.downed || s.reloading || s.fireCooldown > 0) {
@@ -150,16 +153,16 @@ export class PlayerController {
     }
 
     s.ammo -= 1;
-    s.fireCooldown = FIRE_INTERVAL_SEC / buffs.getFireRateMultiplier();
+    s.fireCooldown = this.stats.fireIntervalSec / buffs.getFireRateMultiplier();
     s.muzzleFlashTimer = 0.065;
 
     const muzzle = this.getMuzzleWorldPos();
-    const speed = BULLET_SPEED * buffs.getBulletSpeedMultiplier();
+    const speed = this.stats.bulletSpeed * buffs.getBulletSpeedMultiplier();
     const dx = Math.cos(s.aimAngle);
     const dy = Math.sin(s.aimAngle);
     const perpX = -dy;
     const perpY = dx;
-    const pierce = buffs.getPierceCount();
+    const pierce = buffs.getPierceCount() + this.stats.pierceBonus;
 
     const extra = buffs.getExtraBarrels();
     const count = 1 + Math.min(2, extra);
@@ -173,9 +176,9 @@ export class PlayerController {
         y: muzzle.y + perpY * offset,
         vx: dx * speed,
         vy: dy * speed,
-        damage: BULLET_DAMAGE,
+        damage: this.stats.damage,
         pierce,
-        maxDist: BULLET_RANGE,
+        maxDist: this.stats.bulletRange,
       });
     }
 
