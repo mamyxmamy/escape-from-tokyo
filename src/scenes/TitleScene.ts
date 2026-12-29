@@ -1,5 +1,6 @@
 import { soundManager } from '../audio/SoundManager';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../shared/constants';
+import { viewportManager } from '../core/ViewportManager';
+import { pwaInstallPrompt } from '../ui/PwaInstallPrompt';
 
 interface EmberParticle {
   x: number;
@@ -31,14 +32,21 @@ export class TitleScene {
   private embers: EmberParticle[] = [];
   private fogs: FogBand[] = [];
   private customImageLoaded = false;
+  private viewW = 1280;
+  private viewH = 720;
+  private unsubResize: (() => void) | null = null;
 
   constructor(private readonly onStart: () => void) {
+    const initial = viewportManager.getSize();
+    this.viewW = initial.width;
+    this.viewH = initial.height;
+
     this.element = document.createElement('div');
     this.element.className = 'scene-layer title-scene';
 
     this.bgCanvas = document.createElement('canvas');
-    this.bgCanvas.width = LOGICAL_WIDTH;
-    this.bgCanvas.height = LOGICAL_HEIGHT;
+    this.bgCanvas.width = this.viewW;
+    this.bgCanvas.height = this.viewH;
     this.bgCanvas.className = 'title-bg-canvas';
 
     this.bgImg = document.createElement('img');
@@ -57,8 +65,8 @@ export class TitleScene {
     this.bgImg.src = './assets/title_shibuya.webp';
 
     this.fxCanvas = document.createElement('canvas');
-    this.fxCanvas.width = LOGICAL_WIDTH;
-    this.fxCanvas.height = LOGICAL_HEIGHT;
+    this.fxCanvas.width = this.viewW;
+    this.fxCanvas.height = this.viewH;
     this.fxCanvas.className = 'title-atmosphere-canvas';
 
     this.element.appendChild(this.bgCanvas);
@@ -81,7 +89,10 @@ export class TitleScene {
           <span class="title-beacon-dot"></span>
           <span>EMERGENCY LOCKDOWN // SHIBUYA SECTOR</span>
         </div>
-        <span>PHASE 1 MVP — BUILD 0.1.0</span>
+        <div style="display:flex;align-items:center;gap:8px;pointer-events:auto">
+          <button id="btn-title-pwa" class="fullscreen-toggle-btn" type="button">📲 PWA化</button>
+          <button id="btn-title-fullscreen" class="fullscreen-toggle-btn" type="button">⛶ 全画面</button>
+        </div>
       </div>
       <div class="title-content">
         <div class="title-location-tag">35.6595° N, 139.7005° E — SHIBUYA SCRAMBLE SQUARE</div>
@@ -95,7 +106,7 @@ export class TitleScene {
           </button>
           <div class="title-meta-note">
             1〜3人 Co-op想定 / 真上視点ダーク脱出シューター<br />
-            タップで音響アンロック・東京戦術マップへ接続
+            タップで音響アンロック・全画面接続・東京戦術マップへ
           </div>
         </div>
       </div>
@@ -103,11 +114,36 @@ export class TitleScene {
       `
     );
 
+    this.element.querySelector('#btn-title-pwa')?.addEventListener('click', () => {
+      soundManager.unlock();
+      soundManager.playUiClick();
+      pwaInstallPrompt.open();
+    });
+
+    this.element.querySelector('#btn-title-fullscreen')?.addEventListener('click', () => {
+      soundManager.unlock();
+      viewportManager.toggleFullscreen();
+    });
+
     const startBtn = this.element.querySelector('#btn-game-start') as HTMLButtonElement;
     startBtn.addEventListener('click', () => {
       soundManager.unlock();
       soundManager.playUiClick();
+      pwaInstallPrompt.hideCard();
+      viewportManager.tryRequestFullscreen();
       this.onStart();
+    });
+
+    this.unsubResize = viewportManager.onChange((sz) => {
+      this.viewW = sz.width;
+      this.viewH = sz.height;
+      this.bgCanvas.width = sz.width;
+      this.bgCanvas.height = sz.height;
+      this.fxCanvas.width = sz.width;
+      this.fxCanvas.height = sz.height;
+      if (!this.customImageLoaded) {
+        this.drawShibuyaBackdrop(this.time);
+      }
     });
 
     this.seedAtmosphere();
@@ -118,8 +154,8 @@ export class TitleScene {
 
   private seedAtmosphere(): void {
     this.embers = Array.from({ length: 58 }, () => ({
-      x: Math.random() * LOGICAL_WIDTH,
-      y: Math.random() * LOGICAL_HEIGHT,
+      x: Math.random() * this.viewW,
+      y: Math.random() * this.viewH,
       vx: -14 + Math.random() * 28,
       vy: -(24 + Math.random() * 48),
       size: 1 + Math.random() * 2.6,
@@ -128,12 +164,12 @@ export class TitleScene {
     }));
 
     this.fogs = Array.from({ length: 8 }, (_, i) => ({
-      x: (i * 220) % (LOGICAL_WIDTH + 300) - 150,
-      y: 280 + (i % 4) * 95,
+      x: ((i * 220) % (this.viewW + 300)) - 150,
+      y: this.viewH * 0.4 + (i % 4) * 90,
       w: 360 + Math.random() * 260,
       h: 70 + Math.random() * 55,
       speed: 8 + Math.random() * 12,
-      alpha: 0.045 + Math.random() * 0.04,
+      alpha: 0.035 + Math.random() * 0.03,
     }));
   }
 
@@ -154,8 +190,12 @@ export class TitleScene {
     const ctx = this.bgCanvas.getContext('2d');
     if (!ctx) return;
 
-    const W = LOGICAL_WIDTH;
-    const H = LOGICAL_HEIGHT;
+    const W = this.viewW;
+    const H = this.viewH;
+    const sx = W / 1280;
+    const sy = H / 720;
+    ctx.save();
+    ctx.scale(sx, sy);
 
     // Stormy ruined night sky with distant ember glow
     const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -361,7 +401,8 @@ export class TitleScene {
     groundRed.addColorStop(0, `rgba(239, 68, 68, ${0.14 * beaconAlpha})`);
     groundRed.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = groundRed;
-    ctx.fillRect(580, groundY, 640, H - groundY);
+    ctx.fillRect(580, groundY, 640, 720 - groundY);
+    ctx.restore();
   }
 
   private drawAbandonedBus(ctx: CanvasRenderingContext2D, x: number, y: number): void {
@@ -431,12 +472,12 @@ export class TitleScene {
   private drawAtmosphere(dt: number, t: number): void {
     const ctx = this.fxCanvas.getContext('2d');
     if (!ctx) return;
-    ctx.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.clearRect(0, 0, this.viewW, this.viewH);
 
     // Drifting dark fog bands
     for (const f of this.fogs) {
       f.x += f.speed * dt;
-      if (f.x > LOGICAL_WIDTH + 200) f.x = -f.w - 60;
+      if (f.x > this.viewW + 200) f.x = -f.w - 60;
       const g = ctx.createRadialGradient(
         f.x + f.w / 2,
         f.y + f.h / 2,
@@ -457,8 +498,8 @@ export class TitleScene {
       e.y += e.vy * dt;
       e.life += dt * 0.45;
       if (e.y < -10 || e.life >= e.maxLife) {
-        e.x = Math.random() * LOGICAL_WIDTH;
-        e.y = LOGICAL_HEIGHT + 8;
+        e.x = Math.random() * this.viewW;
+        e.y = this.viewH + 8;
         e.life = 0;
         e.vy = -(26 + Math.random() * 54);
       }
@@ -472,6 +513,8 @@ export class TitleScene {
 
   destroy(): void {
     cancelAnimationFrame(this.rafId);
+    this.unsubResize?.();
+    this.unsubResize = null;
     this.element.remove();
   }
 }

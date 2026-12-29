@@ -1,12 +1,14 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { soundManager } from '../audio/SoundManager';
+import { viewportManager } from '../core/ViewportManager';
 import {
   TOKYO_AREAS,
   TOKYO_MAP_CENTER,
   TOKYO_MAP_DEFAULT_ZOOM,
   TOKYO_VECTOR_GEOGRAPHY,
 } from '../shared/areas';
+import { MAGAZINE_SIZE } from '../shared/constants';
 import type { AreaDefinition } from '../shared/types';
 
 type MapLayerMode = 'dark' | 'street' | 'vector';
@@ -23,6 +25,7 @@ export class TokyoMapScene {
   private tileErrorCount = 0;
   private offlineNoticeEl: HTMLDivElement;
   private briefingEl: HTMLElement;
+  private unsubResize: (() => void) | null = null;
 
   constructor(
     private readonly onDeploy: (area: AreaDefinition) => void,
@@ -49,10 +52,13 @@ export class TokyoMapScene {
             <div class="map-sub">東京近郊 封鎖区域マップ — 出撃先ピンを選択</div>
           </div>
         </div>
-        <div class="map-layer-switcher" role="tablist" aria-label="地図モード切替">
-          <button class="map-layer-btn is-active" data-mode="dark" type="button">ダーク戦術</button>
-          <button class="map-layer-btn" data-mode="street" type="button">標準道路図</button>
-          <button class="map-layer-btn" data-mode="vector" type="button">ベクター図</button>
+        <div style="display:flex;align-items:center;gap:8px;pointer-events:auto">
+          <div class="map-layer-switcher" role="tablist" aria-label="地図モード切替">
+            <button class="map-layer-btn is-active" data-mode="dark" type="button">ダーク戦術</button>
+            <button class="map-layer-btn" data-mode="street" type="button">標準道路図</button>
+            <button class="map-layer-btn" data-mode="vector" type="button">ベクター図</button>
+          </div>
+          <button id="btn-map-fullscreen" class="fullscreen-toggle-btn" type="button">⛶ 全画面</button>
         </div>
       </div>
       <div class="map-offline-notice" id="map-offline-notice" style="display:none">
@@ -74,6 +80,11 @@ export class TokyoMapScene {
       this.onBackToTitle();
     });
 
+    this.element.querySelector('#btn-map-fullscreen')?.addEventListener('click', () => {
+      soundManager.unlock();
+      viewportManager.toggleFullscreen();
+    });
+
     this.element.querySelectorAll<HTMLButtonElement>('.map-layer-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         soundManager.playUiClick();
@@ -82,7 +93,10 @@ export class TokyoMapScene {
       });
     });
 
-    // Defer Leaflet init one tick so container has resolved layout metrics
+    this.unsubResize = viewportManager.onChange(() => {
+      setTimeout(() => this.map?.invalidateSize(), 60);
+    });
+
     requestAnimationFrame(() => this.initLeafletMap(mapDiv));
     this.renderBriefing();
   }
@@ -356,7 +370,7 @@ export class TokyoMapScene {
           <div class="briefing-loadout">
             <div class="briefing-loadout-title">CURRENT LOADOUT // 初期検証装備</div>
             <ul class="briefing-loadout-list">
-              <li>・初期保証フルオートMG（35発 / 弾ブレなし / 予備弾無限）</li>
+              <li>・初期保証フルオートMG（${MAGAZINE_SIZE}発 / 弾ブレなし / 予備弾無限）</li>
               <li>・サブ: アンダーバレル・グレネード（3発限定）</li>
               <li>・防具: フルトンベスト（安全ポケット 2枠保護）</li>
               <li>・バッグ: 大容量 20枠（紫以上自動格納ON）</li>
@@ -394,6 +408,7 @@ export class TokyoMapScene {
     deployBtn?.addEventListener('click', () => {
       soundManager.unlock();
       soundManager.playUiClick();
+      viewportManager.tryRequestFullscreen();
       this.onDeploy(a);
     });
 
@@ -407,6 +422,8 @@ export class TokyoMapScene {
   }
 
   destroy(): void {
+    this.unsubResize?.();
+    this.unsubResize = null;
     this.map?.remove();
     this.map = null;
     this.element.remove();

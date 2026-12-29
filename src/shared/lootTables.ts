@@ -22,7 +22,7 @@ export const LOOT_TEMPLATES: LootTemplate[] = [
   {
     id: 'w_mag_1',
     tier: 'white',
-    name: '補強テープ巻き35連弾倉',
+    name: '補強テープ巻き90連弾倉',
     category: 'magazine',
     valueYen: 1100,
     description: 'ガムテープで補強された予備マガジン。',
@@ -64,7 +64,7 @@ export const LOOT_TEMPLATES: LootTemplate[] = [
   {
     id: 'g_mag_1',
     tier: 'green',
-    name: 'タクティカル42連マガジン',
+    name: 'タクティカル110連マガジン',
     category: 'magazine',
     valueYen: 3400,
     description: '給弾スプリングを調整した拡張弾倉。',
@@ -106,7 +106,7 @@ export const LOOT_TEMPLATES: LootTemplate[] = [
   {
     id: 'b_mag_1',
     tier: 'blue',
-    name: 'クイックリリース50連弾倉',
+    name: 'クイックリリース130連弾倉',
     category: 'magazine',
     valueYen: 7800,
     description: 'リロード時間を短縮する軽量弾倉。',
@@ -156,7 +156,7 @@ export const LOOT_TEMPLATES: LootTemplate[] = [
   {
     id: 'p_mag_1',
     tier: 'purple',
-    name: 'カーボン60連ドラムマガジン',
+    name: 'カーボン150連ドラムマガジン',
     category: 'magazine',
     valueYen: 17400,
     description: '圧倒的継戦火力を生む高耐久弾倉。',

@@ -1,0 +1,94 @@
+.pwa-recommend-overlay {
+  position: fixed;
+  top: max(14px, var(--safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  width: min(560px, calc(100vw - 24px));
+  display: none;
+  pointer-events: auto;
+}
+
+.pwa-recommend-overlay.is-open {
+  display: block;
+}
+
+.pwa-recommend-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: rgba(10, 16, 24, 0.96);
+  border: 1px solid rgba(245, 158, 11, 0.65);
+  border-radius: 6px;
+  box-shadow:
+    0 14px 44px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(245, 158, 11, 0.16);
+  backdrop-filter: blur(10px);
+}
+
+.pwa-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pwa-card-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fef3c7;
+}
+
+.pwa-card-desc {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.pwa-card-guide {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: rgba(18, 28, 40, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 11px;
+  line-height: 1.45;
+  color: #bae6fd;
+}
+
+.pwa-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pwa-btn {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(24, 34, 46, 0.94);
+  color: #e2e8f0;
+}
+
+.pwa-btn--install {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.95), rgba(217, 119, 6, 0.95));
+  border-color: #fde68a;
+  color: #0b0e13;
+}
+
+.pwa-btn--fullscreen {
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #bae6fd;
+}
+
+.pwa-btn--dismiss {
+  padding: 8px 10px;
+  font-size: 11px;
+  color: #94a3b8;
+}

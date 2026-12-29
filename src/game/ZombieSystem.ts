@@ -1,4 +1,4 @@
-import { ZOMBIE_STATS } from '../shared/constants';
+import { WORLD_HEIGHT, WORLD_WIDTH, ZOMBIE_STATS } from '../shared/constants';
 import type { Vec2, ZombieType } from '../shared/types';
 import { resolveCircleRect, type KabukichoMapData, type ZombieSpawn } from './KabukichoMap';
 import { isPointInTacticalLight } from './RaycastVisibility';
@@ -102,16 +102,16 @@ export class ZombieSystem {
       z.alertTarget = { x: playerPos.x, y: playerPos.y };
       z.alertTimer = 99;
     }
-    this.spawnReinforcementsAround(playerPos, 5, 580);
+    this.spawnReinforcementsAround(playerPos, 5, 640);
   }
 
   spawnReinforcementsAround(center: Vec2, count: number, ringRadius: number): void {
-    if (this.zombies.length >= 64) return;
+    if (this.zombies.length >= 68) return;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const dist = ringRadius + Math.random() * 140;
-      const x = Math.max(90, Math.min(2710, center.x + Math.cos(a) * dist));
-      const y = Math.max(90, Math.min(2710, center.y + Math.sin(a) * dist));
+      const x = Math.max(100, Math.min(WORLD_WIDTH - 100, center.x + Math.cos(a) * dist));
+      const y = Math.max(100, Math.min(WORLD_HEIGHT - 100, center.y + Math.sin(a) * dist));
       const type: ZombieType = Math.random() < 0.38 ? 'runner' : 'walker';
       const z = this.createZombie(type, x, y, true);
       z.alertTarget = { x: center.x, y: center.y };
@@ -194,9 +194,9 @@ export class ZombieSystem {
 
     if (isExtractionRush) {
       this.extractionRushTimer += dt;
-      if (this.extractionRushTimer >= 8.5) {
+      if (this.extractionRushTimer >= 11.5) {
         this.extractionRushTimer = 0;
-        this.spawnReinforcementsAround(playerPos, 3, 620);
+        this.spawnReinforcementsAround(playerPos, 3, 680);
       }
     }
 
@@ -229,20 +229,20 @@ export class ZombieSystem {
 
         if (z.type === 'shrieker' && z.screamCooldown <= 0) {
           z.lightExposure += dt;
-          if (z.lightExposure >= 1.15) {
+          if (z.lightExposure >= 1.45) {
             z.lightExposure = 0;
-            z.screamCooldown = 11;
+            z.screamCooldown = 12;
             z.screamRingTimer = 0.85;
             events.shriekerScreamed.push({ x: z.pos.x, y: z.pos.y });
-            this.notifyNoise(z.pos.x, z.pos.y, 950);
-            this.spawnReinforcementsAround(z.pos, 3, 290);
+            this.notifyNoise(z.pos.x, z.pos.y, 1050);
+            this.spawnReinforcementsAround(z.pos, 3, 320);
           }
         }
       } else if (z.type === 'shrieker') {
         z.lightExposure = Math.max(0, z.lightExposure - dt * 0.6);
       }
 
-      if (!playerDowned && distToPlayer < 210) {
+      if (!playerDowned && distToPlayer < 220) {
         z.alerted = true;
         z.alertTarget = { x: playerPos.x, y: playerPos.y };
         z.alertTimer = 4.5;
@@ -253,14 +253,14 @@ export class ZombieSystem {
       let vy = 0;
       if (z.alerted) {
         const target =
-          !playerDowned && (isExtractionRush || distToPlayer < 480)
+          !playerDowned && (isExtractionRush || distToPlayer < 520)
             ? playerPos
             : (z.alertTarget ?? playerPos);
         const tx = target.x - z.pos.x;
         const ty = target.y - z.pos.y;
         const td = Math.hypot(tx, ty);
-        if (td > z.radius + 12) {
-          const speedBoost = isExtractionRush ? 1.18 : 1.0;
+        if (td > z.radius + 10) {
+          const speedBoost = isExtractionRush ? 1.12 : 1.0;
           vx = (tx / td) * z.speed * speedBoost;
           vy = (ty / td) * z.speed * speedBoost;
           z.facing = Math.atan2(ty, tx);

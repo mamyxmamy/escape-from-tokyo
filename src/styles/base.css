@@ -3,12 +3,12 @@
   --bg-panel: rgba(11, 15, 20, 0.9);
   --bg-panel-solid: #0c1117;
   --bg-elevated: rgba(20, 26, 35, 0.92);
-  --border-subtle: rgba(148, 163, 184, 0.22);
-  --border-strong: rgba(226, 232, 240, 0.35);
+  --border-subtle: rgba(148, 163, 184, 0.24);
+  --border-strong: rgba(226, 232, 240, 0.38);
 
   --text-primary: #e8edf2;
-  --text-secondary: #98a6b5;
-  --text-muted: #64748b;
+  --text-secondary: #a4b2c2;
+  --text-muted: #708094;
 
   --accent-amber: #f59e0b;
   --accent-red: #ef4444;
@@ -22,6 +22,12 @@
   --stage-w: 1280px;
   --stage-h: 720px;
   --stage-scale: 1;
+  --is-portrait: 0;
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
 }
 
 *,
@@ -37,6 +43,8 @@ html,
 body {
   width: 100%;
   height: 100%;
+  width: 100dvw;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg-void);
   color: var(--text-primary);
@@ -67,42 +75,42 @@ button:focus-visible {
 #app {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(ellipse at 50% 35%, rgba(28, 34, 44, 0.35), transparent 70%),
-    #05070a;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  background: #06090e;
+  padding: 0;
   overflow: hidden;
 }
 
 #portrait-advisory {
   display: none;
   position: fixed;
-  top: max(6px, env(safe-area-inset-top));
+  top: max(6px, var(--safe-t));
   left: 50%;
   transform: translateX(-50%);
   z-index: 900;
   align-items: center;
   gap: 8px;
-  padding: 5px 14px;
-  background: rgba(12, 16, 22, 0.92);
+  padding: 4px 12px;
+  background: rgba(12, 16, 22, 0.88);
   border: 1px solid rgba(245, 158, 11, 0.45);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 0.04em;
   color: #fde68a;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
 }
 
 #portrait-advisory .rotate-icon {
   display: inline-block;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--accent-amber);
 }
 
@@ -126,13 +134,11 @@ button:focus-visible {
   position: relative;
   width: var(--stage-w);
   height: var(--stage-h);
+  flex-shrink: 0;
   transform: scale(var(--stage-scale));
   transform-origin: center center;
-  background: #080b10;
+  background: #0b1017;
   overflow: hidden;
-  box-shadow:
-    0 0 0 1px rgba(148, 163, 184, 0.16),
-    0 24px 80px rgba(0, 0, 0, 0.85);
 }
 
 .scene-layer {
@@ -141,6 +147,29 @@ button:focus-visible {
   width: 100%;
   height: 100%;
   overflow: hidden;
+}
+
+/* Fullscreen button used in Title / Map / Raid */
+.fullscreen-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border-radius: 3px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(12, 18, 26, 0.88);
+  color: #e2e8f0;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.fullscreen-toggle-btn:hover {
+  border-color: #fbbf24;
+  color: #fef3c7;
+  background: rgba(28, 34, 44, 0.95);
 }
 
 /* Shared tactical button styles */
@@ -201,18 +230,10 @@ button:focus-visible {
   cursor: not-allowed;
 }
 
-/* Noise grain vignette overlay for hardcore atmosphere */
+/* Softened vignette so corners stay crisp & readable */
 .film-vignette {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse at center, transparent 48%, rgba(0, 0, 0, 0.68) 100%),
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.014) 0px,
-      rgba(255, 255, 255, 0.014) 1px,
-      transparent 1px,
-      transparent 3px
-    );
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.34) 100%);
 }

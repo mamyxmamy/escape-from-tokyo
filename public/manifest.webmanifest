@@ -1,0 +1,26 @@
+{
+  "name": "ESCAPE FROM TOKYO",
+  "short_name": "EFT TOKYO",
+  "description": "実在の東京都内を舞台にした1〜3人Co-op対応・真上視点2Dダーク硬派脱出ゾンビシューター",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#06080b",
+  "theme_color": "#0b0e13",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

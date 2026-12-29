@@ -1,4 +1,4 @@
-import { BUFF_DEFINITIONS } from '../shared/constants';
+import { BUFF_DEFINITIONS, BUFF_SELECT_DURATION_SEC } from '../shared/constants';
 import type { BuffDefinition, BuffId } from '../shared/types';
 
 export class BuffSystem {
@@ -13,6 +13,7 @@ export class BuffSystem {
   };
 
   private pendingChoices: BuffDefinition[] | null = null;
+  private selectionTimer = 0;
   private shockwaveCharge = 0;
 
   getStacks(id: BuffId): number {
@@ -35,6 +36,24 @@ export class BuffSystem {
 
   getPendingChoices(): BuffDefinition[] | null {
     return this.pendingChoices;
+  }
+
+  isSelecting(): boolean {
+    return this.pendingChoices !== null && this.pendingChoices.length > 0;
+  }
+
+  getSelectionTimer(): number {
+    return this.selectionTimer;
+  }
+
+  tickSelection(dt: number): BuffId | null {
+    if (!this.pendingChoices || this.pendingChoices.length === 0) return null;
+    this.selectionTimer = Math.max(0, this.selectionTimer - dt);
+    if (this.selectionTimer <= 0) {
+      const rare = this.pendingChoices.find((c) => c.rarity === 'rare');
+      return (rare ?? this.pendingChoices[0]).id;
+    }
+    return null;
   }
 
   hasShockwaveRevive(): boolean {
@@ -70,6 +89,7 @@ export class BuffSystem {
     }
 
     this.pendingChoices = Array.from(pool).map((id) => BUFF_DEFINITIONS[id]);
+    this.selectionTimer = BUFF_SELECT_DURATION_SEC;
     return this.pendingChoices;
   }
 
@@ -80,6 +100,7 @@ export class BuffSystem {
       this.shockwaveCharge = 1;
     }
     this.pendingChoices = null;
+    this.selectionTimer = 0;
     return BUFF_DEFINITIONS[id];
   }
 
@@ -122,6 +143,7 @@ export class BuffSystem {
       shockwave_revive: 0,
     };
     this.pendingChoices = null;
+    this.selectionTimer = 0;
     this.shockwaveCharge = 0;
   }
 }

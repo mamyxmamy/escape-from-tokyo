@@ -1,7 +1,8 @@
 import { soundManager } from '../audio/SoundManager';
 import type { InputManager } from '../core/InputManager';
+import { viewportManager } from '../core/ViewportManager';
 import type { RaidWorld } from '../game/RaidWorld';
-import { RELOAD_TIME_SEC } from '../shared/constants';
+import { MAGAZINE_SIZE, RELOAD_TIME_SEC } from '../shared/constants';
 import { BagModal } from './BagModal';
 import { BuffSelectBar } from './BuffSelectBar';
 import { DevPanel } from './DevPanel';
@@ -54,7 +55,7 @@ export class RaidHud {
           </div>
           <div class="hud-ammo-row">
             <span class="hud-label">MG FULL-AUTO</span>
-            <span class="hud-ammo-num" id="hud-ammo-num">35<span class="hud-ammo-inf">/ ∞</span></span>
+            <span class="hud-ammo-num" id="hud-ammo-num">${MAGAZINE_SIZE}<span class="hud-ammo-inf">/ ∞</span></span>
           </div>
           <div class="hud-reload-track" id="hud-reload-track">
             <div class="hud-reload-fill" id="hud-reload-fill"></div>
@@ -75,17 +76,19 @@ export class RaidHud {
         <div class="hud-buff-badges" id="hud-buff-badges"></div>
       </div>
 
-      <!-- Top Center: Timer + DEV + Announcement + 3-choice Buff Bar -->
+      <!-- Top Center: Timer + DEV + Fullscreen + Announcement -->
       <div class="hud-top-center">
         <div class="hud-timer-row">
           <div class="hud-timer-pill" id="hud-timer-pill">
-            <span class="hud-timer-phase" id="hud-timer-phase">探索残り</span>
+            <span class="hud-timer-phase" id="hud-timer-phase">探索フェーズ</span>
             <span class="hud-timer-clock" id="hud-timer-clock">03:00</span>
           </div>
           <div id="hud-dev-slot"></div>
+          <button id="btn-raid-fullscreen" class="fullscreen-toggle-btn" data-interactive="true" data-ui-block="true" type="button" title="全画面表示切替">
+            ⛶
+          </button>
         </div>
         <div class="hud-announcement" id="hud-announcement"></div>
-        <div id="hud-buff-slot"></div>
       </div>
 
       <!-- Downed CTA -->
@@ -153,9 +156,6 @@ export class RaidHud {
     this.minimap = new MinimapView((type) => this.getWorld().sendRadioPing(type));
     this.element.appendChild(this.minimap.element);
 
-    this.buffBar = new BuffSelectBar((buffId) => this.getWorld().pickBuff(buffId));
-    this.element.querySelector('#hud-buff-slot')?.appendChild(this.buffBar.element);
-
     this.devPanel = new DevPanel({
       skipToExtraction: () => this.getWorld().devSkipToExtraction(),
       forceBuff: () => this.getWorld().devForceBuffOffer(),
@@ -163,6 +163,16 @@ export class RaidHud {
       forceDown: () => this.getWorld().devForceDown(),
     });
     this.element.querySelector('#hud-dev-slot')?.appendChild(this.devPanel.element);
+
+    this.element.querySelector('#btn-raid-fullscreen')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundManager.unlock();
+      viewportManager.toggleFullscreen();
+    });
+
+    // Centered 5-second upgrade modal mounted at HUD root
+    this.buffBar = new BuffSelectBar((buffId) => this.getWorld().pickBuff(buffId));
+    this.element.appendChild(this.buffBar.element);
 
     this.bagModal = new BagModal(getWorld, (open) => {
       this.getWorld().setPausedForBag(open);
@@ -280,8 +290,11 @@ export class RaidHud {
       this.shockwaveBtnEl.style.display = world.buffs.hasShockwaveRevive() ? 'inline-flex' : 'none';
     }
 
-    // 3-choice Buff Bar
-    this.buffBar.update(world.buffs.getPendingChoices());
+    // 3-choice centered 5-second upgrade modal
+    if (world.isTimeFrozen()) {
+      this.timerPhaseEl.textContent = '時間停止';
+    }
+    this.buffBar.update(world.buffs.getPendingChoices(), world.buffs.getSelectionTimer());
 
     // Minimap
     this.minimap.update(world, time);

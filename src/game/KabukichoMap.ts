@@ -1,4 +1,4 @@
-import { WORLD_HEIGHT, WORLD_WIDTH } from '../shared/constants';
+import { WORLD_HEIGHT, WORLD_WIDTH, ZOMBIE_STATS } from '../shared/constants';
 import type { ItemTier, Rect, Vec2, ZombieType } from '../shared/types';
 
 export type ObstacleKind =
@@ -24,6 +24,13 @@ export interface MapZone {
   tint: number;
 }
 
+export interface StreetLight {
+  x: number;
+  y: number;
+  radius: number;
+  color: number;
+}
+
 export interface CrateSpawn {
   x: number;
   y: number;
@@ -44,6 +51,7 @@ export interface KabukichoMapData {
   neonArch: { x: number; y: number; w: number; h: number; label: string };
   zones: MapZone[];
   obstacles: MapObstacle[];
+  streetLights: StreetLight[];
   crateSpawns: CrateSpawn[];
   zombieSpawns: ZombieSpawn[];
   extractionCandidates: Vec2[];
@@ -66,236 +74,304 @@ export function buildKabukichoMap(): KabukichoMapData {
   };
 
   // Perimeter quarantine walls
-  const t = 44;
+  const t = 48;
   add(0, 0, WORLD_WIDTH, t, 'wall', true);
   add(0, WORLD_HEIGHT - t, WORLD_WIDTH, t, 'wall', true);
   add(0, 0, t, WORLD_HEIGHT, 'wall', true);
   add(WORLD_WIDTH - t, 0, t, WORLD_HEIGHT, 'wall', true);
 
   // =========================================================================
-  // 1. SOUTH: Yasukuni-dori (y: 2260..2740) & Kabukicho Ichiban-gai Gate
+  // 1. SOUTH: Yasukuni-dori (y: 3260..3950) & Kabukicho Ichiban-gai Gate
+  //    Wide 540px boulevard with spacious vehicle spacing (real scale r=12)
   // =========================================================================
-  // Abandoned vehicle barricades across Yasukuni-dori (leaving clean center corridor)
-  add(220, 2440, 128, 56, 'car', true);
-  add(470, 2520, 124, 54, 'car', true);
-  add(730, 2420, 140, 58, 'riot_van', true);
-  add(980, 2575, 118, 48, 'car', true);
-  add(1710, 2565, 128, 54, 'car', true);
-  add(1970, 2440, 142, 58, 'riot_van', true);
-  add(2260, 2530, 122, 52, 'car', true);
-  add(2490, 2435, 120, 54, 'car', true);
+  add(280, 3540, 124, 52, 'car', true);
+  add(640, 3690, 122, 50, 'car', true);
+  add(1020, 3520, 174, 64, 'riot_van', true);
+  add(1420, 3760, 122, 50, 'car', true);
+  add(2440, 3750, 122, 50, 'car', true);
+  add(2800, 3530, 174, 64, 'riot_van', true);
+  add(3240, 3690, 122, 50, 'car', true);
+  add(3580, 3520, 124, 52, 'car', true);
 
-  // Low quarantine barricades near Yasukuni sides
-  add(1080, 2360, 100, 22, 'barricade', false);
-  add(1620, 2360, 100, 22, 'barricade', false);
+  // Low quarantine barricades near Yasukuni sides (wide 340px+ center opening)
+  add(1540, 3430, 120, 22, 'barricade', false);
+  add(2340, 3430, 120, 22, 'barricade', false);
 
-  // Front facade buildings flanking Ichiban-gai Neon Arch (arch opening: x=1280..1520)
-  add(80, 2190, 540, 130, 'building', true, '商業ビル西');
-  add(690, 2200, 560, 115, 'building', true, '雑居ビル');
-  add(1250, 2265, 34, 48, 'gate_pillar', true);
-  add(1516, 2265, 34, 48, 'gate_pillar', true);
-  add(1550, 2200, 340, 115, 'building', true, '一番街東');
-  add(2020, 2190, 680, 125, 'building', true, '靖国沿いビル');
-
-  // =========================================================================
-  // 2. CENTER: Central Road -> Cinecity Square (x: 820..1860, y: 1080..2160)
-  // =========================================================================
-  // West block buildings flanking Central Road
-  add(80, 1790, 520, 290, 'building', true, '西街区');
-  add(80, 1340, 540, 310, 'building', true, '旧劇場跡');
-  add(700, 1820, 240, 230, 'building', true);
-  add(720, 1420, 160, 250, 'building', true);
-
-  // Central Road flanking storefronts leaving straight dramatic corridor (x=1220..1580)
-  add(1030, 1900, 170, 185, 'building', true);
-  add(1600, 1900, 200, 185, 'building', true);
-  add(1030, 1680, 150, 110, 'building', true);
-  add(1620, 1680, 170, 110, 'building', true);
-
-  // Cinecity Square (open high-risk arena: x=940..1860, y=1090..1620)
-  // Abandoned riot police vehicles & tactical cover inside the plaza
-  add(1130, 1330, 148, 60, 'riot_van', true, '機動隊');
-  add(1510, 1210, 60, 145, 'riot_van', true, '機動隊');
-  add(1335, 1450, 130, 46, 'car', true);
-  add(1010, 1180, 95, 22, 'barricade', false);
-  add(1690, 1470, 95, 22, 'barricade', false);
-
-  // Cinema complex north edge of plaza
-  add(980, 940, 360, 120, 'building', true, 'TOHO跡地');
-  add(1480, 940, 340, 120, 'building', true, '封鎖シネマ');
+  // Front facade buildings flanking Ichiban-gai Neon Arch (opening: x=1830..2170 = 340px wide!)
+  add(90, 3140, 620, 180, 'building', true, '商業ビル西');
+  add(940, 3150, 845, 170, 'building', true, '靖国通り西街区');
+  add(1790, 3272, 38, 52, 'gate_pillar', true);
+  add(2172, 3272, 38, 52, 'gate_pillar', true);
+  add(2215, 3150, 445, 170, 'building', true, '一番街東');
+  add(2860, 3140, 1020, 180, 'building', true, '靖国沿いビル');
 
   // =========================================================================
-  // 3. EAST: Golden Gai Micro-Alley Labyrinth (x: 1920..2680, y: 1120..2160)
+  // 2. CENTER: Central Road (460px wide!) -> Cinecity Square (1350x900px!)
   // =========================================================================
-  // Dense narrow alley blocks with blind corners & many enhancement crates
-  add(1920, 1950, 160, 110, 'building', true);
-  add(2155, 1950, 155, 110, 'building', true);
-  add(2385, 1950, 170, 110, 'building', true);
+  // West district blocks with wide 220px+ avenues
+  add(90, 2550, 620, 370, 'building', true, '西街区');
+  add(90, 1940, 640, 380, 'building', true, '旧劇場跡');
+  add(940, 2580, 340, 340, 'building', true);
+  add(940, 1980, 240, 360, 'building', true);
 
-  add(1920, 1745, 130, 125, 'building', true);
-  add(2125, 1745, 180, 120, 'building', true);
-  add(2380, 1735, 140, 135, 'building', true);
-  add(2590, 1750, 100, 130, 'building', true);
+  // Central Road flanking storefronts (corridor x=1770..2230 = 460px wide!)
+  add(1490, 2740, 280, 210, 'building', true, 'セントラル西');
+  add(2230, 2740, 290, 210, 'building', true, 'セントラル東');
+  add(1490, 2460, 260, 140, 'building', true);
+  add(2250, 2460, 260, 140, 'building', true);
 
-  add(1920, 1530, 185, 115, 'building', true);
-  add(2180, 1540, 130, 120, 'building', true);
-  add(2385, 1525, 185, 120, 'building', true);
+  // Cinecity Square (huge open arena: x=1320..2670, y=1550..2450)
+  // Real-scale riot police vehicles & tactical cover spaced generously
+  add(1620, 1980, 176, 66, 'riot_van', true, '機動隊');
+  add(2240, 1760, 66, 176, 'riot_van', true, '機動隊');
+  add(1930, 2160, 128, 52, 'car', true);
+  add(1460, 1740, 110, 22, 'barricade', false);
+  add(2460, 2180, 110, 22, 'barricade', false);
 
-  add(1920, 1320, 135, 120, 'building', true);
-  add(2130, 1320, 195, 120, 'building', true);
-  add(2400, 1310, 145, 130, 'building', true);
-  add(2605, 1330, 85, 130, 'building', true);
-
-  add(1950, 1125, 170, 110, 'building', true);
-  add(2210, 1125, 165, 110, 'building', true);
-  add(2460, 1125, 170, 110, 'building', true);
-
-  // =========================================================================
-  // 4. NORTH: Hotel District -> Okubo Park Lockdown (x: 180..2600, y: 120..920)
-  // =========================================================================
-  // West hotel blocks
-  add(150, 940, 420, 160, 'building', true, 'ホテル西');
-  add(150, 560, 290, 230, 'building', true, 'ホテル群');
-  add(540, 620, 260, 170, 'building', true);
-  add(220, 220, 310, 190, 'building', true, '北側ホテル');
-  add(640, 260, 240, 160, 'building', true);
-
-  // East hotel / lockdown zone
-  add(1980, 610, 290, 200, 'building', true, '封鎖ホテル');
-  add(2360, 560, 290, 230, 'building', true);
-  add(2020, 220, 270, 170, 'building', true);
-  add(2390, 250, 250, 180, 'building', true);
-
-  // Okubo Park open quarantine courtyard (north-center: x=960..1860, y=180..800)
-  add(1040, 510, 145, 58, 'riot_van', true);
-  add(1620, 495, 136, 56, 'car', true);
-  add(1335, 650, 120, 22, 'barricade', false);
-  add(1335, 310, 120, 22, 'barricade', false);
-  add(1010, 260, 90, 22, 'barricade', false);
-  add(1710, 260, 90, 22, 'barricade', false);
+  // Cinema complex north edge of plaza (leaving 320px central avenue north to Okubo Park!)
+  add(1300, 1300, 540, 160, 'building', true, 'TOHOシネマズ跡');
+  add(2160, 1300, 520, 160, 'building', true, '封鎖シネマ');
 
   // =========================================================================
-  // Crates (1-bullet breakable wooden, high-tier military, enhancement syringe)
+  // 3. EAST: Golden Gai Micro-Alley District (ALL alleys 165–195px wide!)
+  // =========================================================================
+  // Row 4 (south)
+  add(2830, 2790, 210, 140, 'building', true);
+  add(3220, 2790, 220, 140, 'building', true);
+  add(3620, 2790, 220, 140, 'building', true);
+  // Row 3
+  add(2830, 2460, 200, 150, 'building', true);
+  add(3210, 2460, 230, 150, 'building', true);
+  add(3620, 2460, 220, 150, 'building', true);
+  // Row 2
+  add(2830, 2130, 220, 150, 'building', true);
+  add(3230, 2130, 200, 150, 'building', true);
+  add(3610, 2130, 230, 150, 'building', true);
+  // Row 1
+  add(2830, 1800, 200, 150, 'building', true);
+  add(3210, 1800, 230, 150, 'building', true);
+  add(3620, 1800, 220, 150, 'building', true);
+  // North border strip of Golden Gai
+  add(2850, 1480, 220, 140, 'building', true);
+  add(3250, 1480, 220, 140, 'building', true);
+  add(3650, 1480, 210, 140, 'building', true);
+
+  // =========================================================================
+  // 4. NORTH & WEST: Hotel District -> Okubo Park Lockdown (1450x920px!)
+  // =========================================================================
+  add(120, 1300, 560, 230, 'building', true, 'ホテル西');
+  add(120, 740, 420, 310, 'building', true, 'ホテル群');
+  add(760, 820, 340, 240, 'building', true);
+  add(180, 240, 430, 260, 'building', true, '北側ホテル');
+  add(840, 280, 320, 220, 'building', true);
+
+  add(2880, 820, 420, 260, 'building', true, '封鎖ホテル');
+  add(3500, 760, 380, 300, 'building', true);
+  add(2900, 250, 390, 230, 'building', true);
+  add(3510, 290, 360, 250, 'building', true);
+
+  // Okubo Park open quarantine courtyard (x=1280..2730, y=180..1100)
+  add(1490, 680, 174, 64, 'riot_van', true, '機動隊');
+  add(2330, 660, 128, 52, 'car', true);
+  add(1920, 860, 140, 22, 'barricade', false);
+  add(1920, 360, 140, 22, 'barricade', false);
+  add(1440, 310, 110, 22, 'barricade', false);
+  add(2460, 310, 110, 22, 'barricade', false);
+
+  // Surviving Kabukicho streetlamps & neon ambient light pools
+  const streetLights: StreetLight[] = [
+    // Yasukuni-dori boulevard lamps
+    { x: 520, y: 3620, radius: 290, color: 0xfde68a },
+    { x: 1180, y: 3620, radius: 300, color: 0xfde68a },
+    { x: 2000, y: 3660, radius: 340, color: 0xffe4b5 },
+    { x: 2820, y: 3620, radius: 300, color: 0xfde68a },
+    { x: 3480, y: 3620, radius: 290, color: 0xfde68a },
+    // Ichiban-gai neon arch spill
+    { x: 2000, y: 3290, radius: 360, color: 0xf87171 },
+    // Central Road corridor lamps
+    { x: 2000, y: 2920, radius: 300, color: 0xfed7aa },
+    { x: 2000, y: 2540, radius: 300, color: 0xbae6fd },
+    // Cinecity Square floodlights
+    { x: 1580, y: 2150, radius: 360, color: 0xfef3c7 },
+    { x: 2420, y: 2150, radius: 360, color: 0xfef3c7 },
+    { x: 2000, y: 1750, radius: 380, color: 0x93c5fd },
+    { x: 2000, y: 1480, radius: 310, color: 0xfde68a },
+    // Golden Gai warm lantern-alley pools
+    { x: 3130, y: 2700, radius: 270, color: 0xfdba74 },
+    { x: 3520, y: 2700, radius: 270, color: 0xfdba74 },
+    { x: 3130, y: 2370, radius: 270, color: 0xfde68a },
+    { x: 3520, y: 2370, radius: 270, color: 0xfdba74 },
+    { x: 3130, y: 2040, radius: 270, color: 0xfdba74 },
+    { x: 3520, y: 2040, radius: 270, color: 0xfde68a },
+    { x: 3130, y: 1710, radius: 270, color: 0xfdba74 },
+    { x: 3520, y: 1710, radius: 270, color: 0xfdba74 },
+    // West avenues
+    { x: 820, y: 2340, radius: 280, color: 0xbae6fd },
+    { x: 820, y: 1720, radius: 280, color: 0xfde68a },
+    // Hotel district & Okubo Park lamps
+    { x: 640, y: 600, radius: 300, color: 0xbae6fd },
+    { x: 2000, y: 980, radius: 340, color: 0x6ee7b7 },
+    { x: 2000, y: 540, radius: 380, color: 0xa7f3d0 },
+    { x: 3380, y: 640, radius: 300, color: 0xbae6fd },
+  ];
+
+  // =========================================================================
+  // Crates (~60 crates across all 4 zones, 1-bullet breakable)
   // =========================================================================
   const crateSpawns: CrateSpawn[] = [
-    // Right near spawn (South Yasukuni-dori) for instant gratification & testing
-    { x: 1320, y: 2430, kind: 'wood' },
-    { x: 1495, y: 2425, kind: 'wood' },
-    { x: 1200, y: 2510, kind: 'syringe' },
-    { x: 1620, y: 2480, kind: 'military', guaranteedMinTier: 'green' },
-    { x: 860, y: 2560, kind: 'wood' },
-    { x: 620, y: 2460, kind: 'wood' },
-    { x: 380, y: 2580, kind: 'military', guaranteedMinTier: 'green' },
-    { x: 1860, y: 2500, kind: 'wood' },
-    { x: 2150, y: 2570, kind: 'wood' },
-    { x: 2410, y: 2490, kind: 'military', guaranteedMinTier: 'blue' },
+    // South Yasukuni-dori (easy starter loot + syringe right near spawn!)
+    { x: 1900, y: 3560, kind: 'wood' },
+    { x: 2110, y: 3555, kind: 'wood' },
+    { x: 1750, y: 3680, kind: 'syringe' },
+    { x: 2260, y: 3660, kind: 'military', guaranteedMinTier: 'green' },
+    { x: 1260, y: 3660, kind: 'wood' },
+    { x: 880, y: 3580, kind: 'wood' },
+    { x: 520, y: 3480, kind: 'military', guaranteedMinTier: 'green' },
+    { x: 240, y: 3740, kind: 'wood' },
+    { x: 2640, y: 3640, kind: 'wood' },
+    { x: 3080, y: 3590, kind: 'wood' },
+    { x: 3460, y: 3470, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 3740, y: 3740, kind: 'wood' },
 
-    // Central Road approaches
-    { x: 1245, y: 2110, kind: 'wood' },
-    { x: 1555, y: 2090, kind: 'wood' },
-    { x: 1230, y: 1810, kind: 'wood' },
-    { x: 1560, y: 1790, kind: 'syringe' },
-    { x: 645, y: 1960, kind: 'wood' },
-    { x: 645, y: 1620, kind: 'military', guaranteedMinTier: 'green' },
-    { x: 960, y: 1730, kind: 'wood' },
+    // Central Road & West side streets
+    { x: 1850, y: 3050, kind: 'wood' },
+    { x: 2150, y: 3020, kind: 'wood' },
+    { x: 1840, y: 2680, kind: 'wood' },
+    { x: 2160, y: 2650, kind: 'syringe' },
+    { x: 820, y: 2740, kind: 'wood' },
+    { x: 820, y: 2220, kind: 'military', guaranteedMinTier: 'green' },
+    { x: 1360, y: 2560, kind: 'wood' },
+    { x: 420, y: 2380, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 820, y: 1760, kind: 'wood' },
 
     // Cinecity Square (High risk, high-tier military crates)
-    { x: 1205, y: 1425, kind: 'military', guaranteedMinTier: 'blue' },
-    { x: 1405, y: 1345, kind: 'military', guaranteedMinTier: 'purple' },
-    { x: 1605, y: 1290, kind: 'military', guaranteedMinTier: 'blue' },
-    { x: 1080, y: 1240, kind: 'wood' },
-    { x: 1710, y: 1170, kind: 'wood' },
-    { x: 1390, y: 1150, kind: 'syringe' },
-    { x: 1650, y: 1530, kind: 'wood' },
+    { x: 1740, y: 2160, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 2000, y: 1960, kind: 'military', guaranteedMinTier: 'purple' },
+    { x: 2420, y: 1840, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 1520, y: 1820, kind: 'wood' },
+    { x: 2540, y: 1680, kind: 'wood' },
+    { x: 2000, y: 1640, kind: 'syringe' },
+    { x: 2490, y: 2300, kind: 'wood' },
+    { x: 1460, y: 2260, kind: 'syringe' },
 
-    // Golden Gai Micro-Alley Labyrinth (dense enhancement syringes & loot)
-    { x: 2118, y: 2005, kind: 'syringe' },
-    { x: 2348, y: 2010, kind: 'wood' },
-    { x: 2595, y: 2010, kind: 'military', guaranteedMinTier: 'blue' },
-    { x: 2088, y: 1805, kind: 'wood' },
-    { x: 2342, y: 1795, kind: 'syringe' },
-    { x: 2555, y: 1810, kind: 'military', guaranteedMinTier: 'blue' },
-    { x: 2145, y: 1595, kind: 'wood' },
-    { x: 2350, y: 1585, kind: 'syringe' },
-    { x: 2610, y: 1590, kind: 'military', guaranteedMinTier: 'purple' },
-    { x: 2092, y: 1375, kind: 'syringe' },
-    { x: 2362, y: 1375, kind: 'wood' },
-    { x: 2575, y: 1395, kind: 'wood' },
-    { x: 2160, y: 1170, kind: 'military', guaranteedMinTier: 'blue' },
-    { x: 2415, y: 1180, kind: 'syringe' },
-
-    // Hotel District -> Okubo Park Lockdown Zone
-    { x: 485, y: 740, kind: 'wood' },
-    { x: 860, y: 700, kind: 'military', guaranteedMinTier: 'green' },
-    { x: 585, y: 390, kind: 'military', guaranteedMinTier: 'blue' },
-    { x: 960, y: 350, kind: 'wood' },
-    { x: 1400, y: 455, kind: 'military', guaranteedMinTier: 'purple' },
-    { x: 1400, y: 230, kind: 'military', guaranteedMinTier: 'blue' },
-    { x: 1840, y: 390, kind: 'syringe' },
-    { x: 1930, y: 740, kind: 'wood' },
-    { x: 2325, y: 690, kind: 'military', guaranteedMinTier: 'blue' },
-    { x: 2330, y: 340, kind: 'wood' },
-  ];
-
-  // =========================================================================
-  // Zombies (5 distinct types placed across the 4 Kabukicho districts)
-  // =========================================================================
-  const zombieSpawns: ZombieSpawn[] = [
-    // South / Gate edge (gentle warm-up)
-    { x: 1340, y: 2180, type: 'walker' },
-    { x: 1470, y: 2160, type: 'walker' },
-    { x: 920, y: 2450, type: 'walker' },
-    { x: 1880, y: 2430, type: 'walker' },
-    { x: 560, y: 2420, type: 'runner' },
-    { x: 2220, y: 2420, type: 'runner' },
-
-    // Central Road
-    { x: 1310, y: 1940, type: 'walker' },
-    { x: 1500, y: 1880, type: 'walker' },
-    { x: 1400, y: 1730, type: 'runner' },
-    { x: 650, y: 1760, type: 'walker' },
-    { x: 650, y: 1460, type: 'runner' },
-
-    // Cinecity Square (Riot shield zombies + Elite Mutant guarding high-tier crates!)
-    { x: 1400, y: 1300, type: 'elite' },
-    { x: 1220, y: 1510, type: 'riot' },
-    { x: 1570, y: 1420, type: 'riot' },
-    { x: 1120, y: 1210, type: 'walker' },
-    { x: 1690, y: 1260, type: 'walker' },
-    { x: 1310, y: 1160, type: 'runner' },
-    { x: 1490, y: 1170, type: 'walker' },
-
-    // Golden Gai Micro-Alley (Shrieker ambush + tight runners/walkers)
-    { x: 2110, y: 1885, type: 'walker' },
-    { x: 2345, y: 1895, type: 'shrieker' },
-    { x: 2560, y: 1900, type: 'runner' },
-    { x: 2295, y: 1670, type: 'walker' },
-    { x: 2115, y: 1465, type: 'shrieker' },
-    { x: 2490, y: 1465, type: 'runner' },
-    { x: 2340, y: 1250, type: 'walker' },
-    { x: 2560, y: 1245, type: 'riot' },
+    // Golden Gai Wide-Alley District (dense enhancement syringes & loot!)
+    { x: 3120, y: 2860, kind: 'syringe' },
+    { x: 3520, y: 2860, kind: 'wood' },
+    { x: 3890, y: 2860, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 3120, y: 2530, kind: 'wood' },
+    { x: 3520, y: 2530, kind: 'syringe' },
+    { x: 3890, y: 2530, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 3120, y: 2200, kind: 'wood' },
+    { x: 3520, y: 2200, kind: 'syringe' },
+    { x: 3890, y: 2200, kind: 'military', guaranteedMinTier: 'purple' },
+    { x: 3120, y: 1870, kind: 'syringe' },
+    { x: 3520, y: 1870, kind: 'wood' },
+    { x: 3890, y: 1870, kind: 'wood' },
+    { x: 3140, y: 1550, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 3540, y: 1550, kind: 'syringe' },
+    { x: 2740, y: 2370, kind: 'wood' },
+    { x: 2740, y: 1710, kind: 'syringe' },
 
     // North Hotel District -> Okubo Park Lockdown Zone
-    { x: 1260, y: 740, type: 'walker' },
-    { x: 1530, y: 730, type: 'riot' },
-    { x: 1400, y: 540, type: 'walker' },
-    { x: 1180, y: 400, type: 'shrieker' },
-    { x: 1640, y: 380, type: 'runner' },
-    { x: 1410, y: 310, type: 'elite' },
-    { x: 640, y: 490, type: 'walker' },
-    { x: 420, y: 430, type: 'runner' },
-    { x: 2150, y: 470, type: 'riot' },
-    { x: 2350, y: 450, type: 'walker' },
+    { x: 640, y: 1080, kind: 'wood' },
+    { x: 1180, y: 1020, kind: 'military', guaranteedMinTier: 'green' },
+    { x: 690, y: 420, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 1320, y: 490, kind: 'wood' },
+    { x: 2000, y: 620, kind: 'military', guaranteedMinTier: 'purple' },
+    { x: 2000, y: 240, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 2660, y: 540, kind: 'syringe' },
+    { x: 2800, y: 1040, kind: 'wood' },
+    { x: 3390, y: 920, kind: 'military', guaranteedMinTier: 'blue' },
+    { x: 3390, y: 390, kind: 'wood' },
+    { x: 320, y: 620, kind: 'syringe' },
+    { x: 3740, y: 620, kind: 'wood' },
   ];
 
-  // Extraction zone candidates spread across far corners of Kabukicho
+  // =========================================================================
+  // Zombies (5 distinct types distributed cleanly across 4000x4000)
+  // =========================================================================
+  const zombieSpawns: ZombieSpawn[] = [
+    // South / Gate edge
+    { x: 1920, y: 3160, type: 'walker' },
+    { x: 2090, y: 3140, type: 'walker' },
+    { x: 1320, y: 3560, type: 'walker' },
+    { x: 2680, y: 3560, type: 'walker' },
+    { x: 760, y: 3500, type: 'runner' },
+    { x: 3200, y: 3480, type: 'runner' },
+    { x: 1560, y: 3370, type: 'walker' },
+
+    // Central Road & West
+    { x: 1870, y: 2860, type: 'walker' },
+    { x: 2130, y: 2790, type: 'walker' },
+    { x: 2000, y: 2560, type: 'runner' },
+    { x: 820, y: 2520, type: 'walker' },
+    { x: 820, y: 2060, type: 'runner' },
+    { x: 520, y: 2380, type: 'walker' },
+
+    // Cinecity Square (Riot shields + Elite Mutant!)
+    { x: 2000, y: 1860, type: 'elite' },
+    { x: 1740, y: 2220, type: 'riot' },
+    { x: 2280, y: 2060, type: 'riot' },
+    { x: 1540, y: 1680, type: 'walker' },
+    { x: 2480, y: 1720, type: 'walker' },
+    { x: 1840, y: 1620, type: 'runner' },
+    { x: 2160, y: 1620, type: 'walker' },
+    { x: 1460, y: 2080, type: 'runner' },
+
+    // Golden Gai Wide-Alley District (Shrieker ambushes)
+    { x: 3120, y: 2680, type: 'walker' },
+    { x: 3520, y: 2680, type: 'shrieker' },
+    { x: 3860, y: 2680, type: 'runner' },
+    { x: 3120, y: 2360, type: 'walker' },
+    { x: 3520, y: 2360, type: 'walker' },
+    { x: 3120, y: 2040, type: 'shrieker' },
+    { x: 3520, y: 2040, type: 'runner' },
+    { x: 3860, y: 2040, type: 'walker' },
+    { x: 3120, y: 1700, type: 'walker' },
+    { x: 3520, y: 1700, type: 'riot' },
+    { x: 2740, y: 2040, type: 'walker' },
+
+    // North Hotel District -> Okubo Park Lockdown Zone
+    { x: 1820, y: 1040, type: 'walker' },
+    { x: 2200, y: 1040, type: 'riot' },
+    { x: 2000, y: 780, type: 'walker' },
+    { x: 1680, y: 540, type: 'shrieker' },
+    { x: 2360, y: 520, type: 'runner' },
+    { x: 2000, y: 420, type: 'elite' },
+    { x: 880, y: 660, type: 'walker' },
+    { x: 640, y: 560, type: 'runner' },
+    { x: 3140, y: 640, type: 'riot' },
+    { x: 3440, y: 620, type: 'walker' },
+    { x: 2680, y: 840, type: 'walker' },
+    { x: 1320, y: 840, type: 'runner' },
+  ];
+
+  // Safety pass: push any crate or zombie cleanly out of obstacle rectangles
+  for (const c of crateSpawns) {
+    const pos = { x: c.x, y: c.y };
+    for (const o of obstacles) {
+      resolveCircleRect(pos, c.kind === 'military' ? 20 : 18, o);
+    }
+    c.x = pos.x;
+    c.y = pos.y;
+  }
+  for (const z of zombieSpawns) {
+    const pos = { x: z.x, y: z.y };
+    const r = ZOMBIE_STATS[z.type].radius + 4;
+    for (const o of obstacles) {
+      resolveCircleRect(pos, r, o);
+    }
+    z.x = pos.x;
+    z.y = pos.y;
+  }
+
   const extractionCandidates: Vec2[] = [
-    { x: 1400, y: 390 }, // Okubo Park north
-    { x: 370, y: 490 }, // West Hotel zone
-    { x: 2460, y: 470 }, // East Lockdown edge
-    { x: 2420, y: 2580 }, // East Yasukuni
-    { x: 380, y: 2580 }, // West Yasukuni
-    { x: 1400, y: 1290 }, // Cinecity Plaza
+    { x: 2000, y: 520 }, // Okubo Park north center
+    { x: 620, y: 640 }, // West Hotel avenue
+    { x: 3380, y: 640 }, // East Lockdown edge
+    { x: 3560, y: 3740 }, // East Yasukuni
+    { x: 460, y: 3740 }, // West Yasukuni
+    { x: 2000, y: 1860 }, // Cinecity Plaza
   ];
 
   const zones: MapZone[] = [
@@ -303,39 +379,40 @@ export function buildKabukichoMap(): KabukichoMapData {
       id: 'yasukuni',
       name: '靖国通り・一番街ゲート',
       en: 'YASUKUNI-DORI / ICHIBAN-GAI',
-      rect: { x: 44, y: 2220, w: WORLD_WIDTH - 88, h: 536 },
-      tint: 0x1b1516,
+      rect: { x: 48, y: 3220, w: WORLD_WIDTH - 96, h: 732 },
+      tint: 0x2a2427,
     },
     {
       id: 'cinecity',
       name: 'セントラルロード・シネシティ広場',
       en: 'CENTRAL RD / CINECITY PLAZA',
-      rect: { x: 600, y: 1060, w: 1260, h: 1140 },
-      tint: 0x141920,
+      rect: { x: 760, y: 1480, w: 2020, h: 1740 },
+      tint: 0x222b36,
     },
     {
       id: 'goldengai',
-      name: 'ゴールデン街 迷宮路地',
+      name: 'ゴールデン街 路地街',
       en: 'GOLDEN-GAI ALLEYWAYS',
-      rect: { x: 1880, y: 1060, w: 876, h: 1140 },
-      tint: 0x1a1712,
+      rect: { x: 2780, y: 1440, w: 1172, h: 1780 },
+      tint: 0x2d2721,
     },
     {
       id: 'okubo',
       name: 'ホテル街・大久保公園封鎖区',
       en: 'HOTEL DISTRICT / OKUBO PARK',
-      rect: { x: 44, y: 44, w: WORLD_WIDTH - 88, h: 980 },
-      tint: 0x121918,
+      rect: { x: 48, y: 48, w: WORLD_WIDTH - 96, h: 1400 },
+      tint: 0x1f2d29,
     },
   ];
 
   return {
     width: WORLD_WIDTH,
     height: WORLD_HEIGHT,
-    playerSpawn: { x: 1400, y: 2500 },
-    neonArch: { x: 1284, y: 2274, w: 232, h: 24, label: '歌舞伎町一番街' },
+    playerSpawn: { x: 2000, y: 3680 },
+    neonArch: { x: 1830, y: 3290, w: 340, h: 26, label: '歌舞伎町一番街' },
     zones,
     obstacles,
+    streetLights,
     crateSpawns,
     zombieSpawns,
     extractionCandidates,

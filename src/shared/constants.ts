@@ -1,47 +1,50 @@
 import type { BuffDefinition, BuffId, ItemTier, LootCategory, ZombieType } from './types';
 
-export const WORLD_WIDTH = 2800;
-export const WORLD_HEIGHT = 2800;
+export const WORLD_WIDTH = 4000;
+export const WORLD_HEIGHT = 4000;
 
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 720;
 
 export const EXPLORATION_DURATION_SEC = 180;
 export const EXTRACTION_DURATION_SEC = 90;
-export const EXTRACTION_RADIUS = 138;
+export const EXTRACTION_RADIUS = 175;
 export const DOWNED_BLEEDOUT_SEC = 10;
 export const FULTON_LAUNCH_DURATION_SEC = 2.6;
+export const BUFF_SELECT_DURATION_SEC = 5.0;
 
-export const PLAYER_RADIUS = 17;
+// Real-world scale (~26px ≈ 1m): player shoulder diameter 24px ≈ 0.9m
+// Tuned tactical pace for comfortable smartphone twin-stick play
+export const PLAYER_RADIUS = 12;
 export const PLAYER_MAX_HP = 100;
-export const PLAYER_BASE_SPEED = 245;
+export const PLAYER_BASE_SPEED = 175;
 
-// Starter Guaranteed Full-Auto Machine Gun (0 spread, infinite reserve)
-export const MAGAZINE_SIZE = 35;
-export const RELOAD_TIME_SEC = 1.5;
-export const FIRE_INTERVAL_SEC = 0.105;
-export const BULLET_SPEED = 1150;
+// Starter Guaranteed Full-Auto Machine Gun (0 spread, infinite reserve, enlarged 90-round magazine)
+export const MAGAZINE_SIZE = 90;
+export const RELOAD_TIME_SEC = 1.35;
+export const FIRE_INTERVAL_SEC = 0.115;
+export const BULLET_SPEED = 980;
 export const BULLET_DAMAGE = 26;
-export const BULLET_RANGE = 760;
+export const BULLET_RANGE = 880;
 
 // Starter Sub-weapon (Underbarrel Grenade Launcher)
 export const INITIAL_SUB_AMMO = 3;
-export const GRENADE_SPEED = 680;
-export const GRENADE_BLAST_RADIUS = 150;
-export const GRENADE_DAMAGE = 200;
-export const GRENADE_COOLDOWN_SEC = 0.6;
+export const GRENADE_SPEED = 560;
+export const GRENADE_BLAST_RADIUS = 165;
+export const GRENADE_DAMAGE = 220;
+export const GRENADE_COOLDOWN_SEC = 0.55;
 export const GRENADE_FUSE_SEC = 1.05;
 
-// Tactical Light & Sight
-export const BASE_LIGHT_RANGE = 520;
-export const BASE_LIGHT_HALF_ANGLE = 0.56;
-export const PERSONAL_HALO_RADIUS = 96;
+// Tactical Light & Ambient Visibility (balanced for mobile outdoor readability)
+export const BASE_LIGHT_RANGE = 660;
+export const BASE_LIGHT_HALF_ANGLE = 0.68;
+export const PERSONAL_HALO_RADIUS = 230;
 
 // Inventory & Fulton Safety Pocket
 export const BAG_CAPACITY = 20;
 export const SAFETY_POCKET_CAPACITY = 2;
-export const AUTO_PICKUP_RADIUS = 68;
-export const MAGNET_PULL_RADIUS = 115;
+export const AUTO_PICKUP_RADIUS = 64;
+export const MAGNET_PULL_RADIUS = 125;
 export const MEDKIT_HEAL_AMOUNT = 38;
 
 export interface TierVisualMeta {
@@ -128,52 +131,52 @@ export const ZOMBIE_STATS: Record<ZombieType, ZombieStats> = {
   walker: {
     name: 'ウォーカー',
     hp: 75,
-    speed: 98,
-    radius: 16,
+    speed: 66,
+    radius: 12,
     damage: 13,
-    attackCooldown: 0.95,
-    color: 0x5c685e,
-    accentColor: 0x8ca08c,
+    attackCooldown: 1.15,
+    color: 0x6f8273,
+    accentColor: 0xa7c4a9,
   },
   runner: {
     name: 'ランナー',
     hp: 52,
-    speed: 205,
-    radius: 14,
+    speed: 138,
+    radius: 10.5,
     damage: 11,
-    attackCooldown: 0.65,
-    color: 0x7c4642,
-    accentColor: 0xd96b62,
+    attackCooldown: 0.85,
+    color: 0x9b534d,
+    accentColor: 0xf87171,
   },
   riot: {
     name: 'ライオット',
     hp: 155,
-    speed: 78,
-    radius: 20,
+    speed: 54,
+    radius: 14.5,
     damage: 20,
-    attackCooldown: 1.2,
-    color: 0x2c3645,
+    attackCooldown: 1.35,
+    color: 0x3a4a62,
     accentColor: 0x93c5fd,
   },
   shrieker: {
     name: 'シュリーカー',
     hp: 88,
-    speed: 88,
-    radius: 16,
+    speed: 60,
+    radius: 12,
     damage: 10,
-    attackCooldown: 1.1,
-    color: 0x6b5b47,
-    accentColor: 0xfacc15,
+    attackCooldown: 1.25,
+    color: 0x856f4c,
+    accentColor: 0xfde047,
   },
   elite: {
     name: 'エリート変異体',
     hp: 460,
-    speed: 112,
-    radius: 27,
+    speed: 78,
+    radius: 21,
     damage: 32,
-    attackCooldown: 1.15,
-    color: 0x452222,
-    accentColor: 0xf59e0b,
+    attackCooldown: 1.35,
+    color: 0x632d2d,
+    accentColor: 0xfbbf24,
   },
 };
 

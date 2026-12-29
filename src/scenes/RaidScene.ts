@@ -14,6 +14,8 @@ export class RaidScene {
   private lastTs = 0;
   private time = 0;
   private destroyed = false;
+  private wasFrozen = false;
+  private boundKeyPick: (e: KeyboardEvent) => void;
 
   constructor(
     area: AreaDefinition,
@@ -43,6 +45,16 @@ export class RaidScene {
       () => this.hud.bagModal.toggle()
     );
 
+    this.boundKeyPick = (e: KeyboardEvent) => {
+      if (!this.world.isTimeFrozen()) return;
+      const choices = this.world.buffs.getPendingChoices();
+      if (!choices) return;
+      if (e.code === 'Digit1' && choices[0]) this.world.pickBuff(choices[0].id);
+      if (e.code === 'Digit2' && choices[1]) this.world.pickBuff(choices[1].id);
+      if (e.code === 'Digit3' && choices[2]) this.world.pickBuff(choices[2].id);
+    };
+    window.addEventListener('keydown', this.boundKeyPick);
+
     void this.boot();
   }
 
@@ -57,11 +69,21 @@ export class RaidScene {
     if (this.destroyed) return;
     const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
     this.lastTs = ts;
-    this.time += dt;
 
     const snap = this.input.consumeSnapshot();
     this.world.update(dt, snap);
-    this.renderer.render(this.world, dt);
+
+    const isFrozen = this.world.isTimeFrozen();
+    if (isFrozen && !this.wasFrozen) {
+      this.input.reset();
+    }
+    this.wasFrozen = isFrozen;
+
+    if (!isFrozen) {
+      this.time += dt;
+    }
+
+    this.renderer.render(this.world, isFrozen ? 0 : dt);
     this.hud.update(this.world, this.time);
 
     this.rafId = requestAnimationFrame(this.loop);
@@ -70,6 +92,7 @@ export class RaidScene {
   destroy(): void {
     this.destroyed = true;
     cancelAnimationFrame(this.rafId);
+    window.removeEventListener('keydown', this.boundKeyPick);
     this.input.detach();
     this.renderer.destroy();
     this.element.remove();

@@ -1,19 +1,12 @@
 import './styles/base.css';
+import './styles/pwa.css';
 import './styles/title.css';
 import './styles/tokyo-map.css';
 import './styles/hud.css';
 import './styles/result.css';
 import { AppController } from './core/AppController';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from './shared/constants';
-
-function updateStageScale(): void {
-  const viewport = document.getElementById('stage-viewport');
-  if (!viewport) return;
-  const vw = viewport.clientWidth || window.innerWidth;
-  const vh = viewport.clientHeight || window.innerHeight;
-  const scale = Math.min(vw / LOGICAL_WIDTH, vh / LOGICAL_HEIGHT);
-  document.documentElement.style.setProperty('--stage-scale', String(scale));
-}
+import { viewportManager } from './core/ViewportManager';
+import { pwaInstallPrompt } from './ui/PwaInstallPrompt';
 
 function preventTouchQuirks(): void {
   document.addEventListener(
@@ -32,11 +25,17 @@ function preventTouchQuirks(): void {
   );
 }
 
-window.addEventListener('resize', updateStageScale);
-window.addEventListener('orientationchange', () => setTimeout(updateStageScale, 80));
-
 preventTouchQuirks();
-updateStageScale();
+viewportManager.init();
+pwaInstallPrompt.init();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Ignore SW registration failure in restricted sandboxes
+    });
+  });
+}
 
 const stageRoot = document.getElementById('stage-root');
 if (!stageRoot) throw new Error('#stage-root missing');

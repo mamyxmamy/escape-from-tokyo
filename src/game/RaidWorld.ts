@@ -183,25 +183,30 @@ export class RaidWorld {
     this.showAnnouncement(meta.text, 'radio', 3.4);
   }
 
-  pickBuff(id: BuffId): void {
+  isTimeFrozen(): boolean {
+    return this.buffs.isSelecting();
+  }
+
+  pickBuff(id: BuffId, autoPicked = false): void {
     const picked = this.buffs.pickBuff(id);
     if (!picked) return;
     soundManager.playUiClick();
     if (id === 'sub_ammo') {
       this.player.state.subAmmo += 1;
     }
+    const prefix = autoPicked ? '時間切れ自動選択' : '強化取得';
     if (id === 'high_tier_detector') {
       const target = this.loot.getHighestTierUnbrokenCrate(this.player.state.pos);
       this.detectedCrateId = target ? target.id : null;
       this.showAnnouncement(
         target
-          ? '探知機反応あり：高ティア箱の位置をミニマップに表示'
-          : '周辺に未破壊の高ティア箱はありません',
+          ? `${prefix}：${picked.name}（高ティア箱をミニマップ表示）`
+          : `${prefix}：周辺に未破壊の高ティア箱はありません`,
         'extract',
         4
       );
     } else {
-      this.showAnnouncement(`強化取得：${picked.name}（${picked.shortDesc}）`, 'normal', 3.2);
+      this.showAnnouncement(`${prefix}：${picked.name}（${picked.shortDesc}）`, 'normal', 3.2);
     }
   }
 
@@ -321,6 +326,15 @@ export class RaidWorld {
 
   update(dt: number, input: InputSnapshot): void {
     if (this.phase === 'complete') return;
+
+    // Completely freeze game time & entities while the 5-second centered upgrade modal is open
+    if (this.buffs.isSelecting()) {
+      const autoId = this.buffs.tickSelection(dt);
+      if (autoId) {
+        this.pickBuff(autoId, true);
+      }
+      return;
+    }
 
     if (this.announcement) {
       this.announcement.timer -= dt;

@@ -19,7 +19,7 @@
 }
 
 .tokyo-map-scene .osm-dark-tiles {
-  filter: invert(93%) hue-rotate(180deg) brightness(80%) contrast(116%) saturate(28%);
+  filter: invert(93%) hue-rotate(180deg) brightness(92%) contrast(114%) saturate(30%);
 }
 
 .tokyo-map-scene .leaflet-control-zoom {
@@ -496,4 +496,18 @@
   border: 1px solid var(--border-subtle);
   border-radius: 3px;
   pointer-events: none;
+}
+
+@media (orientation: portrait) {
+  .area-briefing-card {
+    top: auto;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    width: auto;
+    max-height: 46%;
+  }
+  .map-hint-bar {
+    display: none;
+  }
 }

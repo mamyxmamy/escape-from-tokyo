@@ -1,52 +1,69 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import type { RaidWorld } from '../game/RaidWorld';
 import { computeLightConePolygon } from '../game/RaycastVisibility';
-import {
-  LOGICAL_HEIGHT,
-  LOGICAL_WIDTH,
-  PERSONAL_HALO_RADIUS,
-  RADIO_PING_META,
-  TIER_META,
-} from '../shared/constants';
+import { PERSONAL_HALO_RADIUS, RADIO_PING_META, TIER_META } from '../shared/constants';
 
 const LIGHT_SCALE = 0.5;
-const LIGHT_W = Math.round(LOGICAL_WIDTH * LIGHT_SCALE);
-const LIGHT_H = Math.round(LOGICAL_HEIGHT * LIGHT_SCALE);
 
 export class LightingRenderer {
   readonly darknessSprite: Sprite;
   readonly overLightContainer = new Container();
 
+  private viewW: number;
+  private viewH: number;
+  private lightW: number;
+  private lightH: number;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private overFx = new Graphics();
   private floatingTextNodes: Text[] = [];
 
-  constructor() {
+  constructor(viewW: number, viewH: number) {
+    this.viewW = viewW;
+    this.viewH = viewH;
+    this.lightW = Math.max(320, Math.round(viewW * LIGHT_SCALE));
+    this.lightH = Math.max(180, Math.round(viewH * LIGHT_SCALE));
+
     this.canvas = document.createElement('canvas');
-    this.canvas.width = LIGHT_W;
-    this.canvas.height = LIGHT_H;
+    this.canvas.width = this.lightW;
+    this.canvas.height = this.lightH;
     const ctx = this.canvas.getContext('2d');
     if (!ctx) throw new Error('Failed to create 2D lighting context');
     this.ctx = ctx;
 
     const tex = Texture.from(this.canvas);
     this.darknessSprite = new Sprite(tex);
-    this.darknessSprite.width = LOGICAL_WIDTH;
-    this.darknessSprite.height = LOGICAL_HEIGHT;
+    this.darknessSprite.width = viewW;
+    this.darknessSprite.height = viewH;
     this.darknessSprite.alpha = 1;
 
     this.overLightContainer.addChild(this.overFx);
   }
 
+  resize(viewW: number, viewH: number): void {
+    this.viewW = viewW;
+    this.viewH = viewH;
+    const nw = Math.max(320, Math.round(viewW * LIGHT_SCALE));
+    const nh = Math.max(180, Math.round(viewH * LIGHT_SCALE));
+    if (nw !== this.lightW || nh !== this.lightH) {
+      this.lightW = nw;
+      this.lightH = nh;
+      this.canvas.width = nw;
+      this.canvas.height = nh;
+      this.darknessSprite.texture.source.resize(nw, nh);
+    }
+    this.darknessSprite.width = viewW;
+    this.darknessSprite.height = viewH;
+  }
+
   update(world: RaidWorld, camLeft: number, camTop: number, time: number): void {
     const ctx = this.ctx;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, LIGHT_W, LIGHT_H);
+    ctx.clearRect(0, 0, this.lightW, this.lightH);
 
-    // Hardcore dark ambient veil over Kabukicho
-    ctx.fillStyle = 'rgba(3, 5, 9, 0.90)';
-    ctx.fillRect(0, 0, LIGHT_W, LIGHT_H);
+    // Balanced tactical night veil (brighter & crisp on mobile displays!)
+    ctx.fillStyle = 'rgba(8, 13, 22, 0.50)';
+    ctx.fillRect(0, 0, this.lightW, this.lightH);
 
     ctx.globalCompositeOperation = 'destination-out';
 
@@ -55,21 +72,22 @@ export class LightingRenderer {
     const toLightY = (wy: number) => (wy - camTop) * LIGHT_SCALE;
 
     // 1. Raycast wall-occluded tactical flashlight cone
+    let lightPoly: { x: number; y: number }[] = [];
     if (!p.downed && world.phase !== 'fulton_launch') {
       const origin = world.player.getMuzzleWorldPos();
-      const poly = computeLightConePolygon(
+      lightPoly = computeLightConePolygon(
         origin,
         p.aimAngle,
         p.lightHalfAngle,
         p.lightRange,
         world.map.obstacles
       );
-      if (poly.length >= 3) {
+      if (lightPoly.length >= 3) {
         ctx.save();
         ctx.beginPath();
-        ctx.moveTo(toLightX(poly[0].x), toLightY(poly[0].y));
-        for (let i = 1; i < poly.length; i++) {
-          ctx.lineTo(toLightX(poly[i].x), toLightY(poly[i].y));
+        ctx.moveTo(toLightX(lightPoly[0].x), toLightY(lightPoly[0].y));
+        for (let i = 1; i < lightPoly.length; i++) {
+          ctx.lineTo(toLightX(lightPoly[i].x), toLightY(lightPoly[i].y));
         }
         ctx.closePath();
         const lx = toLightX(origin.x);
@@ -77,7 +95,7 @@ export class LightingRenderer {
         const rad = p.lightRange * LIGHT_SCALE;
         const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, rad);
         g.addColorStop(0, 'rgba(255,255,255,1)');
-        g.addColorStop(0.58, 'rgba(255,255,255,0.88)');
+        g.addColorStop(0.68, 'rgba(255,255,255,0.92)');
         g.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = g;
         ctx.fill();
@@ -85,24 +103,49 @@ export class LightingRenderer {
       }
     }
 
-    // 2. Tight close-quarters personal awareness halo
+    // 2. Generous 360-degree personal awareness halo
     const px = toLightX(p.pos.x);
     const py = toLightY(p.pos.y);
     const hr = PERSONAL_HALO_RADIUS * LIGHT_SCALE;
-    const hg = ctx.createRadialGradient(px, py, 6, px, py, hr);
-    hg.addColorStop(0, 'rgba(255,255,255,0.92)');
+    const hg = ctx.createRadialGradient(px, py, 10, px, py, hr);
+    hg.addColorStop(0, 'rgba(255,255,255,0.95)');
+    hg.addColorStop(0.65, 'rgba(255,255,255,0.55)');
     hg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = hg;
     ctx.beginPath();
     ctx.arc(px, py, hr, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. Muzzle flash punch-through illumination
+    // 3. Surviving Kabukicho streetlamps & neon ambient pools
+    const camRight = camLeft + this.viewW;
+    const camBottom = camTop + this.viewH;
+    for (const sl of world.map.streetLights) {
+      if (
+        sl.x + sl.radius < camLeft ||
+        sl.x - sl.radius > camRight ||
+        sl.y + sl.radius < camTop ||
+        sl.y - sl.radius > camBottom
+      ) {
+        continue;
+      }
+      const sx = toLightX(sl.x);
+      const sy = toLightY(sl.y);
+      const sr = sl.radius * LIGHT_SCALE;
+      const sg = ctx.createRadialGradient(sx, sy, 6, sx, sy, sr);
+      sg.addColorStop(0, 'rgba(255,255,255,0.68)');
+      sg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Muzzle flash punch-through illumination
     if (p.muzzleFlashTimer > 0) {
       const m = world.player.getMuzzleWorldPos();
       const mx = toLightX(m.x);
       const my = toLightY(m.y);
-      const mr = 140 * LIGHT_SCALE;
+      const mr = 170 * LIGHT_SCALE;
       const mg = ctx.createRadialGradient(mx, my, 2, mx, my, mr);
       mg.addColorStop(0, 'rgba(255,255,255,0.95)');
       mg.addColorStop(1, 'rgba(255,255,255,0)');
@@ -112,23 +155,18 @@ export class LightingRenderer {
       ctx.fill();
     }
 
-    // 4. Kabukicho Ichiban-gai red neon ambient cutout
-    const archX = toLightX(world.map.neonArch.x + world.map.neonArch.w / 2);
-    const archY = toLightY(world.map.neonArch.y + 12);
-    const archR = 230 * LIGHT_SCALE;
-    const ag = ctx.createRadialGradient(archX, archY, 10, archX, archY, archR);
-    ag.addColorStop(0, 'rgba(255,255,255,0.72)');
-    ag.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = ag;
-    ctx.beginPath();
-    ctx.arc(archX, archY, archR, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 5. Explosions light up the dark street
+    // 5. Explosions light up the street
     for (const ex of world.explosions) {
       const prog = ex.age / ex.maxAge;
-      const er = ex.radius * 1.9 * LIGHT_SCALE;
-      const eg = ctx.createRadialGradient(toLightX(ex.x), toLightY(ex.y), 4, toLightX(ex.x), toLightY(ex.y), er);
+      const er = ex.radius * 2.1 * LIGHT_SCALE;
+      const eg = ctx.createRadialGradient(
+        toLightX(ex.x),
+        toLightY(ex.y),
+        4,
+        toLightX(ex.x),
+        toLightY(ex.y),
+        er
+      );
       eg.addColorStop(0, `rgba(255,255,255,${Math.max(0, 1 - prog)})`);
       eg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = eg;
@@ -141,9 +179,9 @@ export class LightingRenderer {
     if (world.extractionPoint) {
       const exX = toLightX(world.extractionPoint.x);
       const exY = toLightY(world.extractionPoint.y);
-      const exR = (world.extractionRadius + 100) * LIGHT_SCALE;
-      const exg = ctx.createRadialGradient(exX, exY, 12, exX, exY, exR);
-      exg.addColorStop(0, 'rgba(255,255,255,0.88)');
+      const exR = (world.extractionRadius + 130) * LIGHT_SCALE;
+      const exg = ctx.createRadialGradient(exX, exY, 16, exX, exY, exR);
+      exg.addColorStop(0, 'rgba(255,255,255,0.92)');
       exg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = exg;
       ctx.beginPath();
@@ -151,13 +189,13 @@ export class LightingRenderer {
       ctx.fill();
     }
 
-    // 7. Soft pinpoint glow around drops so 5-tier auras stand out unmistakably
+    // 7. Soft pinpoint glow around drops
     for (const d of world.loot.drops) {
       const dx = toLightX(d.x);
       const dy = toLightY(d.y);
-      const dr = 56 * LIGHT_SCALE;
+      const dr = 68 * LIGHT_SCALE;
       const dg = ctx.createRadialGradient(dx, dy, 2, dx, dy, dr);
-      dg.addColorStop(0, 'rgba(255,255,255,0.72)');
+      dg.addColorStop(0, 'rgba(255,255,255,0.82)');
       dg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = dg;
       ctx.beginPath();
@@ -172,28 +210,49 @@ export class LightingRenderer {
     fx.clear();
     fx.position.set(-camLeft, -camTop);
 
-    // Subtle warm tint on neon arch
-    const archFlicker = Math.sin(time * 8.2) > -0.78 ? 0.16 : 0.05;
+    // Subtle warm-white beam tint inside the raycast tactical flashlight polygon
+    if (lightPoly.length >= 3) {
+      fx.poly(lightPoly.flatMap((pt) => [pt.x, pt.y])).fill({ color: 0xfffbeb, alpha: 0.07 });
+    }
+
+    // Subtle warm/colored pool tint on visible streetlamps
+    for (const sl of world.map.streetLights) {
+      if (
+        sl.x + sl.radius < camLeft ||
+        sl.x - sl.radius > camRight ||
+        sl.y + sl.radius < camTop ||
+        sl.y - sl.radius > camBottom
+      ) {
+        continue;
+      }
+      fx.circle(sl.x, sl.y, sl.radius * 0.65).fill({ color: sl.color, alpha: 0.055 });
+    }
+
+    // Subtle warm red tint on Ichiban-gai neon arch
+    const archFlicker = Math.sin(time * 8.2) > -0.78 ? 0.16 : 0.06;
     fx.circle(
       world.map.neonArch.x + world.map.neonArch.w / 2,
-      world.map.neonArch.y + 12,
-      190
+      world.map.neonArch.y + 13,
+      240
     ).fill({ color: 0xef4444, alpha: archFlicker });
 
     // Extraction Zone pulsing phosphor green circle
     if (world.extractionPoint) {
       const ep = world.extractionPoint;
       const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
-      fx.circle(ep.x, ep.y, world.extractionRadius).fill({ color: 0x10b981, alpha: 0.12 + pulse * 0.08 });
+      fx.circle(ep.x, ep.y, world.extractionRadius).fill({
+        color: 0x10b981,
+        alpha: 0.15 + pulse * 0.08,
+      });
       fx.circle(ep.x, ep.y, world.extractionRadius).stroke({
         width: 4,
         color: 0x34d399,
-        alpha: 0.72 + pulse * 0.28,
+        alpha: 0.78 + pulse * 0.22,
       });
       fx.circle(ep.x, ep.y, world.extractionRadius * (0.4 + 0.6 * ((time * 0.7) % 1))).stroke({
         width: 2,
         color: 0x6ee7b7,
-        alpha: 0.48,
+        alpha: 0.52,
       });
     }
 
@@ -202,7 +261,7 @@ export class LightingRenderer {
       const dc = world.loot.crates.find((c) => c.id === world.detectedCrateId && !c.broken);
       if (dc) {
         const dp = 0.5 + 0.5 * Math.sin(time * 6);
-        fx.circle(dc.x, dc.y, 32 + dp * 12).stroke({ width: 2.5, color: 0xf59e0b, alpha: 0.85 });
+        fx.circle(dc.x, dc.y, 26 + dp * 12).stroke({ width: 2.5, color: 0xf59e0b, alpha: 0.9 });
       }
     }
 
@@ -211,8 +270,8 @@ export class LightingRenderer {
       const m = world.player.getMuzzleWorldPos();
       fx.moveTo(m.x, m.y)
         .lineTo(world.laserHitPoint.x, world.laserHitPoint.y)
-        .stroke({ width: 1.6, color: 0xef4444, alpha: 0.78 });
-      fx.circle(world.laserHitPoint.x, world.laserHitPoint.y, 3.6).fill({
+        .stroke({ width: 1.6, color: 0xef4444, alpha: 0.82 });
+      fx.circle(world.laserHitPoint.x, world.laserHitPoint.y, 3.4).fill({
         color: 0xff4444,
         alpha: 0.95,
       });
@@ -220,22 +279,22 @@ export class LightingRenderer {
 
     // 5-tier unidentified loot auras, green-cross medkits, enhancement syringes
     for (const d of world.loot.drops) {
-      const pulse = 0.72 + 0.28 * Math.sin(d.pulsePhase);
+      const pulse = 0.75 + 0.25 * Math.sin(d.pulsePhase);
       if (d.kind === 'medkit') {
-        fx.circle(d.x, d.y, 16 * pulse).fill({ color: 0x10b981, alpha: 0.26 });
-        fx.circle(d.x, d.y, 10).fill({ color: 0xecfdf5 });
-        fx.rect(d.x - 2.5, d.y - 6.5, 5, 13).fill({ color: 0x10b981 });
-        fx.rect(d.x - 6.5, d.y - 2.5, 13, 5).fill({ color: 0x10b981 });
+        fx.circle(d.x, d.y, 15 * pulse).fill({ color: 0x10b981, alpha: 0.3 });
+        fx.circle(d.x, d.y, 9).fill({ color: 0xecfdf5 });
+        fx.rect(d.x - 2.2, d.y - 6, 4.4, 12).fill({ color: 0x10b981 });
+        fx.rect(d.x - 6, d.y - 2.2, 12, 4.4).fill({ color: 0x10b981 });
       } else if (d.kind === 'syringe') {
-        fx.circle(d.x, d.y, 20 * pulse).fill({ color: 0x38bdf8, alpha: 0.28 });
-        fx.circle(d.x, d.y, 12).stroke({ width: 2, color: 0x7dd3fc, alpha: 0.95 });
-        fx.rect(d.x - 3, d.y - 8, 6, 16).fill({ color: 0xe0f2fe });
+        fx.circle(d.x, d.y, 19 * pulse).fill({ color: 0x38bdf8, alpha: 0.32 });
+        fx.circle(d.x, d.y, 11).stroke({ width: 2, color: 0x7dd3fc, alpha: 0.95 });
+        fx.rect(d.x - 2.8, d.y - 7.5, 5.6, 15).fill({ color: 0xe0f2fe });
       } else if (d.kind === 'unidentified' && d.loot) {
         const meta = TIER_META[d.loot.tier];
-        fx.circle(d.x, d.y, 22 * pulse).fill({ color: meta.hex, alpha: 0.24 });
-        fx.circle(d.x, d.y, 13).fill({ color: meta.hex, alpha: 0.58 });
-        fx.circle(d.x, d.y, 15 * pulse).stroke({ width: 2.2, color: meta.hex, alpha: 0.95 });
-        fx.circle(d.x, d.y, 5).fill({ color: 0xffffff, alpha: 0.92 });
+        fx.circle(d.x, d.y, 20 * pulse).fill({ color: meta.hex, alpha: 0.28 });
+        fx.circle(d.x, d.y, 11.5).fill({ color: meta.hex, alpha: 0.65 });
+        fx.circle(d.x, d.y, 14 * pulse).stroke({ width: 2.2, color: meta.hex, alpha: 0.98 });
+        fx.circle(d.x, d.y, 4.5).fill({ color: 0xffffff, alpha: 0.95 });
       }
     }
 
@@ -243,13 +302,12 @@ export class LightingRenderer {
     for (const ping of world.pings) {
       const meta = RADIO_PING_META[ping.type];
       const prog = ping.age / ping.maxAge;
-      const r = 18 + (prog * 140) % 120;
+      const r = 18 + ((prog * 140) % 120);
       const alpha = Math.max(0, 1 - prog);
       fx.circle(ping.x, ping.y, r).stroke({ width: 3, color: meta.hex, alpha });
       fx.circle(ping.x, ping.y, 7).fill({ color: meta.hex, alpha });
     }
 
-    // Sync floating texts over darkness
     this.syncFloatingTexts(world, camLeft, camTop);
   }
 

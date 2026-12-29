@@ -5,6 +5,8 @@ import {
   MEDKIT_HEAL_AMOUNT,
   SAFETY_POCKET_CAPACITY,
   TIER_META,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
 } from '../shared/constants';
 import { createUnidentifiedLoot, rollLootTier } from '../shared/lootTables';
 import type { ItemTier, UnidentifiedLoot, Vec2 } from '../shared/types';
@@ -57,7 +59,7 @@ export class LootSystem {
       id: `crate_${this.crateCounter++}`,
       x: s.x,
       y: s.y,
-      size: s.kind === 'military' ? 34 : 30,
+      size: s.kind === 'military' ? 28 : 24,
       kind: s.kind,
       guaranteedMinTier: s.guaranteedMinTier,
       broken: false,
@@ -69,12 +71,12 @@ export class LootSystem {
   }
 
   spawnHighTierCrateNear(playerPos: Vec2, aimAngle: number): CrateEntity {
-    const dist = 140;
+    const dist = 128;
     const crate: CrateEntity = {
       id: `crate_dev_${this.crateCounter++}`,
-      x: Math.max(90, Math.min(2710, playerPos.x + Math.cos(aimAngle) * dist)),
-      y: Math.max(90, Math.min(2710, playerPos.y + Math.sin(aimAngle) * dist)),
-      size: 36,
+      x: Math.max(100, Math.min(WORLD_WIDTH - 100, playerPos.x + Math.cos(aimAngle) * dist)),
+      y: Math.max(100, Math.min(WORLD_HEIGHT - 100, playerPos.y + Math.sin(aimAngle) * dist)),
+      size: 28,
       kind: 'military',
       guaranteedMinTier: 'purple',
       broken: false,
