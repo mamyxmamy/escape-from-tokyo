@@ -1,0 +1,77 @@
+import { InputManager } from '../core/InputManager';
+import { RaidWorld } from '../game/RaidWorld';
+import { RaidRenderer } from '../render/RaidRenderer';
+import type { AreaDefinition, RaidResultSummary } from '../shared/types';
+import { RaidHud } from '../ui/RaidHud';
+
+export class RaidScene {
+  readonly element: HTMLDivElement;
+  private world: RaidWorld;
+  private renderer: RaidRenderer;
+  private hud: RaidHud;
+  private input: InputManager;
+  private rafId = 0;
+  private lastTs = 0;
+  private time = 0;
+  private destroyed = false;
+
+  constructor(
+    area: AreaDefinition,
+    stageRoot: HTMLElement,
+    onRaidComplete: (summary: RaidResultSummary) => void
+  ) {
+    this.element = document.createElement('div');
+    this.element.className = 'scene-layer raid-scene';
+
+    const canvasHost = document.createElement('div');
+    canvasHost.className = 'raid-canvas-host';
+    this.element.appendChild(canvasHost);
+
+    this.input = new InputManager(stageRoot);
+    this.world = new RaidWorld(area, (summary) => {
+      if (!this.destroyed) {
+        onRaidComplete(summary);
+      }
+    });
+    this.renderer = new RaidRenderer(canvasHost);
+    this.hud = new RaidHud(() => this.world, this.input);
+    this.element.appendChild(this.hud.element);
+
+    this.input.attach(
+      (cx, cy) => this.renderer.screenToWorld(cx, cy),
+      (move, aim) => this.hud.updateStickVisuals(move.dx, move.dy, aim.dx, aim.dy),
+      () => this.hud.bagModal.toggle()
+    );
+
+    void this.boot();
+  }
+
+  private async boot(): Promise<void> {
+    await this.renderer.init(this.world);
+    if (this.destroyed) return;
+    this.lastTs = performance.now();
+    this.loop(this.lastTs);
+  }
+
+  private loop = (ts: number): void => {
+    if (this.destroyed) return;
+    const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
+    this.lastTs = ts;
+    this.time += dt;
+
+    const snap = this.input.consumeSnapshot();
+    this.world.update(dt, snap);
+    this.renderer.render(this.world, dt);
+    this.hud.update(this.world, this.time);
+
+    this.rafId = requestAnimationFrame(this.loop);
+  };
+
+  destroy(): void {
+    this.destroyed = true;
+    cancelAnimationFrame(this.rafId);
+    this.input.detach();
+    this.renderer.destroy();
+    this.element.remove();
+  }
+}

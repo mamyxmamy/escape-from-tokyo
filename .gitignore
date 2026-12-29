@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Environment & Secrets (NEVER commit API keys or tokens)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+
+# Cloudflare / Wrangler
+.wrangler/
+
+# Local / Editor / OS
+*.local
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.vite/
+coverage/
+
+# Large binary archives (100MB+ must be stored on Google Drive; see DRIVE-ARCHIVE.md)
+*.zip
+*.tar.gz
+*.7z
+*.psd
+*.blend
+*.wav
+*.mov
+*.mp4

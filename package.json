@@ -1,0 +1,21 @@
+{
+  "name": "escape-from-tokyo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "deploy:pages": "node scripts/deploy-pages.mjs"
+  },
+  "dependencies": {
+    "leaflet": "^1.9.4",
+    "pixi.js": "^8.6.0"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.16",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.0"
+  }
+}

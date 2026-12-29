@@ -1,0 +1,797 @@
+.raid-scene {
+  background: #05070a;
+}
+
+.raid-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.raid-canvas-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.raid-hud-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.raid-hud-layer [data-interactive='true'] {
+  pointer-events: auto;
+}
+
+/* =========================================================================
+   TOP LEFT: HP, Squad, Ammo / Reload
+   ========================================================================= */
+.hud-top-left {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 248px;
+}
+
+.hud-panel {
+  background: rgba(9, 13, 19, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 3px;
+  padding: 9px 11px;
+  backdrop-filter: blur(5px);
+}
+
+.hud-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hud-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+}
+
+.hud-hp-num {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.hud-hp-bar {
+  margin-top: 4px;
+  height: 9px;
+  width: 100%;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.hud-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: width 0.14s ease, background 0.2s ease;
+}
+
+.hud-hp-fill.is-low {
+  background: linear-gradient(90deg, #b91c1c, #ef4444);
+}
+
+.hud-ammo-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.hud-ammo-num {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: #fef3c7;
+  line-height: 1;
+}
+
+.hud-ammo-num .hud-ammo-inf {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-left: 4px;
+}
+
+.hud-reload-track {
+  margin-top: 4px;
+  height: 4px;
+  background: rgba(30, 41, 59, 0.85);
+  border-radius: 2px;
+  overflow: hidden;
+  display: none;
+}
+
+.hud-reload-track.is-active {
+  display: block;
+}
+
+.hud-reload-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent-amber);
+}
+
+.hud-zone-line {
+  margin-top: 5px;
+  font-size: 10px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-buff-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hud-buff-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: rgba(15, 23, 35, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.hud-buff-chip.is-rare {
+  border-color: rgba(245, 158, 11, 0.72);
+  color: #fde68a;
+}
+
+.hud-squad-box {
+  display: none;
+  gap: 6px;
+}
+
+.hud-squad-box.is-visible {
+  display: flex;
+}
+
+.hud-squad-slot {
+  flex: 1;
+  padding: 4px 7px;
+  border: 1px dashed rgba(148, 163, 184, 0.25);
+  border-radius: 2px;
+  font-size: 9px;
+  color: var(--text-muted);
+  background: rgba(10, 14, 20, 0.65);
+}
+
+/* =========================================================================
+   TOP CENTER: Phase Timer, Banner, Compact 3-Choice Buff Bar, [DEV] Menu
+   ========================================================================= */
+.hud-top-center {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 520px;
+  max-width: 54%;
+}
+
+.hud-timer-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  background: rgba(9, 13, 19, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 3px;
+}
+
+.hud-timer-pill.is-extract {
+  border-color: rgba(16, 185, 129, 0.8);
+  background: rgba(6, 26, 20, 0.92);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.28);
+}
+
+.hud-timer-pill.is-downed {
+  border-color: rgba(239, 68, 68, 0.9);
+  background: rgba(42, 10, 10, 0.92);
+}
+
+.hud-timer-phase {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+}
+
+.hud-timer-pill.is-extract .hud-timer-phase {
+  color: #6ee7b7;
+}
+
+.hud-timer-pill.is-downed .hud-timer-phase {
+  color: #fca5a5;
+}
+
+.hud-timer-clock {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: 0.08em;
+}
+
+/* [DEV] collapsible menu right beside timer */
+.dev-menu-anchor {
+  position: relative;
+}
+
+.dev-toggle-btn {
+  padding: 5px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  background: rgba(15, 22, 31, 0.9);
+  border: 1px solid rgba(245, 158, 11, 0.52);
+  border-radius: 3px;
+  color: #fbbf24;
+}
+
+.dev-toggle-btn:hover {
+  background: rgba(35, 28, 14, 0.95);
+}
+
+.dev-dropdown {
+  display: none;
+  position: absolute;
+  top: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 248px;
+  padding: 8px;
+  background: rgba(9, 13, 19, 0.96);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+  flex-direction: column;
+  gap: 5px;
+  z-index: 60;
+}
+
+.dev-dropdown.is-open {
+  display: flex;
+}
+
+.dev-action-btn {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 3px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(20, 27, 37, 0.92);
+  color: #e2e8f0;
+}
+
+.dev-action-btn:hover {
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+
+.dev-action-btn--danger {
+  border-color: rgba(239, 68, 68, 0.48);
+  color: #fecaca;
+}
+
+.hud-announcement {
+  max-width: 100%;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: center;
+  border-radius: 3px;
+  background: rgba(9, 13, 19, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #f1f5f9;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.hud-announcement.is-visible {
+  opacity: 1;
+}
+
+.hud-announcement.tone-extract {
+  background: rgba(6, 36, 26, 0.94);
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+.hud-announcement.tone-warning {
+  background: rgba(48, 12, 12, 0.94);
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.hud-announcement.tone-radio {
+  background: rgba(8, 28, 42, 0.94);
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+/* Compact 3-choice Roguelite Buff Bar (does not block twin sticks!) */
+.buff-select-bar {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 500px;
+  padding: 7px 9px;
+  background: rgba(7, 12, 18, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  border-radius: 4px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+}
+
+.buff-select-bar.is-open {
+  display: flex;
+}
+
+.buff-select-header {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #7dd3fc;
+}
+
+.buff-choice-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.buff-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 9px;
+  border-radius: 3px;
+  background: rgba(18, 27, 38, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  text-align: left;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.buff-choice-card:hover {
+  border-color: #7dd3fc;
+  transform: translateY(-1px);
+}
+
+.buff-choice-card.is-rare {
+  border-color: rgba(245, 158, 11, 0.85);
+  background: rgba(34, 24, 10, 0.95);
+}
+
+.buff-card-badge {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+}
+
+.buff-choice-card.is-rare .buff-card-badge {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde68a;
+}
+
+.buff-card-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.buff-card-desc {
+  font-size: 10px;
+  color: #cbd5e1;
+  line-height: 1.3;
+}
+
+/* =========================================================================
+   TOP RIGHT: Minimap + 3 Radio Ping Buttons
+   ========================================================================= */
+.hud-top-right {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.minimap-frame {
+  width: 158px;
+  height: 158px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(7, 11, 16, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+}
+
+.minimap-canvas {
+  display: block;
+  width: 158px;
+  height: 158px;
+}
+
+.radio-ping-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  width: 158px;
+}
+
+.radio-ping-btn {
+  padding: 6px 2px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 3px;
+  background: rgba(10, 15, 22, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  color: #e2e8f0;
+}
+
+.radio-ping-btn--rally {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+.radio-ping-btn--help {
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fecaca;
+}
+
+.radio-ping-btn--retreat {
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+}
+
+/* =========================================================================
+   BOTTOM LEFT / RIGHT: Twin Virtual Sticks & Action Buttons
+   ========================================================================= */
+.stick-zone {
+  position: absolute;
+  bottom: 24px;
+  width: 138px;
+  height: 138px;
+  border-radius: 50%;
+  background: rgba(12, 17, 25, 0.42);
+  border: 2px solid rgba(148, 163, 184, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.stick-zone--move {
+  left: 34px;
+}
+
+.stick-zone--aim {
+  right: 34px;
+  border-color: rgba(239, 68, 68, 0.42);
+}
+
+.stick-knob {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(148, 163, 184, 0.72), rgba(30, 41, 59, 0.88));
+  border: 2px solid rgba(226, 232, 240, 0.6);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  transition: transform 0.04s linear;
+}
+
+.stick-zone--aim .stick-knob {
+  background: radial-gradient(circle at 35% 30%, rgba(248, 113, 113, 0.72), rgba(69, 10, 10, 0.9));
+  border-color: rgba(252, 165, 165, 0.72);
+}
+
+.stick-caption {
+  position: absolute;
+  bottom: -18px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: rgba(148, 163, 184, 0.75);
+  pointer-events: none;
+}
+
+/* Spaced Action Buttons near right stick (prevent mis-taps) */
+.hud-action-cluster {
+  position: absolute;
+  right: 196px;
+  bottom: 26px;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.hud-circle-btn {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: rgba(12, 18, 26, 0.88);
+  border: 2px solid rgba(148, 163, 184, 0.45);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  touch-action: manipulation;
+}
+
+.hud-circle-btn:active {
+  transform: scale(0.93);
+}
+
+.hud-circle-btn--sub {
+  border-color: rgba(245, 158, 11, 0.82);
+  color: #fde68a;
+  width: 72px;
+  height: 72px;
+}
+
+.hud-circle-btn--bag {
+  border-color: rgba(56, 189, 248, 0.7);
+  color: #bae6fd;
+}
+
+.hud-btn-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #0b0e13;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #0b0e13;
+}
+
+.hud-btn-badge--blue {
+  background: #38bdf8;
+}
+
+/* Downed self-revive CTA */
+.downed-overlay-cta {
+  display: none;
+  position: absolute;
+  bottom: 185px;
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  background: rgba(40, 8, 8, 0.92);
+  border: 1px solid rgba(239, 68, 68, 0.85);
+  border-radius: 4px;
+  z-index: 35;
+}
+
+.downed-overlay-cta.is-visible {
+  display: flex;
+}
+
+.downed-title {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: #fecaca;
+  letter-spacing: 0.1em;
+}
+
+/* =========================================================================
+   BAG MODAL (20 slots + 2-slot Fulton Safety Pocket)
+   ========================================================================= */
+.bag-modal-backdrop {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  background: rgba(3, 5, 8, 0.78);
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+
+.bag-modal-backdrop.is-open {
+  display: flex;
+}
+
+.bag-modal {
+  width: 780px;
+  max-height: 620px;
+  display: flex;
+  flex-direction: column;
+  background: #0b1017;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 5px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+}
+
+.bag-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(16, 22, 31, 0.95);
+}
+
+.bag-modal-header h3 {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.bag-auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 3px;
+  border: 1px solid rgba(168, 85, 247, 0.55);
+  background: rgba(30, 18, 42, 0.65);
+  font-size: 11px;
+  color: #e9d5ff;
+  cursor: pointer;
+}
+
+.bag-body {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.bag-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.pocket-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.bag-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.loot-slot {
+  min-height: 68px;
+  padding: 7px 8px;
+  border-radius: 3px;
+  background: rgba(16, 22, 30, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.loot-slot--pocket {
+  background: rgba(25, 20, 12, 0.88);
+  border: 1px dashed rgba(245, 158, 11, 0.55);
+}
+
+.loot-slot.is-empty {
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.loot-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+
+.loot-tier-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.loot-slot-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.loot-mini-btn {
+  flex: 1;
+  padding: 3px 4px;
+  font-size: 9px;
+  font-weight: 700;
+  border-radius: 2px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+}
+
+.loot-mini-btn--pocket {
+  border-color: rgba(245, 158, 11, 0.65);
+  color: #fde68a;
+}
+
+.loot-mini-btn--drop {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+}
+
+.bag-pc-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 8px 18px;
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(9, 13, 19, 0.95);
+}

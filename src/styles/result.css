@@ -1,0 +1,190 @@
+.result-scene {
+  background:
+    radial-gradient(ellipse at 50% 15%, rgba(28, 36, 48, 0.55), transparent 65%),
+    #070a0f;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 40px;
+  gap: 16px;
+}
+
+.result-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.result-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  margin-bottom: 4px;
+}
+
+.result-kicker--extract {
+  color: #6ee7b7;
+}
+
+.result-kicker--kia {
+  color: #fca5a5;
+}
+
+.result-title {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+}
+
+.result-stats-row {
+  display: flex;
+  gap: 18px;
+}
+
+.result-stat-box {
+  padding: 8px 16px;
+  background: rgba(13, 19, 27, 0.9);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  text-align: right;
+}
+
+.result-stat-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+
+.result-stat-value {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.result-loss-banner {
+  padding: 10px 16px;
+  background: rgba(54, 14, 14, 0.85);
+  border: 1px solid rgba(239, 68, 68, 0.6);
+  border-radius: 3px;
+  font-size: 12px;
+  color: #fecaca;
+}
+
+.result-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.result-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.result-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e2e8f0;
+}
+
+.result-item-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  align-content: start;
+  padding-right: 4px;
+}
+
+.appraisal-card {
+  position: relative;
+  padding: 12px 14px;
+  background: rgba(14, 20, 28, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.appraisal-card.is-hidden {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.appraisal-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.appraisal-fulton-tag {
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: rgba(245, 158, 11, 0.25);
+  border: 1px solid rgba(245, 158, 11, 0.6);
+  color: #fde68a;
+  font-size: 9px;
+}
+
+.appraisal-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.appraisal-desc {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.appraisal-value {
+  margin-top: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.result-empty-msg {
+  grid-column: 1 / -1;
+  padding: 36px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+  background: rgba(13, 18, 25, 0.72);
+  border: 1px dashed var(--border-subtle);
+  border-radius: 4px;
+}
+
+.result-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.result-total-value {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: #fde68a;
+}
+
+.result-actions {
+  display: flex;
+  gap: 14px;
+}
