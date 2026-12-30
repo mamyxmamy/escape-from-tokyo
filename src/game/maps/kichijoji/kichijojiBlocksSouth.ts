@@ -1,421 +1,510 @@
 import {
+  THETA_INOKASHIRA,
+  THETA_JR,
+  THETA_KOEN,
+  THETA_NANAI,
+  THETA_OODORI,
+  THETA_SUEHIRO,
+  addOrientedRectM,
   addPillarM,
   addRailSegM,
   addRectM,
+  addStorefrontSignEdgeM,
   addWaterPolyM,
-  buildEnterable1FM,
+  buildOrientedEnterable1FM,
   jrN,
-  keioN,
-  mx,
-  my,
-  subdivideBlockColsM,
+  keioE,
+  subdivideOrientedColsM,
   type KichijojiBuildCtx,
 } from './kichijojiCoords';
 
 /**
- * Builds JR Station viaduct/Atre 1F concourse, Kirarina 1F & angled Keio Inokashira Line,
- * South Exit/Park Road/Marui 1F/Iseya/Suehiro parcels, and Inokashira Park & Pond w/ Benzaiten Island.
+ * Builds WGS84 aerial-accurate JR/Keio integrated stations, South Exit, and official Inokashira Park:
+ * - Continuous JR viaduct + integrated アトレ本館 / 東館 1F (separated by はなこみち)
+ * - Integrated キラリナ京王 1F + SE Keio viaduct over 吉祥寺駅前交差点 & 末広通り down to 井の頭公園駅
+ * - 吉祥寺オデヲン, Enterable 1F LABI吉祥寺, ドン・キホーテ, 丸井 1F, 武蔵野公会堂 & 東急REI (EAST of Marui!)
+ * - いせや総本店 (公園入口) & いせや公園店 (七井橋通り)
+ * - Authentic diagonal WNW->ESE 井の頭池, slender 七井橋, 水生物園 & 弁天島 (弁天橋・狛江橋) WEST of 七井橋,
+ *   and ボート場桟橋 + 野外ステージ on the NORTH shore EAST of 七井橋!
  */
 export function buildKichijojiBlocksSouth(ctx: KichijojiBuildCtx): void {
-  // ---- 1. JR CHUO/SOBU ELEVATED VIADUCT & ENTERABLE ATRE 1F CONCOURSE ----
-  // West viaduct segments clearing Koen-dori guard (e=-182..-144)
-  addRailSegM(ctx, -332, jrN(-332), -182, jrN(-182), 28, 'JR中央線（三鷹方面）');
-  // Underpass steel pillars & shutters along Koen-dori guard
-  addPillarM(ctx, -180, -14, 1.8);
-  addPillarM(ctx, -146, -14, 1.8);
-  addPillarM(ctx, -180, 4, 1.8);
-  addPillarM(ctx, -146, 4, 1.8);
+  // ---- 1. JR CHUO/SOBU ELEVATED VIADUCT & INTEGRATED ATRE 1F ----
+  // Solid viaduct west of 吉祥寺通りガード (-306..-445) & between 吉祥寺通り/公園通り guards (-276..-164)
+  addRailSegM(ctx, -445, jrN(-445), -306, jrN(-306), 24, 'JR中央線（三鷹方面）');
+  addRailSegM(ctx, -276, jrN(-276), -164, jrN(-164), 24);
+  // Steel guard pillars along 吉祥寺通りガード & 公園通りガード
+  addPillarM(ctx, -304, jrN(-304) - 10, 1.6);
+  addPillarM(ctx, -304, jrN(-304) + 10, 1.6);
+  addPillarM(ctx, -278, jrN(-278) - 10, 1.6);
+  addPillarM(ctx, -278, jrN(-278) + 10, 1.6);
+  addPillarM(ctx, -162, jrN(-162) - 10, 1.6);
+  addPillarM(ctx, -162, jrN(-162) + 10, 1.6);
+  addPillarM(ctx, -138, jrN(-138) - 10, 1.6);
+  addPillarM(ctx, -138, jrN(-138) + 10, 1.6);
 
-  // Atre Kichijoji West 1F (Enterable station concourse under overhead tracks!)
-  buildEnterable1FM(ctx, {
-    id: 'atre_west',
-    label: 'アトレ西館',
-    eMin: -140,
-    nMin: -18,
-    eMax: -22,
-    nMax: 18,
-    wallThickM: 3.0,
-    heightScale: 1.05,
+  // Enterable 1F アトレ吉祥寺 本館 (integrated underneath continuous JR overhead tracks!)
+  buildOrientedEnterable1FM(ctx, {
+    id: 'atre_main',
+    label: 'アトレ吉祥寺 本館',
+    ce: -74,
+    cn: jrN(-74),
+    wM: 118,
+    dM: 24,
+    thetaRad: THETA_JR,
+    wallThickM: 2.8,
+    heightScale: 1.06,
     wallColor: 0x202b38,
     roofColor: 0x1b212a,
     floorColor: 0x2e3947,
     tileColor: 0xe2e8f0,
     accentColor: 0x6ee7b7,
-    doorsN: [[-104, 12], [-56, 12]],
-    doorsS: [[-104, 12], [-56, 12]],
-    doorsE: [[0, 14]],
+    doorsN: [[-36, 12], [0, 12], [36, 12]],
+    doorsS: [[-36, 12], [0, 12], [36, 12]],
     doorsW: [[0, 12]],
-    counters: [
-      [-122, -6, -96, 0, 'ベーカリー'],
-      [-74, 4, -46, 10, '惣菜・花'],
+    doorsE: [[0, 14]],
+    countersLocal: [
+      [-32, -2, 16, 4, 'ベーカリー'],
+      [18, 2, 16, 4, '惣菜・花'],
     ],
-    pillars: [[-110, 8], [-64, -8], [-38, 8]],
+    pillarsLocal: [[-14, 5], [14, -5], [40, 5]],
   });
 
-  // Atre Kichijoji Main 1F (Enterable station concourse EAST of Central Free Passage!)
-  buildEnterable1FM(ctx, {
-    id: 'atre_main',
-    label: 'アトレ本館',
-    eMin: 22,
-    nMin: -16,
-    eMax: 140,
-    nMax: 20,
-    wallThickM: 3.0,
+  // Enterable 1F アトレ吉祥寺 東館 (EAST of はなこみち! WGS84 +39.5, -2.2)
+  buildOrientedEnterable1FM(ctx, {
+    id: 'atre_east',
+    label: 'アトレ吉祥寺 東館',
+    ce: 42,
+    cn: jrN(42),
+    wM: 56,
+    dM: 24,
+    thetaRad: THETA_JR,
+    wallThickM: 2.8,
     heightScale: 1.08,
     wallColor: 0x202b38,
     roofColor: 0x1b212a,
     floorColor: 0x2e3947,
     tileColor: 0xe2e8f0,
     accentColor: 0x6ee7b7,
-    doorsN: [[52, 14], [108, 12]],
-    doorsS: [[52, 12], [108, 12]],
-    doorsW: [[2, 16]], // straight from Central Free Passage!
-    doorsE: [[2, 12]],
-    counters: [
-      [42, 4, 68, 10, '改札・券売'],
-      [88, -6, 118, 0, '本館ショップ'],
+    doorsN: [[-12, 12], [14, 12]],
+    doorsS: [[0, 12]],
+    doorsW: [[0, 14]],
+    doorsE: [[0, 12]],
+    countersLocal: [
+      [-10, 3, 12, 4, '改札・券売'],
+      [12, -3, 12, 4, '東館ショップ'],
     ],
-    pillars: [[42, -6], [84, 8], [122, -6]],
+    pillarsLocal: [[0, 0]],
   });
 
-  // Oodori guard pillars (e=144..184)
-  addPillarM(ctx, 144, -6, 1.8);
-  addPillarM(ctx, 144, 18, 1.8);
-  addPillarM(ctx, 184, -4, 1.8);
-  addPillarM(ctx, 184, 20, 1.8);
+  // Oodori guard pillars (e = +76..+102)
+  addPillarM(ctx, 76, jrN(76) - 10, 1.6);
+  addPillarM(ctx, 76, jrN(76) + 10, 1.6);
+  addPillarM(ctx, 102, jrN(102) - 10, 1.6);
+  addPillarM(ctx, 102, jrN(102) + 10, 1.6);
 
-  // JR East viaduct continuing past Yodobashi back street
-  addRailSegM(ctx, 188, jrN(188), 289, jrN(289), 28, 'JR中央線（西荻窪方面）');
+  // Solid JR viaduct east of 吉祥寺大通りガード (+104..+315)
+  addRailSegM(ctx, 104, jrN(104), 315, jrN(315), 24, 'JR中央線（西荻窪方面）');
 
-  // ---- 2. キラリナ京王吉祥寺 1F & ANGLED KEIO INOKASHIRA LINE ----
-  buildEnterable1FM(ctx, {
+  // ---- 2. キラリナ京王吉祥寺 1F (+20.0, -31.8) & KEIO INOKASHIRA LINE ----
+  buildOrientedEnterable1FM(ctx, {
     id: 'kirarina',
-    label: 'キラリナ京王',
-    eMin: 30,
-    nMin: -78,
-    eMax: 130,
-    nMax: -20, // 4m (56px) covered transfer deck from アトレ本館 (nMin=-16)
-    wallThickM: 3.4,
+    label: 'キラリナ京王吉祥寺',
+    ce: 20,
+    cn: -33,
+    wM: 64,
+    dM: 30,
+    thetaRad: THETA_JR,
+    wallThickM: 3.0,
     heightScale: 1.48,
     wallColor: 0x232d3d,
     roofColor: 0x1c2533,
     floorColor: 0x283242,
     tileColor: 0xbae6fd,
     accentColor: 0x38bdf8,
-    doorsN: [[78, 14]],
-    doorsS: [[78, 12]],
-    doorsW: [[-50, 14]],
-    doorsE: [[-50, 12]],
-    escalatorM: { eMin: 74, nMin: -58, eMax: 86, nMax: -48 },
-    counters: [
-      [44, -66, 62, -60, 'スイーツ'],
-      [96, -66, 114, -60, '案内・カフェ'],
-      [44, -36, 62, -30, 'アパレル'],
+    doorsN: [[0, 14]],
+    doorsS: [[0, 14]],
+    doorsW: [[0, 14]],
+    doorsE: [[0, 12]],
+    escalatorLocal: { lx: 0, ly: 0, wM: 8, dM: 5 },
+    countersLocal: [
+      [-18, -7, 10, 4, 'スイーツ'],
+      [18, -7, 10, 4, '案内・カフェ'],
+      [-18, 7, 10, 4, 'アパレル'],
     ],
-    pillars: [[56, -50], [104, -50]],
+    pillarsLocal: [[-12, 0], [12, 0]],
   });
 
-  // Keio Inokashira Line branching SE across Oodori x Inokashira-dori guard (e=140..198 open!)
-  addRailSegM(ctx, 130, keioN(130), 140, keioN(140), 18);
-  addPillarM(ctx, 142, keioN(142) + 8, 1.6);
-  addPillarM(ctx, 142, keioN(142) - 8, 1.6);
-  addPillarM(ctx, 196, keioN(196) + 8, 1.6);
-  addPillarM(ctx, 196, keioN(196) - 8, 1.6);
-  addRailSegM(ctx, 198, keioN(198), 289, keioN(289), 18, '京王井の頭線（渋谷方面 SE）');
+  // Keio Inokashira Line emerging from Kirarina SE (+42, -56), spanning open over 吉祥寺駅前交差点 & 末広通り
+  addRailSegM(ctx, 40, -56, 52, -84, 15);
+  addPillarM(ctx, 50, -86, 1.5);
+  addPillarM(ctx, 64, -82, 1.5);
+  addPillarM(ctx, 74, -148, 1.5);
+  addPillarM(ctx, 88, -144, 1.5);
+  // Continuous solid elevated viaduct heading SSE to 井の頭公園駅 (+281, -610)
+  addRailSegM(ctx, 82, -152, keioE(-616), -616, 15, '京王井の頭線（井の頭公園駅方面）');
 
-  // ---- 3. SOUTH EXIT: Park Road, Don Quijote, Marui 1F, Iseya, Suehiro ----
-  subdivideBlockColsM(
-    ctx,
-    -138,
-    24,
-    -108,
-    -60,
-    [
-      { w: 54, label: 'ドン・キホーテ駅前店', gapAfter: 4, heightScale: 1.32, signColor: 0xfbbf24 },
-      { w: 28, label: 'パーク南A', gapAfter: 3, heightScale: 1.04 },
-      { w: 26, label: '南口駅前B', gapAfter: 3, heightScale: 1.1 },
-      { w: 24, label: 'ライフ南C', gapAfter: 3, heightScale: 0.96 },
-      { label: '井の頭角', heightScale: 1.08, signColor: 0x34d399 },
+  // ---- 3. SOUTH EXIT: オデヲン, LABI 1F, 末広通り, ドンキ, 丸井 1F, 公会堂, 東急REI, いせや ----
+  // 吉祥寺オデヲン（東亜会館 — WGS84 +104.9, -26.5）
+  addOrientedRectM(ctx, 110, -29, 32, 32, THETA_OODORI, 'building', true, '吉祥寺オデヲン', {
+    heightScale: 1.28,
+    wallColor: 0x2a2434,
+    roofColor: 0x201c28,
+    signColor: 0xa78bfa,
+  });
+  addStorefrontSignEdgeM(ctx, 110, -29, 32, 32, THETA_OODORI, 'W', 0.1, 0.9, 0x7c3aed, '東亜会館・映画館', 11);
+
+  // Enterable 1F ヤマダデンキ LABI吉祥寺 (WGS84 +100.6, -82.1)
+  buildOrientedEnterable1FM(ctx, {
+    id: 'labi',
+    label: 'LABI吉祥寺',
+    ce: 103,
+    cn: -82,
+    wM: 38,
+    dM: 34,
+    thetaRad: THETA_OODORI,
+    wallThickM: 3.0,
+    heightScale: 1.44,
+    wallColor: 0x1e2b3c,
+    roofColor: 0x162130,
+    floorColor: 0x202d3e,
+    tileColor: 0xbae6fd,
+    accentColor: 0x38bdf8,
+    doorsW: [[0, 14]],
+    doorsS: [[0, 12]],
+    doorsN: [[0, 10]],
+    doorsE: [[0, 10]],
+    escalatorLocal: { lx: 0, ly: 0, wM: 7, dM: 5 },
+    countersLocal: [
+      [-9, -8, 7, 4, '家電'],
+      [9, 8, 7, 4, 'モバイル'],
     ],
-    71
-  );
+  });
 
-  // 東急REIホテル (west of Koen-dori, south of JR)
-  subdivideBlockColsM(
+  // 末広通り (南町二丁目) north & south consolidated commercial buildings
+  addOrientedRectM(ctx, 130, -110, 28, 20, THETA_SUEHIRO, 'building', true, '三喜屋ビル', {
+    heightScale: 0.88,
+    wallColor: 0x26323a,
+    roofColor: 0x1d262e,
+    signColor: 0x6ee7b7,
+  });
+  addStorefrontSignEdgeM(ctx, 130, -110, 28, 20, THETA_SUEHIRO, 'S', 0.1, 0.9, 0x059669, 'わくわく広場', 10);
+  subdivideOrientedColsM(
     ctx,
-    -306,
-    -188,
-    -112,
-    -38,
+    210,
+    -120,
+    110,
+    22,
+    THETA_SUEHIRO,
     [
-      { w: 46, label: '御殿山一丁目', gapAfter: 4, heightScale: 0.95 },
-      { label: '東急REIホテル', heightScale: 1.4, signColor: 0x38bdf8 },
-    ],
-    73
-  );
-
-  // Suehiro-dori entrance parcels (clearing JR south edge ~+6 & Inokashira-dori north edge ~-105)
-  subdivideBlockColsM(
-    ctx,
-    190,
-    270,
-    -30,
-    -10,
-    [
-      { w: 24, label: '末広北A', gapAfter: 2.5, heightScale: 0.88 },
-      { w: 24, label: '末広北B', gapAfter: 2.5, heightScale: 0.92 },
-      { label: '末広北C', heightScale: 0.86 },
+      { w: 34, label: '末広北ビルA', gapAfter: 4, heightScale: 0.9 },
+      { w: 34, label: '末広北ビルB', gapAfter: 4, heightScale: 0.94 },
+      { label: '末広北東角', heightScale: 0.88 },
     ],
     75
   );
-  subdivideBlockColsM(
+  subdivideOrientedColsM(
     ctx,
-    190,
-    270,
-    -84,
-    -62,
+    176,
+    -156,
+    116,
+    22,
+    THETA_SUEHIRO,
     [
-      { w: 24, label: '末広南A', gapAfter: 2.5, heightScale: 0.82 },
-      { w: 24, label: '末広南B', gapAfter: 2.5, heightScale: 0.86 },
-      { label: '末広南C', heightScale: 0.9 },
+      { w: 38, label: '末広南角棟', gapAfter: 4, heightScale: 0.86, signColor: 0x38bdf8 },
+      { w: 36, label: '末広南ビルA', gapAfter: 4, heightScale: 0.9 },
+      { label: '末広南ビルB', heightScale: 0.84 },
     ],
     76
   );
+  addStorefrontSignEdgeM(ctx, 136, -150, 38, 22, THETA_SUEHIRO, 'N', 0.1, 0.9, 0x0284c7, 'ファミマ', 10);
 
-  // 丸井吉祥寺店 (Enterable 1F flagship south of Inokashira-dori & east of Nanaibashi-dori!)
-  buildEnterable1FM(ctx, {
+  // パークロード南・ドン・キホーテ吉祥寺駅前店 (WGS84 -123.5, -78.4)
+  addOrientedRectM(ctx, -124, -70, 42, 20, THETA_INOKASHIRA, 'building', true, 'ドン・キホーテ駅前店', {
+    heightScale: 1.32,
+    wallColor: 0x2f2b20,
+    roofColor: 0x26231a,
+    signColor: 0xfbbf24,
+  });
+  addOrientedRectM(ctx, -70, -76, 52, 20, THETA_INOKASHIRA, 'building', true, 'パーク南ビル', {
+    heightScale: 1.06,
+    wallColor: 0x262e3c,
+    roofColor: 0x1e2532,
+    signColor: 0x34d399,
+  });
+
+  // Enterable 1F 丸井吉祥寺店 (WGS84 -49.1, -124.5 — south of 井の頭通り, east of 七井橋通り!)
+  buildOrientedEnterable1FM(ctx, {
     id: 'marui',
     label: '丸井吉祥寺店',
-    eMin: -124,
-    nMin: -244,
-    eMax: -26,
-    nMax: -158,
-    wallThickM: 3.6,
+    ce: -49,
+    cn: -132,
+    wM: 54,
+    dM: 36,
+    thetaRad: THETA_INOKASHIRA,
+    wallThickM: 3.2,
     heightScale: 1.48,
     wallColor: 0x262936,
     roofColor: 0x1e212e,
     floorColor: 0x2b2d3b,
     tileColor: 0xfde68a,
     accentColor: 0xfbbf24,
-    doorsN: [[-75, 16]], // Inokashira-dori entrance
-    doorsS: [[-75, 16]], // Park side entrance!
-    doorsW: [[-200, 14]], // Nanaibashi-dori!
-    doorsE: [[-200, 12]],
-    escalatorM: { eMin: -82, nMin: -206, eMax: -68, nMax: -196 },
-    counters: [
-      [-108, -182, -92, -176, '雑貨'],
-      [-58, -182, -42, -176, 'シューズ'],
-      [-108, -226, -88, -220, 'カフェ'],
-      [-60, -226, -42, -220, 'アウトレット'],
+    doorsN: [[0, 16]],
+    doorsS: [[0, 16]],
+    doorsW: [[0, 12]],
+    doorsE: [[0, 12]],
+    escalatorLocal: { lx: 0, ly: 0, wM: 8, dM: 5 },
+    countersLocal: [
+      [-14, -8, 8, 4, '雑貨'],
+      [14, -8, 8, 4, 'シューズ'],
+      [-14, 8, 8, 4, 'カフェ'],
+      [14, 8, 8, 4, 'アウトレット'],
     ],
-    pillars: [[-96, -202], [-54, -202]],
+    pillarsLocal: [[-10, 0], [10, 0]],
   });
 
-  // Minamicho 1-chome parcels east of Marui
-  subdivideBlockColsM(
+  // 武蔵野公会堂 (WGS84 +4.5, -172.6) & 吉祥寺東急REIホテル (+49.1, -159.3 — EAST of Marui!)
+  addOrientedRectM(ctx, 5, -173, 34, 26, THETA_INOKASHIRA, 'building', true, '武蔵野公会堂', {
+    heightScale: 1.08,
+    wallColor: 0x2c303a,
+    roofColor: 0x222630,
+    signColor: 0xcbd5e1,
+  });
+  addOrientedRectM(ctx, 49, -161, 34, 28, THETA_INOKASHIRA, 'building', true, '吉祥寺東急REIホテル', {
+    heightScale: 1.46,
+    wallColor: 0x222d3d,
+    roofColor: 0x192331,
+    signColor: 0x38bdf8,
+  });
+
+  // 南町一丁目 south of Marui / REI overlooking Inokashira Park
+  subdivideOrientedColsM(
     ctx,
-    -12,
-    124,
-    -242,
-    -156,
+    -18,
+    -234,
+    136,
+    24,
+    THETA_INOKASHIRA,
     [
-      { w: 32, label: '南町一丁目A', gapAfter: 3, heightScale: 0.96 },
-      { w: 30, label: 'スタバ南口', gapAfter: 3, heightScale: 0.88, signColor: 0x34d399 },
-      { w: 30, label: '南町一丁目B', gapAfter: 3, heightScale: 1.04 },
-      { label: '南町東角', heightScale: 0.98 },
+      { w: 42, label: '南町一丁目西', gapAfter: 5, heightScale: 0.92 },
+      { w: 42, label: '南町一丁目中', gapAfter: 5, heightScale: 0.98 },
+      { label: '南町一丁目東', heightScale: 0.94 },
     ],
     79
   );
-  // SE parcels south-west & south of Keio viaduct
-  addRectM(ctx, 140, -278, 210, -206, 'building', true, '南町一丁目南', {
-    heightScale: 0.96,
-    wallColor: 0x242d3a,
-    roofColor: 0x1d2633,
-    signColor: 0x38bdf8,
+  addOrientedRectM(ctx, 162, -264, 34, 34, THETA_OODORI, 'building', true, '南町二丁目住宅', {
+    heightScale: 0.9,
+    wallColor: 0x242e3b,
+    roofColor: 0x1c2531,
+    signColor: 0x64748b,
   });
-  subdivideBlockColsM(
-    ctx,
-    218,
-    270,
-    -290,
-    -236,
-    [
-      { w: 24, label: '南町二丁目', gapAfter: 4, heightScale: 0.84 },
-      { label: '井の頭東', heightScale: 0.88 },
-    ],
-    81
-  );
 
-  // いせや総本店 (acute triangular corner at Inokashira-dori x Kichijoji-dori!)
-  ctx.addPoly(
-    [
-      mx(-306), my(-178),
-      mx(-214), my(-172),
-      mx(-244), my(-226),
-      mx(-306), my(-220),
-    ],
-    'building',
-    true,
-    'いせや総本店',
-    undefined,
-    { heightScale: 1.15, wallColor: 0x3a261e, roofColor: 0x2c1c16, signColor: 0xef4444 }
-  );
-  // いせや公園店 (right at Nanaibashi entrance!)
-  addRectM(ctx, -208, -290, -178, -242, 'building', true, 'いせや公園店', {
-    heightScale: 0.72,
+  // いせや総本店 (WGS84 -275.1, -73.0 — 公園入口交差点 SE corner!)
+  addOrientedRectM(ctx, -268, -76, 26, 20, THETA_INOKASHIRA, 'building', true, 'いせや総本店', {
+    heightScale: 1.15,
+    wallColor: 0x3a261e,
+    roofColor: 0x2c1c16,
+    signColor: 0xef4444,
+  });
+  addStorefrontSignEdgeM(ctx, -268, -76, 26, 20, THETA_INOKASHIRA, 'N', 0.1, 0.9, 0xb91c1c, '焼鳥いせや本店', 11);
+
+  // いせや公園店 (WGS84 -149.1, -273.4 — west side of diagonal 七井橋通り!)
+  addOrientedRectM(ctx, -149, -273, 20, 26, THETA_NANAI, 'building', true, 'いせや公園店', {
+    heightScale: 0.74,
     wallColor: 0x382820,
     roofColor: 0x2c1f19,
     signColor: 0xf97316,
   });
-  // 自然文化園（動物園本園）東門 (SW corner west of Koen-dori!)
-  addRectM(ctx, -306, -284, -266, -252, 'building', true, '自然文化園 正門', {
+  // Opposite side of 七井橋通り (east side shopping row — ケーニッヒ!)
+  addOrientedRectM(ctx, -108, -264, 22, 34, THETA_NANAI, 'building', true, '七井橋東商業棟', {
+    heightScale: 0.82,
+    wallColor: 0x2e2a24,
+    roofColor: 0x24201c,
+    signColor: 0xfdba74,
+  });
+  addStorefrontSignEdgeM(ctx, -108, -264, 22, 34, THETA_NANAI, 'W', 0.15, 0.65, 0xd97706, 'ケーニッヒ', 10);
+
+  // Gotenyama residential blocks south of Iseya Honten (west of Nanaibashi-dori, east of Kichijoji-dori)
+  subdivideOrientedColsM(
+    ctx,
+    -298,
+    -180,
+    80,
+    30,
+    THETA_INOKASHIRA,
+    [
+      { w: 38, label: '御殿山一丁目A', gapAfter: 4, heightScale: 0.88 },
+      { label: '御殿山一丁目B', heightScale: 0.84 },
+    ],
+    82
+  );
+
+  // 井の頭自然文化園（動物園本園）正門 — WEST across 吉祥寺通り (tucked cleanly inside west border)
+  addRectM(ctx, -432, -238, -414, -214, 'building', true, '自然文化園 正門', {
     heightScale: 0.56,
     wallColor: 0x253a30,
     roofColor: 0x1b3027,
     signColor: 0x86efac,
   });
 
-  // ---- 4. 井の頭恩賜公園・水生物園・弁天島・井の頭池・スワンボート池 ----
-  // 水生物園（分園 — small pavilions inside green park annex!)
-  addRectM(ctx, -104, -308, -74, -286, 'building', true, '水生物館', {
+  // ---- 4. 井の頭恩賜公園 (OFFICIAL TOKYO METRO LAYOUT — WEST->SE DIAGONAL POND!) ----
+  // 水生物園（分園・水生物館 — exact WGS84 -392.2, -298.1, WEST of 七井橋!)
+  addOrientedRectM(ctx, -392, -296, 24, 18, 0.14, 'building', true, '水生物館', {
     heightScale: 0.56,
     wallColor: 0x233b32,
     roofColor: 0x1b3028,
     signColor: 0x6ee7b7,
   });
-  addRectM(ctx, -64, -306, -42, -288, 'building', true, '資料館', {
+  addOrientedRectM(ctx, -364, -292, 18, 14, 0.14, 'building', true, '資料館', {
     heightScale: 0.52,
     wallColor: 0x253a30,
     roofColor: 0x1c2e26,
     signColor: 0x86efac,
   });
 
-  // 井の頭弁財天 (ON Benzaiten Island!)
-  addRectM(ctx, -242, -408, -212, -380, 'shrine', true, '井の頭弁財天', { heightScale: 0.8 });
+  // 井の頭弁財天 本堂 (ON 弁天島 inside western 弁天池 basin!)
+  addRectM(ctx, -356, -366, -330, -344, 'shrine', true, '井の頭弁財天', { heightScale: 0.8 });
 
-  // 野外ステージ (south shore promenade)
-  addRectM(ctx, -42, -488, 32, -464, 'building', true, '野外ステージ', {
+  // 野外ステージ & ペパカフェ売店 (NORTH shore EAST of ボート場 & 七井橋!)
+  addOrientedRectM(ctx, -142, -360, 28, 16, -0.36, 'building', true, '野外ステージ', {
     heightScale: 0.65,
     wallColor: 0x2d3330,
     roofColor: 0x232926,
     signColor: 0x86efac,
   });
+  addOrientedRectM(ctx, -96, -374, 18, 12, -0.36, 'building', true, 'パーク売店・カフェ', {
+    heightScale: 0.54,
+    wallColor: 0x3b2d24,
+    roofColor: 0x2e231c,
+    signColor: 0xfdba74,
+  });
 
-  // Organic curved strictly-convex pond polygons (rounded Benten moat + scalloped boat bays!)
-  // Open Benten West (n=-400..-380) & East (n=-408..-388) causeways
-  addWaterPolyM(ctx, [
-    [-298, -380],
-    [-272, -380],
-    [-272, -330],
-    [-286, -342],
-    [-298, -370],
-  ]);
+  // Convex zero-seam water polygons wrapping お茶の水, 弁天島, 七井橋 (7.5m!), ボート場桟橋 (-204,-396), and ひょうたん橋!
+  // --- West Basin: 弁天池 (leaving open walkable gaps for お茶の水橋, 弁天橋, 狛江橋, 七井橋!) ---
   addWaterPolyM(
     ctx,
     [
-      [-298, -400],
-      [-298, -424],
-      [-286, -446],
-      [-272, -456],
-      [-272, -400],
+      [-406, -326],
+      [-374, -314],
+      [-374, -346],
+      [-406, -346],
     ],
-    '弁天池（西）'
+    'お茶の水（湧水）'
   );
+  // Gap along x=-414..-412 for お茶の水橋
+  addWaterPolyM(ctx, [
+    [-406, -346],
+    [-374, -346],
+    [-374, -384],
+    [-392, -382],
+    [-406, -362],
+  ]);
+  // North moat between island (-370..-318, n=-336) and north shore — left of 弁天橋
   addWaterPolyM(
     ctx,
     [
-      [-272, -330],
-      [-240, -316],
-      [-194, -318],
-      [-168, -332],
-      [-168, -358],
-      [-272, -358],
+      [-374, -314],
+      [-326, -316],
+      [-326, -334],
+      [-374, -334],
     ],
-    '弁天池（北）'
+    '弁天池'
   );
+  // South moat south of island — split left/right of 狛江橋 (-354..-346)
+  addWaterPolyM(ctx, [
+    [-374, -378],
+    [-356, -378],
+    [-356, -398],
+    [-374, -384],
+  ]);
+  addWaterPolyM(ctx, [
+    [-342, -378],
+    [-312, -378],
+    [-298, -412],
+    [-342, -400],
+  ]);
+  // East moat of 弁天池 between 弁天橋/島東 and slender 七井橋 (-214,-382 -> -238,-444)
+  addWaterPolyM(ctx, [
+    [-300, -328],
+    [-254, -348],
+    [-222, -382],
+    [-226, -398],
+    [-312, -378],
+    [-312, -342],
+  ]);
+  addWaterPolyM(ctx, [
+    [-312, -378],
+    [-226, -398],
+    [-242, -438],
+    [-298, -412],
+  ]);
+
+  // --- Central & East Basin: diagonal WNW->ESE ボート池 -> ひょうたん池 ---
+  // Immediately east of slender 七井橋 & south of ボート場桟橋 (-192,-376 -> -206,-410)
   addWaterPolyM(
     ctx,
     [
-      [-272, -430],
-      [-168, -430],
-      [-168, -448],
-      [-198, -464],
-      [-242, -464],
-      [-272, -456],
-    ],
-    '弁天池（南）'
-  );
-  addWaterPolyM(ctx, [
-    [-192, -358],
-    [-168, -358],
-    [-168, -388],
-    [-192, -388],
-  ]);
-  addWaterPolyM(ctx, [
-    [-192, -408],
-    [-168, -408],
-    [-168, -430],
-    [-192, -430],
-  ]);
-  // Organic 5-bay Boat Pond wrapping cleanly around the protruding Boat Pier (-86..-36, -366..-328)!
-  addWaterPolyM(ctx, [
-    [-132, -348],
-    [-86, -346],
-    [-86, -452],
-    [-132, -444],
-  ]);
-  addWaterPolyM(ctx, [
-    [-86, -366],
-    [-36, -366],
-    [-36, -450],
-    [-86, -452],
-  ]);
-  addWaterPolyM(
-    ctx,
-    [
-      [-36, -352],
-      [18, -364],
-      [72, -380],
-      [72, -450],
-      [18, -456],
-      [-36, -450],
+      [-212, -408],
+      [-182, -406],
+      [-182, -468],
+      [-232, -444],
     ],
     '井の頭池（ボート池）'
   );
   addWaterPolyM(ctx, [
-    [72, -380],
-    [128, -396],
-    [182, -412],
-    [182, -450],
-    [128, -456],
-    [72, -450],
+    [-182, -398],
+    [-126, -404],
+    [-118, -486],
+    [-182, -468],
+  ]);
+  addWaterPolyM(ctx, [
+    [-126, -404],
+    [-58, -424],
+    [-46, -504],
+    [-118, -486],
+  ]);
+  addWaterPolyM(ctx, [
+    [-58, -424],
+    [16, -456],
+    [28, -526],
+    [-46, -504],
   ]);
   addWaterPolyM(
     ctx,
     [
-      [182, -412],
-      [238, -424],
-      [284, -438],
-      [284, -450],
-      [238, -454],
-      [182, -450],
+      [16, -456],
+      [96, -496],
+      [104, -552],
+      [28, -526],
     ],
     '井の頭池（東）'
   );
+  addWaterPolyM(ctx, [
+    [96, -496],
+    [168, -540],
+    [172, -578],
+    [104, -552],
+  ]);
+  // Approaching ひょうたん橋 (east tail)
+  addWaterPolyM(ctx, [
+    [168, -540],
+    [214, -576],
+    [206, -598],
+    [172, -578],
+  ]);
 
   // ---- 5. TACTICAL VEHICLES & PERIMETER QUARANTINE BARRICADES ----
-  addRectM(ctx, 114, 34, 126, 42, 'riot_van', true, '機動隊');
-  addRectM(ctx, 152, 210, 160, 224, 'car', true);
-  addRectM(ctx, -172, 250, -162, 268, 'riot_van', true);
-  addRectM(ctx, 18, -138, 32, -130, 'car', true);
-  addRectM(ctx, 156, -78, 166, -56, 'riot_van', true);
-  // Boundary road-exit barricades (W / E / N / S — no mid-road Heiwa-dori obstruction!)
-  addRectM(ctx, -328, 326, -314, 330, 'barricade', false); // West perimeter
-  addRectM(ctx, -328, -220, -314, -216, 'barricade', false);
-  addRectM(ctx, 274, 240, 288, 244, 'barricade', false); // East perimeter
-  addRectM(ctx, 274, -44, 288, -40, 'barricade', false);
-  addRectM(ctx, 152, 474, 172, 478, 'barricade', false); // North Oodori exit
-  addRectM(ctx, -226, 474, -208, 478, 'barricade', false); // North Koen-dori exit
-  addRectM(ctx, -322, -492, -304, -488, 'barricade', false); // South Koen-dori exit
-  addRectM(ctx, -158, -492, -140, -488, 'barricade', false); // South Park Promenade
+  addOrientedRectM(ctx, 74, 34, 11, 5.5, THETA_JR, 'riot_van', true, '機動隊');
+  addOrientedRectM(ctx, 116, 134, 6, 12, THETA_OODORI, 'car', true);
+  addOrientedRectM(ctx, -116, 224, 6, 12, THETA_KOEN, 'riot_van', true);
+  addOrientedRectM(ctx, -12, -108, 12, 6, THETA_INOKASHIRA, 'car', true);
+  addOrientedRectM(ctx, 62, -100, 6, 12, THETA_OODORI, 'riot_van', true);
+
+  // Outer perimeter road-exit barricades (N / S / E / W)
+  addRectM(ctx, -438, -616, -422, -612, 'barricade', false); // SW Kichijoji-dori
+  addRectM(ctx, -238, 560, -220, 564, 'barricade', false); // NW Kichijoji-dori
+  addRectM(ctx, 2, 560, 20, 564, 'barricade', false); // N Koen-dori
+  addRectM(ctx, 204, 560, 222, 564, 'barricade', false); // NE Oodori
+  addRectM(ctx, 304, -172, 310, -152, 'barricade', false); // E Inokashira-dori
+  addRectM(ctx, 304, 376, 310, 396, 'barricade', false); // E Itsukaichi-kaido
+  addRectM(ctx, -440, 440, -434, 460, 'barricade', false); // W Itsukaichi-kaido
 }

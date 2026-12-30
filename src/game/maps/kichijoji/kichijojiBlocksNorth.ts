@@ -1,351 +1,145 @@
 import {
+  THETA_ITSUKAICHI,
+  THETA_JR,
+  THETA_KOEN,
+  THETA_OODORI,
+  THETA_SUNROAD,
   addBusM,
-  addChamferM,
+  addOrientedChamferM,
+  addOrientedRectM,
   addPillarM,
   addRectM,
-  buildEnterable1FM,
-  subdivideBlockColsM,
-  subdivideBlockRowsM,
+  addStorefrontSignEdgeM,
+  buildOrientedEnterable1FM,
+  inokashiraN,
+  itsukaichiN,
+  koenE,
+  localToEN,
+  oodoriE,
+  subdivideOrientedColsM,
+  sunroadE,
   type KichijojiBuildCtx,
 } from './kichijojiCoords';
 
 /**
- * Builds North-of-JR Kichijoji Core parcels & enterable 1F flagships:
- * - Harmonica Yokocho (5 named 3.5m alleys, 36 individual 2F izakaya stalls)
- * - North Exit Bus Rotary buses & Koban
- * - Dia-gai 3-branch shops, chamfered Satou & tiny Ozasa
- * - Enterable 1F: Coppice A/B (flanking GREENING deck), Seiyu, PARCO, Rengakan, Tokyu, Yodobashi
- * - Shiken-dera (all 4 temples) & Musashino Hachimangu (Northern boundary anchor)
+ * Builds WGS84 aerial-accurate North-of-JR Kichijoji Core buildings (1ビル＝1外形 + 1F軒先看板):
+ * - North Exit Rotary buses & Koban
+ * - Harmonica Yokocho (real East->West 5-alley order: 仲見世・中央・朝日・のれん・祥和会, consolidated rowhouses)
+ * - Dia-gai 3 branches, unified さとう・小ざさ角ビル, 吉祥寺コスモ, Enterable 1F レンガ館モール (EAST of Koen-dori!)
+ * - Enterable 1F コピスA/B, unified いなりやビル (吉祥寺ロフト 1F NW of Coppice!)
+ * - Sunroad multi-tenant buildings (シュープラザビル / エビス会館 / ルーエ / ロア / 菅井) + 本町新道 + Enterable 1F 西友
+ * - Shiken-dera real temple placements (月窓寺・光専寺・蓮乗寺・安養寺) & 武蔵野八幡宮 (+41m, +525m!)
+ * - West of Koen-dori: Enterable 1F PARCO, ユニクロ (Nakamichi fork!), Enterable 1F 東急百貨店, エクセルホテル東急
+ * - East of Oodori: Enterable 1F ヨドバシ吉祥寺 (+167m, +186m) & consolidated east blocks
  */
 export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
   // ---- 0. NORTH EXIT ROTARY BUSES & KOBAN ----
-  addBusM(ctx, 1.5, 48, 6.0, 62, 'kanto', '関東バス');
-  addBusM(ctx, 34.5, 50, 39.0, 61, 'kanto', 'ムーバス');
-  addBusM(ctx, 74.5, 48, 79.0, 62, 'odakyu', '小田急バス');
-  addRectM(ctx, -32, 24, -24, 32, 'building', true, '北口交番', {
-    heightScale: 0.55,
+  addBusM(ctx, 5, 44, 10, 3.2, THETA_JR + Math.PI / 2, 'kanto', '関東バス');
+  addBusM(ctx, 27, 41, 9.5, 3.2, THETA_JR + Math.PI / 2, 'kanto', 'ムーバス');
+  addBusM(ctx, 50, 38, 10, 3.2, THETA_JR + Math.PI / 2, 'odakyu', '小田急バス');
+  addOrientedRectM(ctx, -14, 24, 6.5, 5.5, THETA_JR, 'building', true, '北口交番', {
+    heightScale: 0.56,
     wallColor: 0x263241,
     roofColor: 0x1e293b,
     signColor: 0xfbbf24,
   });
 
-  // ---- 1. ハモニカ横丁 (5 named 4.2m = 58.8px alleys, 36 organic 2F stalls!) ----
-  const hxCols: [number, number][] = [
-    [-142.0, -129.5],
-    [-125.3, -110.3],
-    [-106.1, -93.6],
-    [-89.4, -74.4],
-    [-70.2, -57.2],
-    [-53.0, -38.0],
+  // ---- 1. ハモニカ横丁 (本町1-1 — 5 alleys E->W: 仲見世・中央・朝日・のれん・祥和会) ----
+  // Consolidated wooden nagaya rowhouse strips (6 strips × 2 rows = 12 unified blocks, 4.2m alleys!)
+  const hCE = -71;
+  const hCN = 49;
+  const hStrips: [number, number, string?][] = [
+    [-51.0, -40.1, '祥和会横丁棟'],
+    [-35.9, -22.1, 'のれん長屋棟'],
+    [-17.9, -4.1, '朝日通長屋棟'],
+    [0.1, 13.9, '中央通長屋棟'],
+    [18.1, 31.9, '仲見世長屋棟'],
+    [36.1, 49.0, 'ダイヤ街ビル'],
   ];
-  const hxRows: [number, number][] = [
-    [22.0, 28.5],
-    [32.7, 39.2],
-    [43.4, 50.4],
-    [54.6, 61.1],
-    [65.3, 71.8],
-    [76.0, 82.5],
-  ];
-  const hxNames: (string | undefined)[] = [
-    'みんみん', 'ハモニカ酒場', 'てっちゃん', 'ささの葉', 'ポヨ', '駅前立ち呑',
-    '天音（鯛焼）', undefined, '片口', 'あんず', undefined, '朝日通角',
-    'ハモキチ', 'ミュンヘン', undefined, 'エイヒレ', 'モスクワ', undefined,
-    '仲見世店', undefined, 'やぐら', undefined, 'のれん屋', '大黒屋',
-    undefined, '小町バー', 'ニワトリ', 'あおば', undefined, '横丁北東',
-    '祥和会角', '横丁北西', undefined, '平和通店', undefined, '東入口角',
-  ];
-  const hxRoofs = [0x3b2d24, 0x2f353b, 0x3b2727, 0x2d3a33, 0x383226, 0x2c2d3a];
-  const hxSigns = [0xef4444, 0xf59e0b, 0xfdba74, 0xfbbf24, 0xf87171, 0x34d399];
-  let idx = 0;
-  for (let r = 0; r < hxRows.length; r++) {
-    for (let c = 0; c < hxCols.length; c++) {
-      const k = idx++;
-      addRectM(ctx, hxCols[c][0], hxRows[r][0], hxCols[c][1], hxRows[r][1], 'building', true, hxNames[k], {
-        heightScale: 0.46 + (k % 3) * 0.06,
-        wallColor: 0x2c241f,
-        roofColor: hxRoofs[k % hxRoofs.length],
-        signColor: hxSigns[(r + c * 2) % hxSigns.length],
-      });
+  hStrips.forEach(([lx0, lx1, name], idx) => {
+    const bw = lx1 - lx0;
+    const lx = (lx0 + lx1) / 2;
+    const isCorner = idx === 5;
+    // South row (ly = -18.5 .. -2.1)
+    const [se, sn] = localToEN(hCE, hCN, lx, -10.3, THETA_JR);
+    addOrientedRectM(ctx, se, sn, bw, 16.4, THETA_JR, 'building', true, undefined, {
+      heightScale: isCorner ? 0.92 : 0.48 + (idx % 2) * 0.08,
+      wallColor: isCorner ? 0x252d3a : 0x2c241f,
+      roofColor: isCorner ? 0x1f2836 : idx % 2 === 0 ? 0x3b2d24 : 0x322823,
+      signColor: isCorner ? 0xfbbf24 : idx % 2 === 0 ? 0xef4444 : 0xf97316,
+    });
+    // North row (ly = +2.1 .. +18.5)
+    const [ne, nn] = localToEN(hCE, hCN, lx, 10.3, THETA_JR);
+    addOrientedRectM(ctx, ne, nn, bw, 16.4, THETA_JR, 'building', true, isCorner ? name : undefined, {
+      heightScale: isCorner ? 0.98 : 0.50 + ((idx + 1) % 2) * 0.08,
+      wallColor: isCorner ? 0x252d3a : 0x2c241f,
+      roofColor: isCorner ? 0x1f2836 : idx % 2 === 0 ? 0x352c26 : 0x3a2a24,
+      signColor: isCorner ? 0xfde68a : idx % 2 === 0 ? 0xf59e0b : 0xf87171,
+    });
+
+    // Attach 1F storefront awnings facing the alleys/streets (建物 ≠ テナント)
+    if (idx === 0) {
+      addStorefrontSignEdgeM(ctx, ne, nn, bw, 16.4, THETA_JR, 'N', 0.1, 0.9, 0xef4444, 'ハモキチ');
+    } else if (idx === 1) {
+      addStorefrontSignEdgeM(ctx, se, sn, bw, 16.4, THETA_JR, 'E', 0.1, 0.9, 0xf97316, '天音');
+    } else if (idx === 2) {
+      addStorefrontSignEdgeM(ctx, ne, nn, bw, 16.4, THETA_JR, 'W', 0.1, 0.9, 0xef4444, 'みんみん');
+      addStorefrontSignEdgeM(ctx, se, sn, bw, 16.4, THETA_JR, 'E', 0.1, 0.9, 0xf59e0b, 'ミュンヘン');
+    } else if (idx === 3) {
+      addStorefrontSignEdgeM(ctx, ne, nn, bw, 16.4, THETA_JR, 'E', 0.1, 0.9, 0xf97316, 'ポヨ');
+      addStorefrontSignEdgeM(ctx, se, sn, bw, 16.4, THETA_JR, 'W', 0.1, 0.9, 0xef4444, 'ささの葉');
+    } else if (idx === 4) {
+      addStorefrontSignEdgeM(ctx, ne, nn, bw, 16.4, THETA_JR, 'E', 0.1, 0.9, 0xf59e0b, '片口');
+    } else if (idx === 5) {
+      addStorefrontSignEdgeM(ctx, ne, nn, bw, 16.4, THETA_JR, 'N', 0.08, 0.52, 0xf59e0b, '吉野家');
+      addStorefrontSignEdgeM(ctx, ne, nn, bw, 16.4, THETA_JR, 'N', 0.56, 0.96, 0xef4444, '鳥貴族');
     }
-  }
+  });
 
-  // ---- 2. DIA-GAI CORE: South Blocks, Satou, Ozasa, Cherry-nade ----
-  // SW block (west of Dia-gai South arcade e=-79.8..-69.0)
-  subdivideBlockColsM(
-    ctx,
-    -150,
-    -84,
-    108,
-    166,
-    [
-      { w: 18, label: 'パルコ角', gapAfter: 2.5, heightScale: 1.05, signColor: 0xf43f5e },
-      { w: 16, heightScale: 0.86 },
-      { w: 14, label: 'ダイヤ南', gapAfter: 2.5, heightScale: 0.92 },
-      { heightScale: 0.78 },
-    ],
-    11
-  );
-  // South-center strip (clearing Dia-gai South east edge e=-46.8)
-  subdivideBlockRowsM(
-    ctx,
-    -42,
-    -20,
-    108,
-    162,
-    [
-      { h: 16, label: 'D南1', gapAfter: 3, heightScale: 0.8 },
-      { h: 16, label: 'D南2', gapAfter: 3, heightScale: 0.88 },
-      { label: 'D南3', heightScale: 0.75 },
-    ],
-    12
-  );
-  // East-gate block facing Sunroad & Dia-gai East
-  subdivideBlockColsM(
-    ctx,
-    -16,
-    20,
-    108,
-    164,
-    [
-      { w: 11, heightScale: 0.96 },
-      { w: 11, label: '東ゲート', heightScale: 1.08, signColor: 0x34d399 },
-      { heightScale: 1.02 },
-    ],
-    13
-  );
-
-  // Iconic chamfered corner: さとう吉祥寺店 (round menchi katsu) & tiny 小ざさ (1-tsubo youkan)
-  addChamferM(ctx, -76, 194, -54, 224, 5, 'building', 'さとう', {
-    heightScale: 0.82,
+  // ---- 2. ダイヤ街・さとう・小ざさ・コスモビル・レンガ館モール1F (EAST of 公園通り!) ----
+  // Unified chamfered corner building: さとう・小ざさビル (WGS84 -66.1, +97.3)
+  addOrientedChamferM(ctx, -69, 98, 22, 18, THETA_JR, 3.5, 'building', 'さとう・小ざさビル', {
+    heightScale: 0.84,
     wallColor: 0x38281f,
     roofColor: 0x2f211a,
     signColor: 0xfbbf24,
   });
-  addRectM(ctx, -87, 196, -78, 224, 'building', true, '小ざさ', {
-    heightScale: 0.62,
-    wallColor: 0x2b241d,
-    roofColor: 0x261e18,
-    signColor: 0xfde68a,
-  });
-  // Cherry-nade North shops (clearing Dia-gai West arcade north curb ~188)
-  subdivideBlockColsM(
-    ctx,
-    -154,
-    -90,
-    200,
-    224,
-    [
-      { w: 15, label: 'チェリー角', gapAfter: 2.5, heightScale: 0.86 },
-      { w: 15, heightScale: 0.76 },
-      { w: 14, label: 'カフェ棟', gapAfter: 2.5, heightScale: 0.82 },
-      { heightScale: 0.9 },
-    ],
-    14
-  );
-  // Dia-gai NE parcels (north of Dia-gai East n=179.5, walkable slit to Motomachi)
-  subdivideBlockColsM(
-    ctx,
-    -48,
-    20,
-    185,
-    224,
-    [
-      { w: 15, label: 'メンチ隣', gapAfter: 2.5, heightScale: 0.94 },
-      { w: 16, heightScale: 1.02 },
-      { w: 15, label: 'ダイヤ北', gapAfter: 2.5, heightScale: 0.98 },
-      { heightScale: 1.1 },
-    ],
-    15
-  );
+  addStorefrontSignEdgeM(ctx, -69, 98, 22, 18, THETA_JR, 'N', 0.06, 0.60, 0xd97706, '吉祥寺さとう', 11);
+  addStorefrontSignEdgeM(ctx, -69, 98, 22, 18, THETA_JR, 'N', 0.64, 0.96, 0x92400e, '小ざさ', 11);
 
-  // ---- 3. コピス吉祥寺 A館 / GREENING広場 / B館 (Enterable 1F!) & ロフト ----
-  buildEnterable1FM(ctx, {
-    id: 'coppice_a',
-    label: 'コピスA館',
-    eMin: -150,
-    nMin: 250,
-    eMax: -86,
-    nMax: 304,
-    wallThickM: 3.4,
-    heightScale: 1.38,
-    wallColor: 0x22303c,
-    roofColor: 0x1d2934,
-    floorColor: 0x24313d,
-    tileColor: 0xcbd5e1,
-    accentColor: 0x34d399,
-    doorsS: [[-118, 12]],
-    doorsE: [[276, 14]],
-    doorsN: [[-118, 10]],
-    doorsW: [[276, 10]],
-    escalatorM: { eMin: -124, nMin: 274, eMax: -112, nMax: 282 },
-    counters: [
-      [-140, 268, -130, 286, 'レジ'],
-      [-104, 266, -94, 272, '案内'],
-      [-106, 288, -94, 294, '雑貨'],
-    ],
-    pillars: [[-132, 264], [-102, 264], [-132, 290], [-102, 290]],
+  // Dia-gai SW parcel (between Koen-dori & Dia-gai South / Heiwa-dori)
+  addOrientedRectM(ctx, -98, 102, 26, 20, THETA_JR, 'building', true, 'ダイヤ南西ビル', {
+    heightScale: 0.94,
+    wallColor: 0x252d3a,
+    roofColor: 0x1e2836,
+    signColor: 0x38bdf8,
   });
 
-  buildEnterable1FM(ctx, {
-    id: 'coppice_b',
-    label: 'コピスB館',
-    eMin: -60,
-    nMin: 250,
-    eMax: -16,
-    nMax: 304,
-    wallThickM: 3.2,
-    heightScale: 1.32,
-    wallColor: 0x212f3a,
-    roofColor: 0x1b2732,
-    floorColor: 0x23303b,
-    tileColor: 0xcbd5e1,
-    accentColor: 0x38bdf8,
-    doorsS: [[-38, 10]],
-    doorsW: [[276, 14]],
-    doorsN: [[-38, 10]],
-    doorsE: [[276, 9]],
-    counters: [
-      [-48, 268, -30, 274, '食品'],
-      [-48, 286, -30, 292, 'カフェ'],
-    ],
-    pillars: [[-48, 260], [-28, 260]],
-  });
-
-  subdivideBlockRowsM(
+  // Dia-gai SE consolidated block (between Dia-gai South & Sunroad / Heiwa-dori & Dia-gai East)
+  subdivideOrientedColsM(
     ctx,
-    -12,
-    20,
-    250,
-    304,
-    [
-      { h: 24, label: 'ロフト南', gapAfter: 3, heightScale: 1.24, signColor: 0xfbbf24 },
-      { label: '吉祥寺ロフト', heightScale: 1.3, signColor: 0xfbbf24 },
-    ],
-    22
-  );
-
-  // ---- 4. 四軒寺（安養寺・光専寺・蓮乗寺・月窓寺 — 全4寺完備）----
-  addRectM(ctx, -144, 332, -118, 356, 'shrine', true, '安養寺', { heightScale: 0.72 });
-  addRectM(ctx, -110, 332, -80, 362, 'shrine', true, '光専寺', { heightScale: 0.76 });
-  addRectM(ctx, -72, 334, -40, 366, 'shrine', true, '蓮乗寺', { heightScale: 0.76 });
-  addRectM(ctx, -30, 334, 14, 372, 'shrine', true, '月窓寺', { heightScale: 0.82 });
-
-  // ---- 5. 武蔵野八幡宮（北端ランドマーク）----
-  addRectM(ctx, -166, 440, -124, 466, 'shrine', true, '武蔵野八幡宮 本殿', { heightScale: 0.88 });
-  addRectM(ctx, -112, 436, -90, 458, 'shrine', true, '神楽殿', { heightScale: 0.6 });
-  addRectM(ctx, -198, 438, -176, 462, 'shrine', true, '社務所', { heightScale: 0.6 });
-  subdivideBlockColsM(
-    ctx,
-    -66,
-    138,
-    434,
-    476,
-    [
-      { w: 32, label: '八幡宮東A', gapAfter: 4, heightScale: 0.92 },
-      { w: 36, label: '北町一丁目', gapAfter: 4, heightScale: 1.05 },
-      { w: 34, label: '北町商住', gapAfter: 4, heightScale: 0.95 },
-      { label: '大通り北角', heightScale: 1.08, signColor: 0x38bdf8 },
-    ],
-    29
-  );
-  // North-west corner across Koen-dori
-  subdivideBlockColsM(
-    ctx,
-    -306,
-    -228,
-    382,
-    476,
-    [
-      { w: 36, label: '五日市北西', gapAfter: 4, heightScale: 0.92 },
-      { label: '八幡西住宅', heightScale: 0.88 },
-    ],
-    31
-  );
-
-  // ---- 6. SUNROAD EAST & ENTERABLE 1F SEIYU ----
-  subdivideBlockRowsM(
-    ctx,
+    -14,
+    96,
     56,
-    140,
-    108,
-    262,
+    22,
+    THETA_JR,
     [
-      { h: 24, label: 'シュープラザ角', gapAfter: 3, heightScale: 1.02, signColor: 0x34d399 },
-      { h: 22, label: 'マツキヨ', heightScale: 0.96, signColor: 0xfbbf24 },
-      { h: 22, label: 'BOOKSルーエ', gapAfter: 5, heightScale: 1.06, signColor: 0x38bdf8 },
-      { h: 22, label: 'マクドナルド', heightScale: 0.95, signColor: 0xef4444 },
-      { h: 22, label: 'サンドラッグ', gapAfter: 5, heightScale: 0.98, signColor: 0x34d399 },
-      { label: 'サンロード中東', heightScale: 1.05 },
+      { w: 28, label: 'ダイヤ南東ビル', gapAfter: 3, heightScale: 1.0, signColor: 0x38bdf8 },
+      { label: 'サンロード入口ビル', heightScale: 1.06, signColor: 0x34d399 },
     ],
-    41
+    13
   );
 
-  buildEnterable1FM(ctx, {
-    id: 'seiyu',
-    label: '西友吉祥寺店',
-    eMin: 52,
-    nMin: 272,
-    eMax: 140,
-    nMax: 344,
-    wallThickM: 3.6,
-    heightScale: 1.44,
-    wallColor: 0x262934,
-    roofColor: 0x1f222d,
-    floorColor: 0x282b36,
-    tileColor: 0xd1d5db,
-    accentColor: 0xf87171,
-    doorsW: [[308, 16]], // straight from Sunroad!
-    doorsE: [[308, 16]], // right out to Kichijoji Oodori!
-    doorsS: [[96, 12]],
-    doorsN: [[96, 12]],
-    escalatorM: { eMin: 90, nMin: 304, eMax: 102, nMax: 314 },
-    counters: [
-      [66, 286, 82, 292, 'レジ列'],
-      [66, 322, 82, 328, '惣菜'],
-      [110, 286, 126, 292, '食品棚'],
-      [110, 322, 126, 328, '日用品'],
-    ],
-    pillars: [[86, 308], [106, 308]],
-  });
-
-  subdivideBlockColsM(
-    ctx,
-    52,
-    138,
-    352,
-    388,
-    [
-      { w: 26, label: '北口角', gapAfter: 3, heightScale: 1.08, signColor: 0x34d399 },
-      { w: 26, label: '本町北東A', gapAfter: 3, heightScale: 0.96 },
-      { label: '五日市角棟', heightScale: 1.12, signColor: 0x38bdf8 },
-    ],
-    43
-  );
-
-  // ---- 7. WEST OF KOEN-DORI: PARCO 1F, RENGAKAN 1F, UNIQLO WEDGE, TOKYU 1F ----
-  subdivideBlockColsM(
-    ctx,
-    -306,
-    -186,
-    36,
-    78,
-    [
-      { w: 26, label: '西本町A', gapAfter: 3, heightScale: 0.95 },
-      { w: 28, label: '西本町B', gapAfter: 3, heightScale: 1.04 },
-      { w: 26, label: '西本町C', gapAfter: 3, heightScale: 0.9 },
-      { label: '公園通西角', heightScale: 1.12, signColor: 0x38bdf8 },
-    ],
-    51
-  );
-
-  buildEnterable1FM(ctx, {
+  // Enterable 1F レンガ館モール (WGS84 -94.4, +146.9 — EAST of 公園通り!)
+  buildOrientedEnterable1FM(ctx, {
     id: 'rengakan',
     label: 'レンガ館',
-    eMin: -306,
-    nMin: 94,
-    eMax: -254,
-    nMax: 156,
-    wallThickM: 3.2,
+    ce: -95,
+    cn: 147,
+    wM: 28,
+    dM: 26,
+    thetaRad: THETA_JR,
+    wallThickM: 2.8,
     heightScale: 1.24,
     kind: 'red_brick',
     wallColor: 0x5c2320,
@@ -353,159 +147,464 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     floorColor: 0x312622,
     tileColor: 0xfde68a,
     accentColor: 0xf59e0b,
-    doorsE: [[124, 14]],
-    doorsW: [[124, 10]],
-    doorsN: [[-280, 10]],
-    doorsS: [[-280, 10]],
-    counters: [
-      [-292, 110, -270, 116, '物販'],
-      [-292, 134, -270, 140, '喫茶'],
+    doorsW: [[0, 10]],
+    doorsS: [[0, 10]],
+    doorsE: [[0, 9]],
+    doorsN: [[0, 9]],
+    countersLocal: [
+      [-6, -4, 6, 3, '物販'],
+      [6, 4, 6, 3, '喫茶'],
     ],
   });
 
-  buildEnterable1FM(ctx, {
+  // Unified multi-tenant 吉祥寺コスモビル (WGS84 -73.8, +142.7)
+  addOrientedRectM(ctx, -67, 143, 22, 26, THETA_JR, 'building', true, '吉祥寺コスモビル', {
+    heightScale: 1.18,
+    wallColor: 0x263140,
+    roofColor: 0x1e2835,
+    signColor: 0x38bdf8,
+  });
+  addStorefrontSignEdgeM(ctx, -67, 143, 22, 26, THETA_JR, 'S', 0.1, 0.9, 0x0284c7, 'コスモ商店街', 11);
+
+  // Dia-gai NE consolidated blocks (north of Dia-gai East, south of Motomachi-dori)
+  subdivideOrientedColsM(
+    ctx,
+    -15,
+    138,
+    64,
+    24,
+    THETA_JR,
+    [
+      { w: 30, label: 'ダイヤ北中ビル', gapAfter: 3, heightScale: 0.96, signColor: 0x38bdf8 },
+      { label: 'ダイヤ北東ビル', heightScale: 1.05, signColor: 0x34d399 },
+    ],
+    15
+  );
+
+  // ---- 3. コピス吉祥寺 A/B館 1F (WGS84 -32.4, +206.9) & いなりやビル（ロフト）1F (-65.3, +248.9) ----
+  buildOrientedEnterable1FM(ctx, {
+    id: 'coppice_a',
+    label: 'コピスA館',
+    ce: -60,
+    cn: 207,
+    wM: 36,
+    dM: 48,
+    thetaRad: THETA_JR,
+    wallThickM: 3.0,
+    heightScale: 1.38,
+    wallColor: 0x22303c,
+    roofColor: 0x1d2934,
+    floorColor: 0x24313d,
+    tileColor: 0xcbd5e1,
+    accentColor: 0x34d399,
+    doorsS: [[0, 12]],
+    doorsE: [[0, 14]],
+    doorsN: [[0, 10]],
+    doorsW: [[0, 10]],
+    escalatorLocal: { lx: 0, ly: 0, wM: 7, dM: 5 },
+    countersLocal: [
+      [-10, -8, 6, 4, 'レジ'],
+      [8, 12, 7, 4, '雑貨'],
+    ],
+    pillarsLocal: [[-8, -14], [8, -14], [-8, 14], [8, 14]],
+  });
+
+  buildOrientedEnterable1FM(ctx, {
+    id: 'coppice_b',
+    label: 'コピスB館',
+    ce: -4,
+    cn: 207,
+    wM: 36,
+    dM: 48,
+    thetaRad: THETA_JR,
+    wallThickM: 3.0,
+    heightScale: 1.32,
+    wallColor: 0x212f3a,
+    roofColor: 0x1b2732,
+    floorColor: 0x23303b,
+    tileColor: 0xcbd5e1,
+    accentColor: 0x38bdf8,
+    doorsS: [[0, 10]],
+    doorsW: [[0, 14]],
+    doorsN: [[0, 10]],
+    doorsE: [[0, 10]],
+    countersLocal: [
+      [0, -10, 12, 4, '食品'],
+      [0, 10, 12, 4, 'カフェ'],
+    ],
+    pillarsLocal: [[-8, 0], [8, 0]],
+  });
+
+  // 1 single unified いなりやビル（吉祥寺ロフト 1F — NW of Coppice! WGS84 -65.3, +248.9）
+  buildOrientedEnterable1FM(ctx, {
+    id: 'loft',
+    label: 'いなりやビル（ロフト）',
+    ce: -65,
+    cn: 256,
+    wM: 38,
+    dM: 24,
+    thetaRad: THETA_JR,
+    wallThickM: 2.6,
+    heightScale: 1.34,
+    wallColor: 0x2b2922,
+    roofColor: 0x24221c,
+    floorColor: 0x2d2b24,
+    tileColor: 0xfde68a,
+    accentColor: 0xfbbf24,
+    doorsS: [[0, 10]],
+    doorsN: [[0, 10]],
+    doorsE: [[0, 8]],
+    doorsW: [[0, 8]],
+    countersLocal: [
+      [-9, 2, 7, 4, 'ロフト1F'],
+      [9, -2, 7, 4, '無印(5F)'],
+    ],
+  });
+  addStorefrontSignEdgeM(ctx, -65, 256, 38, 24, THETA_JR, 'S', 0.08, 0.56, 0xd97706, '吉祥寺ロフト', 11);
+  addStorefrontSignEdgeM(ctx, -65, 256, 38, 24, THETA_JR, 'S', 0.60, 0.94, 0x991b1b, '無印良品', 11);
+
+  // ---- 4. 四軒寺（月窓寺・光専寺・蓮乗寺・安養寺）& 北端アンカー 武蔵野八幡宮 ----
+  // 月窓寺 (directly west of North Sunroad! WGS84 +58.3, +331.8)
+  addOrientedRectM(ctx, 43, 332, 20, 26, THETA_SUNROAD, 'shrine', true, '月窓寺', { heightScale: 0.82 });
+  // 光専寺 (WGS84 +12.0, +373.1)
+  addRectM(ctx, 0, 360, 24, 386, 'shrine', true, '光専寺', { heightScale: 0.78 });
+  // 蓮乗寺 (WGS84 -24.8, +385.4)
+  addRectM(ctx, -37, 372, -13, 398, 'shrine', true, '蓮乗寺', { heightScale: 0.78 });
+
+  // 北側（五日市街道北）: 武蔵野八幡宮 本殿 (WGS84 +41.2, +525.4) & 安養寺 (+60.1, +493.0)
+  addRectM(ctx, 24, 512, 58, 538, 'shrine', true, '武蔵野八幡宮 本殿', { heightScale: 0.90 });
+  addRectM(ctx, 32, 474, 50, 488, 'shrine', true, '神楽殿', { heightScale: 0.62 });
+  addRectM(ctx, 8, 466, 24, 484, 'shrine', true, '社務所', { heightScale: 0.60 });
+  addRectM(ctx, 50, 482, 72, 504, 'shrine', true, '安養寺', { heightScale: 0.76 });
+
+  // North of Itsukaichi-kaido flanking blocks (West & East of Hachimangu)
+  subdivideOrientedColsM(
+    ctx,
+    -110,
+    458,
+    130,
+    38,
+    THETA_ITSUKAICHI,
+    [
+      { w: 40, label: '北町一丁目西', gapAfter: 5, heightScale: 0.88 },
+      { w: 40, label: '八幡宮西住宅', gapAfter: 5, heightScale: 0.92 },
+      { label: '八幡宮前角棟', heightScale: 0.98 },
+    ],
+    29
+  );
+  subdivideOrientedColsM(
+    ctx,
+    130,
+    438,
+    66,
+    34,
+    THETA_ITSUKAICHI,
+    [
+      { w: 30, label: '東町一丁目A', gapAfter: 5, heightScale: 0.92 },
+      { label: '東町一丁目B', heightScale: 0.95 },
+    ],
+    31
+  );
+
+  // ---- 5. サンロード東側 テナント統合ビル群 & 本町新道 & Enterable 1F 西友吉祥寺店 ----
+  // 5 unified multi-tenant buildings between サンロード & 本町新道 (建物 ≠ テナント)
+  const srBuildings: { n: number; d: number; name: string; signs: [number, number, number, string][] }[] = [
+    {
+      n: 102,
+      d: 36,
+      name: 'シュープラザビル',
+      signs: [
+        [0.06, 0.52, 0x059669, 'シュープラザ'],
+        [0.56, 0.95, 0xb91c1c, '世界の山ちゃん'],
+      ],
+    },
+    {
+      n: 150,
+      d: 40,
+      name: 'エビス会館',
+      signs: [
+        [0.05, 0.36, 0x059669, 'サンドラッグ'],
+        [0.40, 0.70, 0xd97706, 'マツキヨ'],
+        [0.74, 0.96, 0x991b1b, '天狗'],
+      ],
+    },
+    {
+      n: 202,
+      d: 42,
+      name: 'ルーエ・マックビル',
+      signs: [
+        [0.06, 0.52, 0x0284c7, 'BOOKSルーエ'],
+        [0.56, 0.94, 0xdc2626, 'マクドナルド'],
+      ],
+    },
+    {
+      n: 256,
+      d: 40,
+      name: 'ロア・サンロードビル',
+      signs: [
+        [0.08, 0.52, 0xd97706, 'やよい軒'],
+        [0.56, 0.92, 0x0f766e, 'ドトール'],
+      ],
+    },
+    {
+      n: 314,
+      d: 40,
+      name: 'サンロード菅井ビル',
+      signs: [
+        [0.08, 0.56, 0x1d4ed8, 'リンデ'],
+        [0.60, 0.94, 0x047857, 'エクセルシオール'],
+      ],
+    },
+    {
+      n: 368,
+      d: 32,
+      name: 'もみじビル（北口角）',
+      signs: [[0.10, 0.90, 0x059669, '北口商店街']],
+    },
+  ];
+  srBuildings.forEach((b, i) => {
+    const srEast = sunroadE(b.n) + 6;
+    const ce = srEast + 12.5;
+    addOrientedRectM(ctx, ce, b.n, 22, b.d, THETA_SUNROAD, 'building', true, b.name, {
+      heightScale: 1.0 + (i % 3) * 0.1,
+      wallColor: 0x222c3a,
+      roofColor: 0x1b2430,
+      signColor: 0x34d399,
+    });
+    for (const [t0, t1, col, lbl] of b.signs) {
+      addStorefrontSignEdgeM(ctx, ce, b.n, 22, b.d, THETA_SUNROAD, 'W', t0, t1, col, lbl, 12);
+    }
+  });
+
+  // Enterable 1F 西友吉祥寺店 (1 unified building between 本町新道 & 吉祥寺大通り! WGS84 +133.7, +298.9)
+  buildOrientedEnterable1FM(ctx, {
+    id: 'seiyu',
+    label: '西友吉祥寺店',
+    ce: 123,
+    cn: 299,
+    wM: 34,
+    dM: 64,
+    thetaRad: THETA_OODORI,
+    wallThickM: 3.0,
+    heightScale: 1.44,
+    wallColor: 0x262934,
+    roofColor: 0x1f222d,
+    floorColor: 0x282b36,
+    tileColor: 0xd1d5db,
+    accentColor: 0xf87171,
+    doorsW: [[0, 14]],
+    doorsE: [[0, 16]],
+    doorsS: [[0, 12]],
+    doorsN: [[0, 12]],
+    escalatorLocal: { lx: 0, ly: 0, wM: 7, dM: 6 },
+    countersLocal: [
+      [-9, -16, 6, 4, '食品棚'],
+      [9, -16, 6, 4, 'レジ列'],
+      [-9, 16, 6, 4, '日用品'],
+      [9, 16, 6, 4, '惣菜'],
+    ],
+    pillarsLocal: [[-7, -6], [7, -6], [-7, 6], [7, 6]],
+  });
+  addStorefrontSignEdgeM(ctx, 123, 299, 34, 64, THETA_OODORI, 'E', 0.08, 0.48, 0xd97706, 'ドンキ(2F)', 12);
+  addStorefrontSignEdgeM(ctx, 123, 299, 34, 64, THETA_OODORI, 'E', 0.54, 0.92, 0x991b1b, '無印(3F)', 12);
+
+  // Mid-blocks along 吉祥寺大通り west edge south of Seiyu & north of Seiyu
+  addOrientedRectM(ctx, 97, 178, 22, 66, THETA_OODORI, 'building', true, '本町一丁目東商ビル', {
+    heightScale: 1.12,
+    wallColor: 0x242e3b,
+    roofColor: 0x1c2530,
+    signColor: 0x38bdf8,
+  });
+  addOrientedRectM(ctx, 108, 238, 22, 34, THETA_OODORI, 'building', true, '大通り本町中ビル', {
+    heightScale: 1.06,
+    wallColor: 0x262e3a,
+    roofColor: 0x1d2530,
+    signColor: 0x34d399,
+  });
+  addOrientedRectM(ctx, 140, 366, 28, 34, THETA_OODORI, 'building', true, '五日市南角ビル', {
+    heightScale: 1.1,
+    wallColor: 0x252e3c,
+    roofColor: 0x1d2430,
+    signColor: 0x38bdf8,
+  });
+
+  // ---- 6. 公園通り西側: PARCO 1F, ユニクロ (中道通り入口!), 東急百貨店 1F, エクセルホテル東急 ----
+  // Enterable 1F 吉祥寺PARCO (WGS84 -167.8, +56.0)
+  buildOrientedEnterable1FM(ctx, {
     id: 'parco',
     label: '吉祥寺PARCO',
-    eMin: -242,
-    nMin: 86,
-    eMax: -184,
-    nMax: 156,
-    wallThickM: 3.4,
+    ce: -172,
+    cn: 64,
+    wM: 34,
+    dM: 36,
+    thetaRad: THETA_JR,
+    wallThickM: 3.0,
     heightScale: 1.46,
     wallColor: 0x2a2430,
     roofColor: 0x221d28,
     floorColor: 0x2a2531,
     tileColor: 0xe2e8f0,
     accentColor: 0xf43f5e,
-    doorsE: [[122, 14]],
-    doorsW: [[124, 14]],
-    doorsN: [[-213, 12]],
-    doorsS: [[-213, 10]],
-    escalatorM: { eMin: -220, nMin: 118, eMax: -206, nMax: 126 },
-    counters: [
-      [-232, 102, -220, 108, 'コスメ'],
-      [-204, 102, -194, 108, '受付'],
-      [-232, 136, -218, 142, '服飾'],
+    doorsE: [[0, 12]],
+    doorsW: [[0, 10]],
+    doorsN: [[0, 10]],
+    doorsS: [[0, 10]],
+    escalatorLocal: { lx: 0, ly: 0, wM: 7, dM: 5 },
+    countersLocal: [
+      [-9, -8, 6, 4, 'コスメ'],
+      [9, -8, 6, 4, '受付'],
     ],
-    pillars: [[-224, 114], [-200, 114], [-224, 132], [-200, 132]],
+    pillarsLocal: [[-7, 8], [7, 8]],
   });
 
-  // Iconic acute Y-fork wedge: ユニクロ吉祥寺店
-  ctx.addPoly(
-    [
-      4700 + -238 * 14, 6800 - 205 * 14,
-      4700 + -192 * 14, 6800 - 203 * 14,
-      4700 + -192 * 14, 6800 - 181 * 14,
-      4700 + -238 * 14, 6800 - 185 * 14,
-    ],
-    'building',
-    true,
-    'ユニクロ吉祥寺店',
-    undefined,
-    { heightScale: 1.28, wallColor: 0x3b1f24, roofColor: 0x2a181c, signColor: 0xef4444 }
-  );
-  // Nakamichi entrance boutiques west of Uniqlo
-  subdivideBlockColsM(
+  // ユニクロ吉祥寺店 (WGS84 -220.1, +71.1 — right above 中道通り入口 -220.8, +47.3!)
+  addOrientedRectM(ctx, -220, 72, 26, 26, THETA_JR, 'building', true, 'ユニクロ吉祥寺店', {
+    heightScale: 1.3,
+    wallColor: 0x3b1f24,
+    roofColor: 0x2a181c,
+    signColor: 0xef4444,
+  });
+  addStorefrontSignEdgeM(ctx, -220, 72, 26, 26, THETA_JR, 'S', 0.1, 0.9, 0xdc2626, 'UNIQLO', 12);
+
+  // 中道通り consolidated boutique blocks — split strictly clear of 吉祥寺通り (e≈-296.4..-280.4)!
+  subdivideOrientedColsM(
     ctx,
-    -306,
-    -248,
-    193,
-    204,
+    -366,
+    84,
+    112,
+    20,
+    THETA_JR,
     [
-      { w: 18, label: '中道西', gapAfter: 2, heightScale: 0.72 },
-      { w: 18, heightScale: 0.78 },
-      { label: '中道角', heightScale: 0.85 },
+      { w: 54, label: '中道通り西棟', gapAfter: 4, heightScale: 0.78 },
+      { label: '中道通り中棟', heightScale: 0.84 },
     ],
     54
   );
+  addOrientedRectM(ctx, -257, 69, 26, 20, THETA_JR, 'building', true, '中道通り東棟', {
+    heightScale: 0.88,
+    wallColor: 0x262e3a,
+    roofColor: 0x1e2530,
+    signColor: 0xfde68a,
+  });
 
-  // 東急百貨店 吉祥寺店 (massive flagship WEST boundary!)
-  buildEnterable1FM(ctx, {
+  // West of Koen-dori between Nakamichi & Showa-dori
+  addOrientedRectM(ctx, -182, 134, 48, 42, THETA_KOEN, 'building', true, '本町二丁目南ビル', {
+    heightScale: 1.04,
+    wallColor: 0x252d3c,
+    roofColor: 0x1d2532,
+    signColor: 0x38bdf8,
+  });
+
+  // Enterable 1F 東急百貨店 吉祥寺店 (WGS84 -173.1, +210.9)
+  buildOrientedEnterable1FM(ctx, {
     id: 'tokyu',
     label: '東急百貨店',
-    eMin: -306,
-    nMin: 226,
-    eMax: -204,
-    nMax: 304,
-    wallThickM: 3.8,
+    ce: -173,
+    cn: 211,
+    wM: 58,
+    dM: 54,
+    thetaRad: THETA_KOEN,
+    wallThickM: 3.4,
     heightScale: 1.56,
     wallColor: 0x232d3b,
     roofColor: 0x1d2633,
     floorColor: 0x29303b,
     tileColor: 0xfef3c7,
     accentColor: 0xfbbf24,
-    doorsE: [[265, 18]], // Koen-dori flagship entrance
-    doorsN: [[-255, 14]], // Taisho-dori entrance
-    doorsS: [[-255, 12]], // Showa-dori entrance
-    doorsW: [[265, 12]], // West back street
-    escalatorM: { eMin: -262, nMin: 260, eMax: -248, nMax: 270 },
-    counters: [
-      [-288, 244, -270, 250, '化粧品'],
-      [-236, 244, -220, 250, '宝飾'],
-      [-288, 280, -270, 286, 'ブランド'],
-      [-236, 280, -220, 286, 'デパ地下口'],
+    doorsE: [[0, 16]],
+    doorsN: [[0, 14]],
+    doorsS: [[0, 12]],
+    doorsW: [[0, 12]],
+    escalatorLocal: { lx: 0, ly: 0, wM: 8, dM: 6 },
+    countersLocal: [
+      [-14, -12, 9, 4, '化粧品'],
+      [14, -12, 9, 4, '宝飾'],
+      [-14, 12, 9, 4, 'ブランド'],
+      [14, 12, 9, 4, 'デパ地下口'],
     ],
-    pillars: [[-276, 258], [-234, 258], [-276, 274], [-234, 274]],
+    pillarsLocal: [[-12, 0], [12, 0], [0, -14], [0, 14]],
   });
 
-  // ---- 8. EAST OF KICHIJOJI OODORI: YODOBASHI 1F & HONCHO-1 EAST ----
-  buildEnterable1FM(ctx, {
+  // 吉祥寺エクセルホテル東急 (WGS84 -114.1, +348.2 — north of 八丁通り!)
+  addOrientedRectM(ctx, -114, 348, 50, 32, THETA_JR, 'building', true, 'エクセルホテル東急', {
+    heightScale: 1.48,
+    wallColor: 0x212c3c,
+    roofColor: 0x18212f,
+    signColor: 0x38bdf8,
+  });
+
+  // West residential / commercial edge east of 吉祥寺通り
+  subdivideOrientedColsM(
+    ctx,
+    -200,
+    376,
+    68,
+    36,
+    THETA_JR,
+    [
+      { w: 32, label: '本町二丁目西', gapAfter: 4, heightScale: 0.88 },
+      { label: '五日市南西', heightScale: 0.92 },
+    ],
+    56
+  );
+
+  // ---- 7. 吉祥寺大通り東側: ヨドバシ吉祥寺 1F (WGS84 +167.3, +186.2) & 東口ビル群 ----
+  // Consolidated buildings south of Yodobashi (east of 吉祥寺大通り, north of JR)
+  addOrientedRectM(ctx, 134, 62, 34, 68, THETA_OODORI, 'building', true, 'みずほ銀行吉祥寺ビル', {
+    heightScale: 1.18,
+    wallColor: 0x202b3a,
+    roofColor: 0x182230,
+    signColor: 0x38bdf8,
+  });
+
+  // Enterable 1F ヨドバシカメラ マルチメディア吉祥寺 (exact WGS84 +167.3, +186.2!)
+  buildOrientedEnterable1FM(ctx, {
     id: 'yodobashi',
     label: 'ヨドバシ吉祥寺',
-    eMin: 188,
-    nMin: 54,
-    eMax: 270,
-    nMax: 174,
-    wallThickM: 3.8,
+    ce: 168,
+    cn: 186,
+    wM: 50,
+    dM: 56,
+    thetaRad: THETA_OODORI,
+    wallThickM: 3.4,
     heightScale: 1.54,
     wallColor: 0x1e293b,
     roofColor: 0x172030,
     floorColor: 0x1f2b3c,
     tileColor: 0xbae6fd,
     accentColor: 0x38bdf8,
-    doorsW: [[114, 20]], // Main Oodori entrance
-    doorsN: [[229, 14]],
-    doorsS: [[229, 12]],
-    doorsE: [[114, 12]],
-    escalatorM: { eMin: 222, nMin: 108, eMax: 236, nMax: 120 },
-    counters: [
-      [204, 72, 224, 78, 'カメラ'],
-      [238, 72, 256, 78, 'スマホ'],
-      [204, 142, 224, 148, 'PC売場'],
-      [238, 142, 256, 148, 'レジ'],
+    doorsW: [[0, 18]],
+    doorsN: [[0, 14]],
+    doorsS: [[0, 12]],
+    doorsE: [[0, 12]],
+    escalatorLocal: { lx: 0, ly: 0, wM: 8, dM: 6 },
+    countersLocal: [
+      [-12, -14, 10, 4, 'カメラ'],
+      [12, -14, 10, 4, 'スマホ'],
+      [-12, 14, 10, 4, 'PC売場'],
+      [12, 14, 10, 4, 'レジ'],
     ],
-    pillars: [[212, 96], [246, 96], [212, 130], [246, 130]],
+    pillarsLocal: [[-10, 0], [10, 0]],
   });
 
-  subdivideBlockRowsM(
-    ctx,
-    188,
-    270,
-    186,
-    408,
-    [
-      { h: 36, label: 'シアター南棟', gapAfter: 6, heightScale: 1.1 },
-      { h: 40, label: '吉祥寺シアター', gapAfter: 6, heightScale: 1.25, signColor: 0xa78bfa },
-      { h: 40, label: '本町一丁目A', gapAfter: 6, heightScale: 1.02 },
-      { h: 40, label: '本町一丁目B', gapAfter: 6, heightScale: 1.12 },
-      { label: '五日市東角', heightScale: 1.08, signColor: 0x38bdf8 },
-    ],
-    61
-  );
+  // Consolidated blocks north of Yodobashi up to 五日市街道 (east edge; theater is further east at e=+340m)
+  addOrientedRectM(ctx, 182, 274, 44, 52, THETA_OODORI, 'building', true, '本町一丁目東ビルA', {
+    heightScale: 1.12,
+    wallColor: 0x242e3b,
+    roofColor: 0x1c2430,
+    signColor: 0x64748b,
+  });
+  addOrientedRectM(ctx, 198, 344, 46, 52, THETA_OODORI, 'building', true, '本町一丁目東ビルB', {
+    heightScale: 1.08,
+    wallColor: 0x242e3b,
+    roofColor: 0x1c2430,
+    signColor: 0x38bdf8,
+  });
 
-  subdivideBlockColsM(
-    ctx,
-    188,
-    270,
-    450,
-    476,
-    [
-      { w: 38, label: '東町北西', gapAfter: 4, heightScale: 0.94 },
-      { label: '東町北東', heightScale: 0.9 },
-    ],
-    62
-  );
-
-  // Subtle steel guard column along Koen-dori/Heiwa-dori corner
-  addPillarM(ctx, -172, 166, 1.4);
+  // Subtle corner guard pillar clearing Koen-dori & Heiwa-dori
+  void inokashiraN;
+  void itsukaichiN;
+  void koenE;
+  void oodoriE;
+  addPillarM(ctx, -150, 92, 1.3);
 }

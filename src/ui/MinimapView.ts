@@ -127,7 +127,17 @@ export class MinimapView {
       }
       sctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
       for (const p of theme.plazas) {
-        sctx.fillRect(p.rect.x * sx, p.rect.y * sy, p.rect.w * sx, p.rect.h * sy);
+        if (p.points && p.points.length >= 6) {
+          sctx.beginPath();
+          sctx.moveTo(p.points[0] * sx, p.points[1] * sy);
+          for (let i = 2; i < p.points.length; i += 2) {
+            sctx.lineTo(p.points[i] * sx, p.points[i + 1] * sy);
+          }
+          sctx.closePath();
+          sctx.fill();
+        } else {
+          sctx.fillRect(p.rect.x * sx, p.rect.y * sy, p.rect.w * sx, p.rect.h * sy);
+        }
       }
       for (const r of theme.roads) {
         sctx.fillRect(r.rect.x * sx, r.rect.y * sy, r.rect.w * sx, r.rect.h * sy);
@@ -163,10 +173,37 @@ export class MinimapView {
       if (theme.interiors) {
         for (const iz of theme.interiors) {
           sctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
-          sctx.fillRect(iz.rect.x * sx, iz.rect.y * sy, iz.rect.w * sx, iz.rect.h * sy);
           sctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
           sctx.lineWidth = 0.8;
-          sctx.strokeRect(iz.rect.x * sx, iz.rect.y * sy, iz.rect.w * sx, iz.rect.h * sy);
+          if (iz.points && iz.points.length >= 6) {
+            sctx.beginPath();
+            sctx.moveTo(iz.points[0] * sx, iz.points[1] * sy);
+            for (let i = 2; i < iz.points.length; i += 2) {
+              sctx.lineTo(iz.points[i] * sx, iz.points[i + 1] * sy);
+            }
+            sctx.closePath();
+            sctx.fill();
+            sctx.stroke();
+          } else {
+            sctx.fillRect(iz.rect.x * sx, iz.rect.y * sy, iz.rect.w * sx, iz.rect.h * sy);
+            sctx.strokeRect(iz.rect.x * sx, iz.rect.y * sy, iz.rect.w * sx, iz.rect.h * sy);
+          }
+        }
+      }
+      if (theme.overheadTrackCanopies) {
+        sctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+        sctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+        sctx.lineWidth = 0.9;
+        for (const oc of theme.overheadTrackCanopies) {
+          if (oc.points.length < 6) continue;
+          sctx.beginPath();
+          sctx.moveTo(oc.points[0] * sx, oc.points[1] * sy);
+          for (let i = 2; i < oc.points.length; i += 2) {
+            sctx.lineTo(oc.points[i] * sx, oc.points[i + 1] * sy);
+          }
+          sctx.closePath();
+          sctx.fill();
+          sctx.stroke();
         }
       }
       if (theme.arcades) {

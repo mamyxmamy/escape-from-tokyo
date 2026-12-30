@@ -227,24 +227,68 @@ export class MapRenderer {
         }
       }
 
-      // Paved plazas
+      // Paved plazas (rectangular or oriented polygon bridges/plazas)
       for (const plaza of theme.plazas) {
         const plazaAlpha = rectOverlapsCutout(plaza.rect) ? 0.72 : 1;
-        g.rect(plaza.rect.x, plaza.rect.y, plaza.rect.w, plaza.rect.h).fill({
-          color: plaza.color,
-          alpha: plazaAlpha,
-        });
         const step = plaza.gridStep ?? 54;
         const gridCol = plaza.gridColor ?? 0x64748b;
-        for (let x = plaza.rect.x; x <= plaza.rect.x + plaza.rect.w; x += step) {
-          g.moveTo(x, plaza.rect.y)
-            .lineTo(x, plaza.rect.y + plaza.rect.h)
-            .stroke({ width: 1, color: gridCol, alpha: 0.18 });
-        }
-        for (let y = plaza.rect.y; y <= plaza.rect.y + plaza.rect.h; y += step) {
-          g.moveTo(plaza.rect.x, y)
-            .lineTo(plaza.rect.x + plaza.rect.w, y)
-            .stroke({ width: 1, color: gridCol, alpha: 0.18 });
+        if (plaza.points && plaza.points.length >= 6) {
+          g.poly(plaza.points).fill({ color: plaza.color, alpha: plazaAlpha });
+          g.poly(plaza.points).stroke({ width: 1.6, color: gridCol, alpha: 0.42 });
+          const ang = plaza.angle ?? 0;
+          const ux = Math.cos(ang);
+          const uy = Math.sin(ang);
+          const nx = -uy;
+          const ny = ux;
+          let cx = 0;
+          let cy = 0;
+          const vc = plaza.points.length / 2;
+          for (let i = 0; i < plaza.points.length; i += 2) {
+            cx += plaza.points[i];
+            cy += plaza.points[i + 1];
+          }
+          cx /= vc;
+          cy /= vc;
+          let minP = Infinity;
+          let maxP = -Infinity;
+          let minN = Infinity;
+          let maxN = -Infinity;
+          for (let i = 0; i < plaza.points.length; i += 2) {
+            const dx = plaza.points[i] - cx;
+            const dy = plaza.points[i + 1] - cy;
+            const dp = dx * ux + dy * uy;
+            const dn = dx * nx + dy * ny;
+            if (dp < minP) minP = dp;
+            if (dp > maxP) maxP = dp;
+            if (dn < minN) minN = dn;
+            if (dn > maxN) maxN = dn;
+          }
+          for (let d = minP + step; d < maxP; d += step) {
+            const sx = cx + ux * d + nx * minN;
+            const sy = cy + uy * d + ny * minN;
+            const ex = cx + ux * d + nx * maxN;
+            const ey = cy + uy * d + ny * maxN;
+            const mxMid = (sx + ex) / 2;
+            const myMid = (sy + ey) / 2;
+            if (pointInPolygon(mxMid, myMid, plaza.points)) {
+              g.moveTo(sx, sy).lineTo(ex, ey).stroke({ width: 1, color: gridCol, alpha: 0.24 });
+            }
+          }
+        } else {
+          g.rect(plaza.rect.x, plaza.rect.y, plaza.rect.w, plaza.rect.h).fill({
+            color: plaza.color,
+            alpha: plazaAlpha,
+          });
+          for (let x = plaza.rect.x; x <= plaza.rect.x + plaza.rect.w; x += step) {
+            g.moveTo(x, plaza.rect.y)
+              .lineTo(x, plaza.rect.y + plaza.rect.h)
+              .stroke({ width: 1, color: gridCol, alpha: 0.18 });
+          }
+          for (let y = plaza.rect.y; y <= plaza.rect.y + plaza.rect.h; y += step) {
+            g.moveTo(plaza.rect.x, y)
+              .lineTo(plaza.rect.x + plaza.rect.w, y)
+              .stroke({ width: 1, color: gridCol, alpha: 0.18 });
+          }
         }
       }
 
@@ -292,47 +336,122 @@ export class MapRenderer {
         }
       }
 
-      // Enterable 1F flagship interior floors (tiled deck, glowing auto-door mats, escalators)
+      // Enterable 1F flagship interior floors (rect or oriented polygon deck, auto-door mats, escalators)
       if (theme.interiors) {
         for (const iz of theme.interiors) {
-          const { x, y, w, h } = iz.rect;
-          g.rect(x, y, w, h).fill({ color: iz.floorColor });
-          g.rect(x, y, w, h).stroke({ width: 2.2, color: iz.accentColor ?? 0x38bdf8, alpha: 0.5 });
+          const accent = iz.accentColor ?? 0x38bdf8;
           const step = iz.tileStep ?? 44;
-          for (let tx = x + step; tx < x + w; tx += step) {
-            g.moveTo(tx, y).lineTo(tx, y + h).stroke({ width: 1, color: iz.tileColor, alpha: 0.28 });
-          }
-          for (let ty = y + step; ty < y + h; ty += step) {
-            g.moveTo(x, ty).lineTo(x + w, ty).stroke({ width: 1, color: iz.tileColor, alpha: 0.28 });
-          }
-          if (iz.entrances) {
-            for (const er of iz.entrances) {
-              g.rect(er.x, er.y, er.w, er.h).fill({
-                color: iz.accentColor ?? 0x38bdf8,
-                alpha: 0.28,
-              });
-              g.rect(er.x, er.y, er.w, er.h).stroke({
-                width: 1.5,
-                color: iz.accentColor ?? 0x7dd3fc,
-                alpha: 0.78,
-              });
+          if (iz.points && iz.points.length >= 6) {
+            const pts = iz.points;
+            g.poly(pts).fill({ color: iz.floorColor });
+            g.poly(pts).stroke({ width: 2.2, color: accent, alpha: 0.55 });
+            let cx = 0;
+            let cy = 0;
+            const vc = pts.length / 2;
+            for (let i = 0; i < pts.length; i += 2) {
+              cx += pts[i];
+              cy += pts[i + 1];
             }
-          }
-          if (iz.escalatorRect) {
-            const esc = iz.escalatorRect;
-            g.rect(esc.x, esc.y, esc.w, esc.h).fill({ color: 0x1e293b });
-            g.rect(esc.x, esc.y, esc.w, esc.h).stroke({ width: 2, color: 0x94a3b8, alpha: 0.8 });
-            const midX = esc.x + esc.w / 2;
-            g.moveTo(midX, esc.y).lineTo(midX, esc.y + esc.h).stroke({ width: 2.2, color: 0x475569 });
-            for (let sy = esc.y + 8; sy < esc.y + esc.h - 6; sy += 8) {
-              g.moveTo(esc.x + 4, sy).lineTo(midX - 3, sy).stroke({ width: 1.1, color: 0x64748b, alpha: 0.75 });
-              g.moveTo(midX + 3, sy).lineTo(esc.x + esc.w - 4, sy).stroke({ width: 1.1, color: 0x64748b, alpha: 0.75 });
+            cx /= vc;
+            cy /= vc;
+            const ang = iz.angle ?? 0;
+            const ux = Math.cos(ang);
+            const uy = Math.sin(ang);
+            const nx = -uy;
+            const ny = ux;
+            let minP = Infinity;
+            let maxP = -Infinity;
+            let minN = Infinity;
+            let maxN = -Infinity;
+            for (let i = 0; i < pts.length; i += 2) {
+              const dx = pts[i] - cx;
+              const dy = pts[i + 1] - cy;
+              const dp = dx * ux + dy * uy;
+              const dn = dx * nx + dy * ny;
+              if (dp < minP) minP = dp;
+              if (dp > maxP) maxP = dp;
+              if (dn < minN) minN = dn;
+              if (dn > maxN) maxN = dn;
             }
-            g.circle(esc.x + esc.w * 0.25, esc.y + 10, 3).fill({ color: 0x34d399, alpha: 0.9 });
-            g.circle(esc.x + esc.w * 0.75, esc.y + esc.h - 10, 3).fill({ color: 0xfbbf24, alpha: 0.9 });
-          }
-          if (iz.label) {
-            this.addFloorLabel(iz.label, x + w / 2, y + h / 2, iz.accentColor ?? 0x7dd3fc, 14);
+            for (let dp = minP + step; dp < maxP; dp += step) {
+              const sx = cx + ux * dp + nx * (minN + 3);
+              const sy = cy + uy * dp + ny * (minN + 3);
+              const ex = cx + ux * dp + nx * (maxN - 3);
+              const ey = cy + uy * dp + ny * (maxN - 3);
+              if (pointInPolygon((sx + ex) / 2, (sy + ey) / 2, pts)) {
+                g.moveTo(sx, sy).lineTo(ex, ey).stroke({ width: 1, color: iz.tileColor, alpha: 0.24 });
+              }
+            }
+            for (let dn = minN + step; dn < maxN; dn += step) {
+              const sx = cx + ux * (minP + 3) + nx * dn;
+              const sy = cy + uy * (minP + 3) + ny * dn;
+              const ex = cx + ux * (maxP - 3) + nx * dn;
+              const ey = cy + uy * (maxP - 3) + ny * dn;
+              if (pointInPolygon((sx + ex) / 2, (sy + ey) / 2, pts)) {
+                g.moveTo(sx, sy).lineTo(ex, ey).stroke({ width: 1, color: iz.tileColor, alpha: 0.24 });
+              }
+            }
+            if (iz.entrancePolys) {
+              for (const ep of iz.entrancePolys) {
+                g.poly(ep).fill({ color: accent, alpha: 0.30 });
+                g.poly(ep).stroke({ width: 1.5, color: accent, alpha: 0.82 });
+              }
+            } else if (iz.entrances) {
+              for (const er of iz.entrances) {
+                g.rect(er.x, er.y, er.w, er.h).fill({ color: accent, alpha: 0.28 });
+                g.rect(er.x, er.y, er.w, er.h).stroke({ width: 1.5, color: accent, alpha: 0.78 });
+              }
+            }
+            if (iz.escalatorPoly && iz.escalatorPoly.length >= 6) {
+              g.poly(iz.escalatorPoly).fill({ color: 0x1e293b });
+              g.poly(iz.escalatorPoly).stroke({ width: 2, color: 0x94a3b8, alpha: 0.85 });
+            } else if (iz.escalatorRect) {
+              const esc = iz.escalatorRect;
+              g.rect(esc.x, esc.y, esc.w, esc.h).fill({ color: 0x1e293b });
+              g.rect(esc.x, esc.y, esc.w, esc.h).stroke({ width: 2, color: 0x94a3b8, alpha: 0.8 });
+            }
+            if (iz.label) {
+              this.addFloorLabel(iz.label, cx, cy, iz.accentColor ?? 0x7dd3fc, 14);
+            }
+          } else {
+            const { x, y, w, h } = iz.rect;
+            g.rect(x, y, w, h).fill({ color: iz.floorColor });
+            g.rect(x, y, w, h).stroke({ width: 2.2, color: accent, alpha: 0.5 });
+            for (let tx = x + step; tx < x + w; tx += step) {
+              g.moveTo(tx, y).lineTo(tx, y + h).stroke({ width: 1, color: iz.tileColor, alpha: 0.28 });
+            }
+            for (let ty = y + step; ty < y + h; ty += step) {
+              g.moveTo(x, ty).lineTo(x + w, ty).stroke({ width: 1, color: iz.tileColor, alpha: 0.28 });
+            }
+            if (iz.entrances) {
+              for (const er of iz.entrances) {
+                g.rect(er.x, er.y, er.w, er.h).fill({
+                  color: accent,
+                  alpha: 0.28,
+                });
+                g.rect(er.x, er.y, er.w, er.h).stroke({
+                  width: 1.5,
+                  color: iz.accentColor ?? 0x7dd3fc,
+                  alpha: 0.78,
+                });
+              }
+            }
+            if (iz.escalatorRect) {
+              const esc = iz.escalatorRect;
+              g.rect(esc.x, esc.y, esc.w, esc.h).fill({ color: 0x1e293b });
+              g.rect(esc.x, esc.y, esc.w, esc.h).stroke({ width: 2, color: 0x94a3b8, alpha: 0.8 });
+              const midX = esc.x + esc.w / 2;
+              g.moveTo(midX, esc.y).lineTo(midX, esc.y + esc.h).stroke({ width: 2.2, color: 0x475569 });
+              for (let sy = esc.y + 8; sy < esc.y + esc.h - 6; sy += 8) {
+                g.moveTo(esc.x + 4, sy).lineTo(midX - 3, sy).stroke({ width: 1.1, color: 0x64748b, alpha: 0.75 });
+                g.moveTo(midX + 3, sy).lineTo(esc.x + esc.w - 4, sy).stroke({ width: 1.1, color: 0x64748b, alpha: 0.75 });
+              }
+              g.circle(esc.x + esc.w * 0.25, esc.y + 10, 3).fill({ color: 0x34d399, alpha: 0.9 });
+              g.circle(esc.x + esc.w * 0.75, esc.y + esc.h - 10, 3).fill({ color: 0xfbbf24, alpha: 0.9 });
+            }
+            if (iz.label) {
+              this.addFloorLabel(iz.label, x + w / 2, y + h / 2, iz.accentColor ?? 0x7dd3fc, 14);
+            }
           }
         }
       }
@@ -452,19 +571,25 @@ export class MapRenderer {
         }
       }
 
-      // Arbitrary angled zebra crosswalks (Shibuya Scramble X-crosswalks, U-Road fan)
+      // Arbitrary angled zebra crosswalks centered curb-to-curb + yellow tactile paving strips (点字ブロック)
       if (theme.lineCrosswalks) {
         for (const lc of theme.lineCrosswalks) {
           const dx = lc.x2 - lc.x1;
           const dy = lc.y2 - lc.y1;
           const len = Math.hypot(dx, dy);
-          if (len < 12) continue;
+          if (len < 16) continue;
           const ux = dx / len;
           const uy = dy / len;
           const px = -uy * (lc.width / 2);
           const py = ux * (lc.width / 2);
-          const stripeThick = 14;
-          for (let d = 8; d < len - stripeThick; d += 28) {
+          const stripeThick = 12;
+          const pitch = 24;
+          const usable = Math.max(stripeThick, len - 16);
+          const count = Math.max(1, Math.floor((usable + (pitch - stripeThick)) / pitch));
+          const span = count * pitch - (pitch - stripeThick);
+          const startD = (len - span) / 2;
+          for (let i = 0; i < count; i++) {
+            const d = startD + i * pitch;
             const sx = lc.x1 + ux * d;
             const sy = lc.y1 + uy * d;
             const ex = sx + ux * stripeThick;
@@ -478,7 +603,30 @@ export class MapRenderer {
               ey + py,
               ex - px,
               ey - py,
-            ]).fill({ color: 0xf8fafc, alpha: 0.48 });
+            ]).fill({ color: 0xf8fafc, alpha: 0.54 });
+          }
+          if (lc.tactile !== false) {
+            const tpx = -uy * (lc.width * 0.41);
+            const tpy = ux * (lc.width * 0.41);
+            for (const [d0, d1] of [
+              [-6, -1],
+              [len + 1, len + 6],
+            ]) {
+              const s0x = lc.x1 + ux * d0;
+              const s0y = lc.y1 + uy * d0;
+              const s1x = lc.x1 + ux * d1;
+              const s1y = lc.y1 + uy * d1;
+              g.poly([
+                s0x - tpx,
+                s0y - tpy,
+                s0x + tpx,
+                s0y + tpy,
+                s1x + tpx,
+                s1y + tpy,
+                s1x - tpx,
+                s1y - tpy,
+              ]).fill({ color: 0xfacc15, alpha: 0.55 });
+            }
           }
         }
       }
@@ -598,6 +746,116 @@ export class MapRenderer {
         // Swan neck + orange beak
         lg.circle(px(9, 0), py(9, 0), 3.4).fill({ color: 0xffffff });
         lg.circle(px(13, 0), py(13, 0), 2.0).fill({ color: 0xf97316 });
+      }
+    }
+
+    // 1F street-facing storefront canopies/awnings for multi-tenant buildings (建物 ≠ テナント)
+    // Convention: (x1,y1)->(x2,y2) runs CW along the building facade; outward normal is (uy, -ux)
+    if (theme?.storefrontSigns) {
+      const lg = this.landmarkLayer;
+      for (const ss of theme.storefrontSigns) {
+        const dx = ss.x2 - ss.x1;
+        const dy = ss.y2 - ss.y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 12) continue;
+        const ux = dx / len;
+        const uy = dy / len;
+        const depth = ss.depth ?? 11;
+        const nx = uy * depth;
+        const ny = -ux * depth;
+        const quad = [
+          ss.x1,
+          ss.y1,
+          ss.x2,
+          ss.y2,
+          ss.x2 + nx,
+          ss.y2 + ny,
+          ss.x1 + nx,
+          ss.y1 + ny,
+        ];
+        lg.poly(quad).fill({ color: ss.color, alpha: 0.78 });
+        lg.poly(quad).stroke({ width: 1.2, color: 0xf8fafc, alpha: 0.55 });
+        if (ss.label) {
+          const t = new Text({
+            text: ss.label,
+            style: {
+              fontFamily: '"Noto Sans JP", sans-serif',
+              fontSize: 10.5,
+              fontWeight: '700',
+              fill: 0xf8fafc,
+              letterSpacing: 1,
+              dropShadow: { alpha: 0.85, blur: 2, color: 0x05080e, distance: 0 },
+            },
+          });
+          t.alpha = 0.9;
+          t.anchor.set(0.5);
+          t.position.set((ss.x1 + ss.x2) / 2 + nx * 0.55, (ss.y1 + ss.y2) / 2 + ny * 0.55);
+          let rot = Math.atan2(dy, dx);
+          if (rot > Math.PI / 2) rot -= Math.PI;
+          if (rot < -Math.PI / 2) rot += Math.PI;
+          t.rotation = rot;
+          this.container.addChild(t);
+        }
+      }
+    }
+
+    // Continuous overhead elevated railway canopies (JR viaduct over Atre/guards, Keio over intersections)
+    if (theme?.overheadTrackCanopies) {
+      const ag = this.arcadeOverlay;
+      for (const oc of theme.overheadTrackCanopies) {
+        if (oc.points.length < 6) continue;
+        ag.poly(oc.points).fill({ color: oc.color ?? 0x1e2530, alpha: 0.28 });
+        ag.poly(oc.points).stroke({ width: 2.6, color: 0x94a3b8, alpha: 0.58 });
+        let cx = 0;
+        let cy = 0;
+        const vc = oc.points.length / 2;
+        for (let i = 0; i < oc.points.length; i += 2) {
+          cx += oc.points[i];
+          cy += oc.points[i + 1];
+        }
+        cx /= vc;
+        cy /= vc;
+        const ux = Math.cos(oc.trackAngle);
+        const uy = Math.sin(oc.trackAngle);
+        const nx = -uy;
+        const ny = ux;
+        let minP = Infinity;
+        let maxP = -Infinity;
+        let minN = Infinity;
+        let maxN = -Infinity;
+        for (let i = 0; i < oc.points.length; i += 2) {
+          const dx = oc.points[i] - cx;
+          const dy = oc.points[i + 1] - cy;
+          const dp = dx * ux + dy * uy;
+          const dn = dx * nx + dy * ny;
+          if (dp < minP) minP = dp;
+          if (dp > maxP) maxP = dp;
+          if (dn < minN) minN = dn;
+          if (dn > maxN) maxN = dn;
+        }
+        const halfW = (maxN - minN) * 0.46;
+        for (let d = minP + 16; d < maxP - 8; d += 22) {
+          const rx = cx + ux * d;
+          const ry = cy + uy * d;
+          ag.moveTo(rx - nx * halfW, ry - ny * halfW)
+            .lineTo(rx + nx * halfW, ry + ny * halfW)
+            .stroke({ width: 2, color: 0x64748b, alpha: 0.28 });
+        }
+        const railCol = oc.railColor ?? 0xcbd5e1;
+        const trackCount = oc.trackCount ?? 2;
+        const laneCenters =
+          trackCount === 4
+            ? [-0.66 * halfW, -0.22 * halfW, 0.22 * halfW, 0.66 * halfW]
+            : [-0.42 * halfW, 0.42 * halfW];
+        const gaugeHalf = halfW >= 40 ? 7.5 : 4.5;
+        for (const lc of laneCenters) {
+          for (const gOff of [-gaugeHalf, gaugeHalf]) {
+            const off = lc + gOff;
+            ag.moveTo(cx + ux * minP + nx * off, cy + uy * minP + ny * off)
+              .lineTo(cx + ux * maxP + nx * off, cy + uy * maxP + ny * off)
+              .stroke({ width: 1.8, color: railCol, alpha: 0.52 });
+          }
+        }
       }
     }
 

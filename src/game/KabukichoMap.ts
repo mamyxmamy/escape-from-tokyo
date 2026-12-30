@@ -116,13 +116,54 @@ export interface PolyArcadeShape {
 export interface InteriorZoneShape {
   id?: string;
   rect: Rect;
+  points?: number[];
+  angle?: number;
   floorColor: number;
   tileColor: number;
   tileStep?: number;
   accentColor?: number;
   label?: string;
   entrances?: Rect[];
+  entrancePolys?: number[][];
   escalatorRect?: Rect;
+  escalatorPoly?: number[];
+}
+
+export interface PlazaShape {
+  rect: Rect;
+  points?: number[];
+  angle?: number;
+  color: number;
+  gridColor?: number;
+  gridStep?: number;
+}
+
+export interface LineCrosswalkShape {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width: number;
+  tactile?: boolean;
+}
+
+export interface StorefrontSignShape {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  depth?: number;
+  color: number;
+  label?: string;
+}
+
+export interface OverheadTrackCanopyShape {
+  points: number[];
+  trackAngle: number;
+  color?: number;
+  railColor?: number;
+  trackCount?: 2 | 4;
+  label?: string;
 }
 
 export interface RoadMarkingShape {
@@ -193,11 +234,13 @@ export interface MapVisualTheme {
     color: number;
     centerLine?: { x1: number; y1: number; x2: number; y2: number; color: number };
   }[];
-  plazas: { rect: Rect; color: number; gridColor?: number; gridStep?: number }[];
+  plazas: PlazaShape[];
   interiors?: InteriorZoneShape[];
   roadMarkings?: RoadMarkingShape[];
   crosswalks: { x: number; y: number; count: number; vertical?: boolean }[];
-  lineCrosswalks?: { x1: number; y1: number; x2: number; y2: number; width: number }[];
+  lineCrosswalks?: LineCrosswalkShape[];
+  storefrontSigns?: StorefrontSignShape[];
+  overheadTrackCanopies?: OverheadTrackCanopyShape[];
   arcades?: { rect: Rect; roofColor: number; ribColor: number; label?: string }[];
   polyArcades?: PolyArcadeShape[];
   lanternStrings?: LanternStringShape[];

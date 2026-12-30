@@ -1,28 +1,47 @@
 import type {
   BikeRowShape,
   LanternStringShape,
+  LineCrosswalkShape,
   MapLandmark,
+  OverheadTrackCanopyShape,
   ParkShape,
+  PlazaShape,
   PolyArcadeShape,
   RoadMarkingShape,
   SidewalkShape,
   StairFlightShape,
   SwanBoatShape,
 } from '../../KabukichoMap';
-import { makeDiagonalRoad, makeRibbonPoly } from '../mapUtils';
+import { makeRibbonPoly } from '../mapUtils';
 import {
+  INOKASHIRA_NODES,
+  KICHIJOJI_DORI_NODES,
+  KOEN_NODES,
   M,
+  NANAIBASHI_NODES,
+  THETA_JR,
+  THETA_OODORI,
+  heiwaN,
+  honchoShindoE,
   inokashiraN,
   itsukaichiN,
   jrN,
-  keioN,
+  keioE,
   koenE,
+  localToEN,
+  makeAngledPlazaM,
+  makeCrosswalkM,
+  makeOrientedPlazaBoxM,
+  makeRoadM,
+  makeSidewalkRibbonM,
   mx,
   my,
+  oodoriE,
   polyM,
   rectM,
   scatterTrees,
   suehiroN,
+  sunroadE,
 } from './kichijojiCoords';
 
 export interface KichijojiInfraBundle {
@@ -34,8 +53,10 @@ export interface KichijojiInfraBundle {
     color: number;
     centerLine?: { x1: number; y1: number; x2: number; y2: number; color: number };
   }[];
-  plazas: { rect: { x: number; y: number; w: number; h: number }; color: number; gridColor?: number; gridStep?: number }[];
+  plazas: PlazaShape[];
   crosswalks: { x: number; y: number; count: number; vertical?: boolean }[];
+  lineCrosswalks: LineCrosswalkShape[];
+  overheadTrackCanopies: OverheadTrackCanopyShape[];
   roadMarkings: RoadMarkingShape[];
   polyArcades: PolyArcadeShape[];
   lanternStrings: LanternStringShape[];
@@ -47,334 +68,526 @@ export interface KichijojiInfraBundle {
 }
 
 export function buildKichijojiInfra(): KichijojiInfraBundle {
+  // Helper: check if (e, n) falls inside the diagonal Inokashira Pond / bridges / facilities
+  const isInPondOrDeck = (e: number, n: number): boolean => {
+    // Benten western basin & Bentenjima
+    if (e > -418 && e < -218 && n > -444 && n < -308) return true;
+    // Suiseibutsuen north bank clearing
+    if (e > -422 && e < -338 && n > -328 && n < -266) return true;
+    // Nanaibashi & Boat Pier & Outdoor Stage north shore
+    if (e > -256 && e < -74 && n > -474 && n < -344) return true;
+    // Diagonal Boat Pond -> Hyotan Pond corridor
+    const pondCenterN = -426 - (e + 160) * 0.42;
+    if (e >= -220 && e <= 258 && Math.abs(n - pondCenterN) < 62) return true;
+    // Nanaibashi approach stairs
+    if (e > -216 && e < -140 && n > -360 && n < -286) return true;
+    // Keio corridor east of pond
+    if (e > keioE(n) - 18 && e < keioE(n) + 18) return true;
+    // Kichijoji-dori west boundary
+    if (e < -412) return true;
+    return false;
+  };
+
   // 1. Parks & Precinct Greenery
   const parks: ParkShape[] = [
-    // 井の頭恩賜公園 (south of Marui / Iseya / Minamicho down to South Promenade n=-496)
+    // 井の頭恩賜公園 (full valley south of Gotenyama / Minamicho-1 down to Hyotan-bashi)
     {
       points: polyM([
-        [-332, -252],
-        [18, -252],
-        [288, -296],
-        [288, -496],
-        [-332, -496],
+        [-438, -225],
+        [-198, -228],
+        [-128, -264],
+        [-70, -296],
+        [108, -320],
+        [182, -370],
+        [308, -622],
+        [-438, -622],
       ]),
       color: 0x13281e,
       trees: scatterTrees(
         101,
-        -318,
-        -488,
-        274,
-        -264,
-        104,
-        26,
-        46,
-        (e, n) =>
-          // Keep organic pond lobes, Benzaiten Island, Nanaibashi, Boat Pier, Water Biology & Outdoor Stage clear
-          (n > -468 && n < -314 && e > -304 && e < -166) ||
-          (n > -462 && n < -344 && e >= -166 && e < 80) ||
-          (n > -462 && n < -378 && e >= 80 && e < 188) ||
-          (n > -458 && n < -408 && e >= 188 && e < 286) ||
-          (e > -176 && e < -124 && n > -474 && n < -258) ||
-          (e > -108 && e < -32 && n > -374 && n < -274) ||
-          (e > -56 && e < 46 && n > -494 && n < -456) ||
-          Math.abs(e - koenE(n)) < 20
+        -424,
+        -612,
+        292,
+        -240,
+        150,
+        24,
+        44,
+        isInPondOrDeck
       ),
     },
-    // 武蔵野八幡宮 社叢（北端アンカー）
+    // 武蔵野八幡宮 社叢（north of Itsukaichi-kaido at exact WGS84 e=+41, n=+525）
     {
       points: polyM([
-        [-210, 412],
-        [-78, 424],
-        [-78, 480],
-        [-210, 480],
+        [-4, 422],
+        [88, 415],
+        [98, 560],
+        [-2, 560],
       ]),
       color: 0x152d20,
-      trees: scatterTrees(202, -200, 422, -88, 474, 24, 18, 30, (e, n) => e > -172 && e < -118 && n > 438 && n < 474),
+      trees: scatterTrees(
+        202,
+        4,
+        430,
+        88,
+        552,
+        26,
+        18,
+        30,
+        (e, n) => e > 20 && e < 62 && n > 442 && n < 548
+      ),
     },
-    // 四軒寺境内林 (安養寺・光専寺・蓮乗寺・月窓寺)
+    // 四軒寺境内林（月窓寺・光専寺・蓮乗寺）
     {
       points: polyM([
-        [-144, 330],
-        [18, 330],
-        [18, 382],
-        [-144, 382],
+        [-58, 304],
+        [80, 300],
+        [86, 404],
+        [-50, 410],
       ]),
       color: 0x172d22,
-      trees: scatterTrees(303, -138, 334, 12, 376, 16, 16, 26),
+      trees: scatterTrees(303, -46, 312, 74, 398, 18, 15, 25, (e, n) => {
+        // Keep temple main halls relatively open
+        if (Math.hypot(e - 58, n - 332) < 16) return true;
+        if (Math.hypot(e - 12, n - 373) < 16) return true;
+        if (Math.hypot(e + 25, n - 385) < 16) return true;
+        return false;
+      }),
     },
-    // 東急北側ポケット広場植栽
+    // 井の頭自然文化園 本園（動物園東縁・吉祥寺通り西側）
     {
       points: polyM([
-        [-310, 326],
-        [-212, 326],
-        [-212, 350],
-        [-310, 350],
-      ]),
-      color: 0x193326,
-      trees: scatterTrees(404, -304, 332, -220, 344, 5, 14, 22),
-    },
-    // 井の頭自然文化園 東縁（いせや総本店南・SW公園連続緑地）
-    {
-      points: polyM([
-        [-312, -318],
-        [-212, -318],
-        [-212, -228],
-        [-312, -228],
+        [-442, -160],
+        [-388, -160],
+        [-388, -268],
+        [-442, -268],
       ]),
       color: 0x162f22,
-      trees: scatterTrees(505, -306, -312, -220, -234, 10, 18, 28, (e, n) => Math.abs(e - koenE(n)) < 20 || (e < -262 && n > -288 && n < -248)),
+      trees: scatterTrees(505, -438, -260, -396, -172, 10, 16, 26),
     },
   ];
 
-  // 2. Raised City-Block Sidewalks
-  const sidewalks: SidewalkShape[] = [
-    { rect: rectM(-144, 108, 28, 226), color: 0x2a3442 }, // Dia-gai core
-    { rect: rectM(-146, 250, 26, 306), color: 0x2a3442 }, // Coppice / Loft
-    { rect: rectM(56, 108, 142, 392), color: 0x293341 }, // Sunroad East / Seiyu
-    { rect: rectM(186, 48, 274, 410), color: 0x283240 }, // Yodobashi / East Oodori
-    { rect: rectM(-308, 36, -184, 160), color: 0x293341 }, // PARCO / Rengakan
-    { rect: rectM(-308, 220, -198, 306), color: 0x2a3442 }, // Tokyu
-    { rect: rectM(-142, -116, 134, -58), color: 0x293341 }, // South Exit / Park Road / Kirarina
-    { rect: rectM(-128, -248, 130, -154), color: 0x283240 }, // Marui / Minamicho 1-chome
+  // 2. Curved Lakeside Park Paths (池畔園路) & Key Urban Sidewalk Aprons
+  const northShoreNodes: [number, number][] = [
+    [-412, -318],
+    [-368, -304],
+    [-304, -318],
+    [-254, -342],
+    [-214, -380],
+    [-190, -372],
+    [-142, -386],
+    [-86, -404],
+    [-20, -432],
+    [48, -464],
+    [118, -502],
+    [180, -544],
+    [224, -578],
+  ];
+  const southShoreNodes: [number, number][] = [
+    [-414, -356],
+    [-392, -396],
+    [-354, -402],
+    [-304, -424],
+    [-238, -444],
+    [-178, -474],
+    [-110, -496],
+    [-34, -514],
+    [42, -536],
+    [116, -562],
+    [182, -588],
+    [214, -604],
   ];
 
-  // 3. Axis-Aligned Roads
-  const roads: KichijojiInfraBundle['roads'] = [
-    // 東急裏通り（西側境界道路 — stops before curved Koen-dori merge at n=-372）
-    { rect: rectM(-332, -372, -312, 480), color: 0x26303c, dashedAxis: 'v', dashColor: 0x94a3b8 },
-    // ヨドバシ裏通り（東側境界道路）
-    { rect: rectM(274, -260, 289, 480), color: 0x26303c, dashedAxis: 'v', dashColor: 0x94a3b8 },
-    // 吉祥寺大通り（4車線メイン動脈 — extends past Inokashira-dori to Minamicho）
-    { rect: rectM(148, -206, 176, 480), color: 0x2c3745, dashedAxis: 'v', dashColor: 0xfde68a },
-    // 平和通り（北口ロータリー北縁）
-    { rect: rectM(-168, 86, 158, 104), color: 0x2b3643, dashedAxis: 'h', dashColor: 0xe2e8f0 },
-    // 元町通り（コピス・ロフト南）
-    { rect: rectM(-172, 230, 42, 246), color: 0x2a3542 },
-    // 大正通り（コピス・東急北、五日市街道手前で合流）
-    { rect: rectM(-326, 308, 38, 324), color: 0x2a3542, dashedAxis: 'h', dashColor: 0xcbd5e1 },
-    // 昭和通り（東急南・中道北）
-    { rect: rectM(-326, 206, -200, 222), color: 0x283340 },
-    // パークロード（南口駅前・ドンキ北）
-    { rect: rectM(-168, -54, 28, -34), color: 0x2c3744 },
-    // 七井橋通り（丸井西・公園入口）
-    { rect: rectM(-168, -348, -134, -126), color: 0x3b342d },
-    // 南北自由通路（JR駅中央コンコース床）
-    { rect: rectM(-18, -36, 18, 28), color: 0x394656 },
-    // 公園通り東裏通り（コピス東側南北）
-    { rect: rectM(24, 106, 38, 326), color: 0x26313d },
-  ];
+  const sidewalks: SidewalkShape[] = [];
+  for (let i = 0; i < northShoreNodes.length - 1; i++) {
+    sidewalks.push(
+      makeSidewalkRibbonM(
+        northShoreNodes[i][0],
+        northShoreNodes[i][1],
+        northShoreNodes[i + 1][0],
+        northShoreNodes[i + 1][1],
+        8.5,
+        0x3b352d
+      )
+    );
+  }
+  for (let i = 0; i < southShoreNodes.length - 1; i++) {
+    sidewalks.push(
+      makeSidewalkRibbonM(
+        southShoreNodes[i][0],
+        southShoreNodes[i][1],
+        southShoreNodes[i + 1][0],
+        southShoreNodes[i + 1][1],
+        8.0,
+        0x3a342c
+      )
+    );
+  }
+  // Connect north promenade to Outdoor Stage & Park Cafes
+  sidewalks.push(makeSidewalkRibbonM(-142, -386, -142, -360, 12.0, 0x3b352d));
+  sidewalks.push(makeSidewalkRibbonM(-96, -398, -96, -376, 10.0, 0x3b352d));
+  // Suiseibutsuen interior garden paths
+  sidewalks.push(makeSidewalkRibbonM(-402, -310, -350, -304, 7.0, 0x2f4335));
+  // Hachimangu stone approach (参道) from Itsukaichi-kaido north to Honden
+  sidewalks.push(makeSidewalkRibbonM(34, 412, 41, 520, 10.0, 0x3e423b));
 
-  // 4. Angled Arterial, Shopping Streets & Overhead Railway Guard Shadow Decks (no road dashes!)
+  // 3. Axis-Aligned Roads (minimal — true Kichijoji streets are angled!)
+  const roads: KichijojiInfraBundle['roads'] = [];
+
+  // 4. Verified Geodetic Arterial & Shopping Street Ribbons (polyRoads)
   const polyRoads: KichijojiInfraBundle['polyRoads'] = [
-    // 五日市街道 (WSW -> ENE)
-    makeDiagonalRoad(mx(-332), my(itsukaichiN(-332)), mx(289), my(itsukaichiN(289)), 22 * M, 0x2b3643, 0xe2e8f0),
-    // 井の頭通り (WSW -> ENE)
-    makeDiagonalRoad(mx(-332), my(inokashiraN(-332)), mx(289), my(inokashiraN(289)), 22 * M, 0x293542, 0xfbbf24),
-    // 末広通り入口 (ENE between JR & Inokashira-dori)
-    makeDiagonalRoad(mx(172), my(suehiroN(172)), mx(289), my(suehiroN(289)), 16 * M, 0x2b363e, 0x6ee7b7),
-    // 公園通り / 吉祥寺通り (continuous west arterial bending around Benzaiten Pond!)
-    makeDiagonalRoad(mx(-218), my(482), mx(-192), my(386), 20 * M, 0x2b3745, 0xfde68a),
-    makeDiagonalRoad(mx(-192), my(386), mx(-164), my(102), 20 * M, 0x2b3745, 0xfde68a),
-    makeDiagonalRoad(mx(-164), my(102), mx(-162), my(-24), 20 * M, 0x2b3745, 0xfde68a),
-    makeDiagonalRoad(mx(-162), my(-24), mx(-184), my(-144), 20 * M, 0x2b3745, 0xfde68a),
-    makeDiagonalRoad(mx(-184), my(-144), mx(-308), my(-372), 18 * M, 0x2a3642, 0xfbbf24),
-    makeDiagonalRoad(mx(-308), my(-372), mx(-314), my(-496), 18 * M, 0x2a3642, 0xfbbf24),
-    // 中道通り入口 (WNW shopping street)
-    makeDiagonalRoad(mx(-172), my(168), mx(-330), my(186), 14 * M, 0x2c363e, 0xfde68a),
-    // サンロード商店街 (north to Itsukaichi-kaido south curb)
-    makeDiagonalRoad(mx(46), my(102), mx(35), my(392), 13 * M, 0x253835, 0x6ee7b7),
-    // ダイヤ街 3-branch beds
-    makeDiagonalRoad(mx(44), my(174), mx(-46), my(174), 11 * M, 0x28383c),
-    makeDiagonalRoad(mx(-46), my(174), mx(-166), my(194), 10 * M, 0x28383c),
-    makeDiagonalRoad(mx(-46), my(174), mx(-78), my(102), 10 * M, 0x28383c),
-    // JR中央線 & 京王井の頭線 overhead viaduct guard shadow decks (dark steel deck, NO road dash!)
-    { points: makeRibbonPoly(mx(-182), my(jrN(-182)), mx(-140), my(jrN(-140)), 28 * M), color: 0x232934 },
-    { points: makeRibbonPoly(mx(140), my(jrN(140)), mx(188), my(jrN(188)), 28 * M), color: 0x232934 },
-    { points: makeRibbonPoly(mx(140), my(keioN(140)), mx(198), my(keioN(198)), 18 * M), color: 0x282f3b },
+    // 五日市街道 (WNW -> ESE, 18m)
+    makeRoadM(-445, itsukaichiN(-445), 315, itsukaichiN(315), 18, 0x2b3643, 0xe2e8f0),
+    // 吉祥寺大通り (SSW -> NNE, 22m — ends at 吉祥寺駅前交差点 n=-128 south of LABI, east of 東急REI)
+    makeRoadM(oodoriE(-128), -128, oodoriE(568), 568, 22, 0x2c3745, 0xfde68a),
+    // 東急REI東脇の南町連絡路 (narrow lane south of 吉祥寺駅前交差点)
+    makeRoadM(66, -128, 108, -240, 10, 0x283340),
+    // 平和通り (WNW -> ESE, 15m, north edge of Rotary & Harmonica)
+    makeRoadM(-140, heiwaN(-140), 96, heiwaN(96), 15, 0x2b3643, 0xe2e8f0),
+    // 末広通り (WNW -> ESE east of Kichijoji-ekimae intersection, 12m)
+    makeRoadM(68, suehiroN(68), 315, suehiroN(315), 12, 0x2b363e, 0x6ee7b7),
+    // 八丁通り (north of Tokyu / Loft, 14m)
+    makeRoadM(-310, 326, 20, 294, 14, 0x293441, 0xcbd5e1),
+    // 大正通り (Tokyu north -> south of ロフト / north of コピス -> Sunroad, 9m)
+    makeRoadM(-260, 258, -108, 240, 9, 0x2a3542, 0xcbd5e1),
+    makeRoadM(-108, 240, 48, 236, 9, 0x2a3542, 0xcbd5e1),
+    // 昭和通り (Tokyu south -> Koen-dori, 9m)
+    makeRoadM(-280, 178, -124, 166, 9, 0x283340),
+    // 元町通り (Coppice south / Cosmo north -> Honcho Shindo, 10m)
+    makeRoadM(-128, 168, 42, 160, 10, 0x2a3542),
+    // 中道通り (south of Uniqlo & PARCO, WNW toward Kichijoji-dori, 9m)
+    makeRoadM(-150, 40, -221, 47, 9, 0x2c363e, 0xfde68a),
+    makeRoadM(-221, 47, -440, 74, 9, 0x2c363e, 0xfde68a),
+    // サンロード商店街 (NNE from Peace-dori to Itsukaichi-kaido, 12m)
+    makeRoadM(24, 70, sunroadE(406), 406, 12, 0x253835, 0x6ee7b7),
+    // 本町新道 (NNE between Sunroad East multi-tenant buildings & Seiyu, 9m)
+    makeRoadM(honchoShindoE(64), 64, honchoShindoE(398), 398, 9, 0x26313d),
+    // プチロード (west of Coppice A & Loft -> Hatcho-dori, 7m)
+    makeRoadM(-112, 168, -94, 248, 7, 0x2a333f),
+    makeRoadM(-94, 248, -92, 304, 7, 0x2a333f),
+    // パークロード (South Exit -> Koen-dori, 10m)
+    makeRoadM(-168, -42, 16, -66, 10, 0x2c3744),
+    // 南北自由通路（はなこみち）under continuous JR viaduct
+    makeRoadM(-4, -30, 4, 34, 24, 0x394656),
+    // ダイヤ街 3-branch pedestrian beds
+    makeRoadM(-60, 82, -54, 112, 9.5, 0x28383c),
+    makeRoadM(-54, 112, 30, 116, 10, 0x28383c),
+    makeRoadM(-54, 112, -124, 134, 9.5, 0x28383c),
+    // 東急裏通り & ヨドバシ裏通り
+    makeRoadM(-240, 108, -222, 326, 9, 0x26303c),
+    makeRoadM(188, -110, 250, 392, 10, 0x26303c),
+    // 女子大通り東端接続案内（東側道路）
+    makeRoadM(165, 224, 315, 206, 9, 0x26303c),
   ];
 
-  // 5. Paved Plazas, Bus Boarding Islands, Decks & Park Bridges
-  const plazas: KichijojiInfraBundle['plazas'] = [
-    // 北口駅前ロータリー 車道・広場ベース
-    { rect: rectM(-34, 20, 140, 86), color: 0x2a353c, gridColor: 0x64748b, gridStep: 68 },
-    // 北口バス乗降島（3列アイランド — walkable raised curbs!）
-    { rect: rectM(10, 32, 30, 74), color: 0x3c4d4e, gridColor: 0x6ee7b7, gridStep: 28 },
-    { rect: rectM(44, 34, 70, 74), color: 0x3c4d4e, gridColor: 0x6ee7b7, gridStep: 28 },
-    { rect: rectM(84, 34, 110, 74), color: 0x3c4d4e, gridColor: 0x6ee7b7, gridStep: 28 },
+  // Piecewise major arterials
+  for (let i = 0; i < INOKASHIRA_NODES.length - 1; i++) {
+    polyRoads.push(
+      makeRoadM(
+        INOKASHIRA_NODES[i][0],
+        INOKASHIRA_NODES[i][1],
+        INOKASHIRA_NODES[i + 1][0],
+        INOKASHIRA_NODES[i + 1][1],
+        17,
+        0x293542,
+        0xfbbf24
+      )
+    );
+  }
+  for (let i = 0; i < KOEN_NODES.length - 1; i++) {
+    polyRoads.push(
+      makeRoadM(
+        KOEN_NODES[i][0],
+        KOEN_NODES[i][1],
+        KOEN_NODES[i + 1][0],
+        KOEN_NODES[i + 1][1],
+        16,
+        0x2b3745,
+        0xfde68a
+      )
+    );
+  }
+  for (let i = 0; i < KICHIJOJI_DORI_NODES.length - 1; i++) {
+    polyRoads.push(
+      makeRoadM(
+        KICHIJOJI_DORI_NODES[i][0],
+        KICHIJOJI_DORI_NODES[i][1],
+        KICHIJOJI_DORI_NODES[i + 1][0],
+        KICHIJOJI_DORI_NODES[i + 1][1],
+        16,
+        0x2a3642,
+        0xfbbf24
+      )
+    );
+  }
+  // 七井橋通り (brick pedestrian shopping promenade SSW to Inokashira Park!)
+  for (let i = 0; i < NANAIBASHI_NODES.length - 1; i++) {
+    polyRoads.push(
+      makeRoadM(
+        NANAIBASHI_NODES[i][0],
+        NANAIBASHI_NODES[i][1],
+        NANAIBASHI_NODES[i + 1][0],
+        NANAIBASHI_NODES[i + 1][1],
+        10,
+        0x3b342d
+      )
+    );
+  }
+  // Guard underpass steel shadow decks (under continuous overhead tracks)
+  polyRoads.push(
+    { points: makeRibbonPoly(mx(-308), my(jrN(-308)), mx(-276), my(jrN(-276)), 26 * M), color: 0x222833 },
+    { points: makeRibbonPoly(mx(-164), my(jrN(-164)), mx(-136), my(jrN(-136)), 26 * M), color: 0x222833 },
+    { points: makeRibbonPoly(mx(74), my(jrN(74)), mx(104), my(jrN(104)), 26 * M), color: 0x222833 },
+    { points: makeRibbonPoly(mx(50), my(-84), mx(78), my(-146), 16 * M), color: 0x252c38 }
+  );
+
+  // 5. Plazas, Bus Rotary Islands, Harmonica Stone Floor, Bentenjima & Real Bridges
+  const plazas: PlazaShape[] = [
+    // 北口駅前ロータリー (compact angled teardrop bus loop aligned with JR/Heiwa)
+    makeOrientedPlazaBoxM(34, 37, 102, 44, THETA_JR, 0x2a353c, 0x64748b, 64),
+    // 北口バス乗降島（3列アイランド）
+    makeOrientedPlazaBoxM(16, 42, 11, 26, THETA_JR, 0x3c4d4e, 0x6ee7b7, 26),
+    makeOrientedPlazaBoxM(38, 39, 13, 26, THETA_JR, 0x3c4d4e, 0x6ee7b7, 26),
+    makeOrientedPlazaBoxM(62, 36, 13, 26, THETA_JR, 0x3c4d4e, 0x6ee7b7, 26),
     // ハモニカ横丁 石畳路地床
-    { rect: rectM(-144, 20, -34, 86), color: 0x342b24, gridColor: 0xfdba74, gridStep: 42 },
+    makeOrientedPlazaBoxM(-71, 49, 104, 42, THETA_JR, 0x342b24, 0xfdba74, 40),
     // ダイヤ街 中央ドーム広場
-    { rect: rectM(-58, 162, -34, 186), color: 0x2b4146, gridColor: 0x38bdf8, gridStep: 28 },
+    makeOrientedPlazaBoxM(-54, 112, 22, 22, THETA_JR, 0x2b4146, 0x38bdf8, 28),
     // コピスA/B間 GREENING広場 ウッドデッキ
-    { rect: rectM(-82, 248, -64, 304), color: 0x4b3b2c, gridColor: 0xd6bfa2, gridStep: 22 },
-    // 武蔵野八幡宮 参道石畳
-    { rect: rectM(-162, 412, -132, 446), color: 0x383c36, gridColor: 0xcbd5e1, gridStep: 32 },
-    // レンガ館モール〜PARCO 通り抜けデッキ
-    { rect: rectM(-254, 98, -244, 152), color: 0x3c342e, gridColor: 0xfdba74, gridStep: 24 },
-    // 井の頭池・七井橋（木製桟橋）
-    { rect: rectM(-166, -456, -132, -338), color: 0x634b35, gridColor: 0xd6bfa2, gridStep: 24 },
-    // 弁天島（Walkable shrine island inside western pond lobe）
-    { rect: rectM(-258, -422, -198, -366), color: 0x374437, gridColor: 0x86efac, gridStep: 26 },
-    // 弁天西橋 & 弁天東橋
-    { rect: rectM(-306, -400, -256, -380), color: 0x634b35, gridColor: 0xd6bfa2, gridStep: 20 },
-    { rect: rectM(-200, -408, -164, -388), color: 0x634b35, gridColor: 0xd6bfa2, gridStep: 20 },
-    // ボート場桟橋（北岸から水面へしっかり張り出す木製桟橋！）
-    { rect: rectM(-86, -366, -36, -328), color: 0x5c4632, gridColor: 0xd6bfa2, gridStep: 20 },
-    // 池畔ウッドデッキ（南岸遊歩道）
-    { rect: rectM(-132, -482, 160, -456), color: 0x4c3d2e, gridColor: 0xd6bfa2, gridStep: 30 },
-    // 水生物園（分園）観察デッキ
-    { rect: rectM(-116, -326, -36, -278), color: 0x263f32, gridColor: 0x86efac, gridStep: 28 },
+    makeOrientedPlazaBoxM(-32, 207, 16, 44, THETA_JR, 0x4b3b2c, 0xd6bfa2, 22),
+    // 武蔵野八幡宮 境内石畳
+    makeOrientedPlazaBoxM(41, 492, 48, 86, 0, 0x383c36, 0xcbd5e1, 34),
+    // 井の頭恩賜公園・七井橋（実測準拠の細身 7.5m 歩道橋！）
+    makeAngledPlazaM(-214, -382, -238, -444, 7.5, 0x634b35, 0xd6bfa2, 22),
+    // 弁天島（井の頭弁財天 中島）
+    makeOrientedPlazaBoxM(-344, -356, 52, 40, 0, 0x374437, 0x86efac, 26),
+    // 弁天橋（北東側 — 水生物園方面へ）
+    makeAngledPlazaM(-322, -338, -300, -314, 6.8, 0x634b35, 0xd6bfa2, 18),
+    // 狛江橋（南側 — 南岸園路へ）
+    makeAngledPlazaM(-346, -374, -354, -402, 6.8, 0x634b35, 0xd6bfa2, 18),
+    // お茶の水橋（西端湧水口）
+    makeAngledPlazaM(-414, -320, -412, -354, 6.0, 0x634b35, 0xd6bfa2, 18),
+    // ひょうたん橋（東端・井の頭公園駅口方面）
+    makeAngledPlazaM(224, -578, 214, -604, 7.2, 0x634b35, 0xd6bfa2, 18),
+    // ボート場桟橋（北岸・七井橋のすぐ東 — ゼンリン実座標 -204, -396！）
+    makeAngledPlazaM(-192, -376, -206, -410, 18, 0x5c4632, 0xd6bfa2, 20),
+    // 野外ステージ前広場（北岸・ボート場東）
+    makeOrientedPlazaBoxM(-142, -366, 36, 22, -0.36, 0x3f3c33, 0x86efac, 26),
+    // 水生物園（分園）観察デッキ（七井橋の西！）
+    makeOrientedPlazaBoxM(-388, -302, 48, 30, 0.14, 0x263f32, 0x86efac, 26),
   ];
 
-  // 6. Tactile Crosswalks (aligned directly to Sunroad, Dia-gai, Itsukaichi x Oodori & Suehiro)
-  const crosswalks = [
-    { x: mx(46), y: my(97), count: 8 }, // North Exit -> Sunroad South (exact centerline)
-    { x: mx(-56), y: my(97), count: 8 }, // North Exit -> Dia-gai
-    { x: mx(-174), y: my(102), count: 8, vertical: true }, // PARCO x Dia-gai
-    { x: mx(148), y: my(102), count: 8, vertical: true }, // Oodori x Heiwa-dori
-    { x: mx(-178), y: my(238), count: 7, vertical: true }, // Tokyu x Motomachi
-    { x: mx(-196), y: my(316), count: 7, vertical: true }, // Tokyu x Taisho
-    { x: mx(-176), y: my(-140), count: 8, vertical: true }, // Iseya x Donki
-    { x: mx(148), y: my(-118), count: 8, vertical: true }, // Oodori x Inokashira-dori
-    { x: mx(35), y: my(392), count: 7 }, // Sunroad North x Itsukaichi-kaido (exact centerline)
-    { x: mx(162), y: my(406), count: 8 }, // Itsukaichi-kaido x Oodori South
-    { x: mx(162), y: my(434), count: 8 }, // Itsukaichi-kaido x Oodori North
-    { x: mx(178), y: my(-48), count: 6, vertical: true }, // Oodori x Suehiro entrance
+  // 6. Aerial-Exact Curb-to-Curb Tactile Crosswalks (34 oriented zebra crossings!)
+  const crosswalks: KichijojiInfraBundle['crosswalks'] = [];
+  const lineCrosswalks: LineCrosswalkShape[] = [
+    // 1. 丸井前大横断歩道（公園口・七井橋通り入口の象徴！）
+    makeCrosswalkM(-73, -90.5, -77, -107.5, 6.2),
+    // 2–5. 吉祥寺駅前交差点（井の頭通り × 吉祥寺大通り 4方向）
+    makeCrosswalkM(49, -106, 71, -109, 4.4), // N
+    makeCrosswalkM(60, -138, 76, -142, 4.2), // S (aligned to Minamicho connector east of REI)
+    makeCrosswalkM(39, -112, 36, -129, 4.8), // W
+    makeCrosswalkM(86, -119, 83, -136, 4.4), // E (clears Keio viaduct)
+    // 6–9. 公園入口交差点（いせや総本店前 4方向）
+    makeCrosswalkM(-301, -38, -283, -38, 4.2), // N
+    makeCrosswalkM(-301, -72, -283, -72, 4.2), // S
+    makeCrosswalkM(-312, -41, -315, -58, 4.2), // W
+    makeCrosswalkM(-270, -47, -273, -64, 4.4), // E
+    // 10–12. 北口ロータリー西（PARCO前交差点）
+    makeCrosswalkM(-142, 102, -126, 104, 4.4), // Koen N
+    makeCrosswalkM(-147, 74, -131, 76, 4.4), // Koen S
+    makeCrosswalkM(-122, 81, -124, 96, 4.6), // Heiwa E
+    // 13–14. 中道通り入口（ユニクロ前・公園通り西縁）＆吉祥寺通り×中道通り
+    makeCrosswalkM(-158, 36.5, -157, 45.5, 3.8),
+    makeCrosswalkM(-299, 64, -281, 64, 4.0),
+    // 15. サンロード南入口（平和通り横断）
+    makeCrosswalkM(24, 61.5, 25.5, 76.5, 5.4),
+    // 16–18. 吉祥寺大通り × 北口ロータリー・JRガード前後
+    makeCrosswalkM(90, 74, 112, 69, 4.4), // rotary N
+    makeCrosswalkM(82, 24, 104, 19, 4.4), // JR north
+    makeCrosswalkM(71, -32, 93, -37, 4.4), // JR south
+    // 19–21. ヨドバシカメラ前・西友前（吉祥寺大通り）
+    makeCrosswalkM(117, 188, 139, 183, 4.8), // Yodobashi west
+    makeCrosswalkM(134, 264, 156, 259, 4.4), // Seiyu south
+    makeCrosswalkM(146, 317, 168, 312, 4.6), // Seiyu front
+    // 22–24. 公園通り沿い（ダイヤ街West・昭和通り・大正通り）
+    makeCrosswalkM(-136, 141, -120, 143, 4.2), // Dia-gai W
+    makeCrosswalkM(-132, 167, -116, 169, 4.2), // Showa
+    makeCrosswalkM(-119, 252, -103, 254, 4.4), // Taisho
+    // 25. パークロード西（公園通りガード南・JR外）
+    makeCrosswalkM(-169, -30, -153, -32, 4.2),
+    // 26–28. 五日市街道・武蔵野八幡宮前交差点
+    makeCrosswalkM(-5, 403, -3, 421, 4.4),
+    makeCrosswalkM(-31, 405, -29, 423, 4.4),
+    makeCrosswalkM(-26, 398, -10, 396, 4.2),
+    // 29–30. 五日市街道・サンロード北口交差点
+    makeCrosswalkM(70, 396.5, 71.5, 414.5, 4.6),
+    makeCrosswalkM(63, 391, 76, 390, 4.0),
+    // 31–34. 五日市街道 × 吉祥寺大通り（四軒寺東交差点 4方向完備）
+    makeCrosswalkM(159, 389, 160.5, 407, 4.4), // W
+    makeCrosswalkM(190, 386, 191.5, 404, 4.4), // E
+    makeCrosswalkM(162, 382, 184, 377, 4.4), // S
+    makeCrosswalkM(169, 412, 191, 407, 4.4), // N
   ];
 
-  // 7. Stop Lines, Lane Dashes & Bus Bay Boxes
+  // 7. Continuous Overhead Elevated Railway Canopies (JR 4-track & Keio 2-track)
+  const overheadTrackCanopies: OverheadTrackCanopyShape[] = [
+    {
+      points: makeRibbonPoly(mx(-445), my(jrN(-445)), mx(315), my(jrN(315)), 26 * M),
+      trackAngle: Math.atan2(my(jrN(315)) - my(jrN(-445)), mx(315) - mx(-445)),
+      color: 0x1c2330,
+      railColor: 0xcbd5e1,
+      trackCount: 4,
+      label: 'JR中央・総武線高架',
+    },
+    {
+      points: makeRibbonPoly(mx(34), my(-44), mx(keioE(-616)), my(-616), 15 * M),
+      trackAngle: Math.atan2(my(-616) - my(-44), mx(keioE(-616)) - mx(34)),
+      color: 0x222738,
+      railColor: 0xa5b4fc,
+      trackCount: 2,
+      label: '京王井の頭線高架',
+    },
+  ];
+
+  // 8. Stop Lines, Lane Dashes & Bus Bay Boxes
   const roadMarkings: RoadMarkingShape[] = [
-    // Rotary bus bays (1〜8番のりば)
-    { kind: 'bus_box', x1: mx(4), y1: my(44), x2: mx(4), y2: my(66), width: 48, color: 0x34d399, label: '1-2' },
-    { kind: 'bus_box', x1: mx(37), y1: my(44), x2: mx(37), y2: my(66), width: 48, color: 0x34d399, label: '3-5' },
-    { kind: 'bus_box', x1: mx(77), y1: my(44), x2: mx(77), y2: my(66), width: 48, color: 0x34d399, label: '6-8' },
-    { kind: 'bus_box', x1: mx(122), y1: my(44), x2: mx(122), y2: my(66), width: 52, color: 0xfbbf24, label: 'TAXI' },
-    // Rotary outer loop dashes
-    { kind: 'dashed_line', x1: mx(-6), y1: my(78), x2: mx(126), y2: my(78), width: 3.5, color: 0xfde68a },
-    { kind: 'dashed_line', x1: mx(-6), y1: my(28), x2: mx(126), y2: my(28), width: 3.5, color: 0xfde68a },
-    // Major stop lines before crosswalks
-    { kind: 'stop_line', x1: mx(36), y1: my(86), x2: mx(56), y2: my(86), width: 6, color: 0xf8fafc },
-    { kind: 'stop_line', x1: mx(-64), y1: my(86), x2: mx(-42), y2: my(86), width: 6, color: 0xf8fafc },
-    { kind: 'stop_line', x1: mx(148), y1: my(82), x2: mx(162), y2: my(82), width: 6, color: 0xf8fafc },
-    { kind: 'stop_line', x1: mx(162), y1: my(112), x2: mx(176), y2: my(112), width: 6, color: 0xf8fafc },
-    { kind: 'stop_line', x1: mx(148), y1: my(396), x2: mx(162), y2: my(396), width: 6, color: 0xf8fafc },
-    { kind: 'stop_line', x1: mx(162), y1: my(444), x2: mx(176), y2: my(444), width: 6, color: 0xf8fafc },
-    { kind: 'stop_line', x1: mx(-174), y1: my(116), x2: mx(-160), y2: my(116), width: 6, color: 0xf8fafc },
-    { kind: 'stop_line', x1: mx(-188), y1: my(-130), x2: mx(-172), y2: my(-130), width: 6, color: 0xf8fafc },
-    { kind: 'stop_line', x1: mx(148), y1: my(-100), x2: mx(162), y2: my(-100), width: 6, color: 0xf8fafc },
-    { kind: 'stop_line', x1: mx(186), y1: my(-56), x2: mx(186), y2: my(-40), width: 6, color: 0xf8fafc },
+    // Rotary bus bays (1〜8番のりば & TAXI)
+    { kind: 'bus_box', x1: mx(4), y1: my(36), x2: mx(6), y2: my(54), width: 42, color: 0x34d399, label: '1-2' },
+    { kind: 'bus_box', x1: mx(26), y1: my(34), x2: mx(28), y2: my(52), width: 42, color: 0x34d399, label: '3-5' },
+    { kind: 'bus_box', x1: mx(49), y1: my(32), x2: mx(51), y2: my(50), width: 42, color: 0x34d399, label: '6-8' },
+    { kind: 'bus_box', x1: mx(73), y1: my(29), x2: mx(75), y2: my(47), width: 46, color: 0xfbbf24, label: 'TAXI' },
+    // Rotary loop guidance dashes
+    { kind: 'dashed_line', x1: mx(-4), y1: my(60), x2: mx(76), y2: my(50), width: 3.2, color: 0xfde68a },
+    { kind: 'dashed_line', x1: mx(-8), y1: my(24), x2: mx(72), y2: my(14), width: 3.2, color: 0xfde68a },
+    // Stop lines before key crosswalks
+    { kind: 'stop_line', x1: mx(-64), y1: my(-91), x2: mx(-66), y2: my(-101), width: 6, color: 0xf8fafc },
+    { kind: 'stop_line', x1: mx(48), y1: my(-100), x2: mx(59), y2: my(-102), width: 6, color: 0xf8fafc },
+    { kind: 'stop_line', x1: mx(117), y1: my(178), x2: mx(128), y2: my(176), width: 6, color: 0xf8fafc },
+    { kind: 'stop_line', x1: mx(162), y1: my(372), x2: mx(173), y2: my(370), width: 6, color: 0xf8fafc },
   ];
 
-  // 8. Angled Covered Shopping Arcades (Sunroad + Dia-gai 3 branches)
+  // 9. Angled Covered Shopping Arcades (Sunroad + Dia-gai 3 branches)
   const polyArcades: PolyArcadeShape[] = [
     {
-      points: makeRibbonPoly(mx(46), my(104), mx(35), my(390), 13 * M),
+      points: makeRibbonPoly(mx(24), my(72), mx(sunroadE(402)), my(402), 12 * M),
       roofColor: 0x34d399,
       ribColor: 0x6ee7b7,
-      axisAngle: Math.atan2(my(390) - my(104), mx(35) - mx(46)),
+      axisAngle: Math.atan2(my(402) - my(72), mx(sunroadE(402)) - mx(24)),
       label: 'サンロード商店街',
     },
     {
-      points: makeRibbonPoly(mx(42), my(174), mx(-46), my(174), 11 * M),
+      points: makeRibbonPoly(mx(-60), my(82), mx(-54), my(112), 9.5 * M),
       roofColor: 0x38bdf8,
       ribColor: 0x93c5fd,
-      axisAngle: Math.PI,
+      axisAngle: Math.atan2(my(112) - my(82), mx(-54) - mx(-60)),
+      label: 'ダイヤ街 South',
+    },
+    {
+      points: makeRibbonPoly(mx(-54), my(112), mx(28), my(116), 10 * M),
+      roofColor: 0x38bdf8,
+      ribColor: 0x93c5fd,
+      axisAngle: Math.atan2(my(116) - my(112), mx(28) - mx(-54)),
       label: 'ダイヤ街 East',
     },
     {
-      points: makeRibbonPoly(mx(-46), my(174), mx(-166), my(194), 10 * M),
+      points: makeRibbonPoly(mx(-54), my(112), mx(-124), my(134), 9.5 * M),
       roofColor: 0x38bdf8,
       ribColor: 0x93c5fd,
-      axisAngle: Math.atan2(my(194) - my(174), mx(-166) - mx(-46)),
-      label: 'ダイヤ街 West（チェリーナード）',
-    },
-    {
-      points: makeRibbonPoly(mx(-46), my(174), mx(-78), my(102), 10 * M),
-      roofColor: 0x38bdf8,
-      ribColor: 0x93c5fd,
-      axisAngle: Math.atan2(my(102) - my(174), mx(-78) - mx(-46)),
-      label: 'ダイヤ街 South',
+      axisAngle: Math.atan2(my(134) - my(112), mx(-124) - mx(-54)),
+      label: 'ダイヤ街 West',
     },
   ];
 
-  // 9. Red Paper Lantern Strings (赤提灯) snapped exactly onto the 5 Harmonica 4.2m alleys!
+  // 10. Red Paper Lantern Strings (赤提灯) snapped onto exact Harmonica 5 alleys (East->West!)
+  // Harmonica local center = (-71, 49), theta = THETA_JR
+  const hLantern = (lx: number, ly0: number, ly1: number, col: number): LanternStringShape => {
+    const [e0, n0] = localToEN(-71, 49, lx, ly0, THETA_JR);
+    const [e1, n1] = localToEN(-71, 49, lx, ly1, THETA_JR);
+    return { x1: mx(e0), y1: my(n0), x2: mx(e1), y2: my(n1), color: col, count: 5 };
+  };
+  const hCrossLantern = (ly: number, col: number): LanternStringShape => {
+    const [e0, n0] = localToEN(-71, 49, -46, ly, THETA_JR);
+    const [e1, n1] = localToEN(-71, 49, 46, ly, THETA_JR);
+    return { x1: mx(e0), y1: my(n0), x2: mx(e1), y2: my(n1), color: col, count: 8 };
+  };
   const lanternStrings: LanternStringShape[] = [
-    { x1: mx(-127.4), y1: my(24), x2: mx(-127.4), y2: my(80), color: 0xef4444, count: 7 }, // 祥和会通り
-    { x1: mx(-108.2), y1: my(24), x2: mx(-108.2), y2: my(80), color: 0xf97316, count: 7 }, // 仲見世通り
-    { x1: mx(-91.5), y1: my(24), x2: mx(-91.5), y2: my(80), color: 0xef4444, count: 7 }, // 中央通り
-    { x1: mx(-72.3), y1: my(24), x2: mx(-72.3), y2: my(80), color: 0xf59e0b, count: 7 }, // 朝日通り
-    { x1: mx(-55.1), y1: my(24), x2: mx(-55.1), y2: my(80), color: 0xef4444, count: 7 }, // のれん小路
-    { x1: mx(-138), y1: my(52.5), x2: mx(-40), y2: my(52.5), color: 0xef4444, count: 8 }, // cross-alley 2
-    { x1: mx(-138), y1: my(63.2), x2: mx(-40), y2: my(63.2), color: 0xf97316, count: 8 }, // cross-alley 3
+    hLantern(34, -18, 18, 0xef4444), // 仲見世通り (E)
+    hLantern(16, -18, 18, 0xf97316), // 中央通り
+    hLantern(-2, -18, 18, 0xef4444), // 朝日通り
+    hLantern(-20, -18, 18, 0xf59e0b), // のれん小路
+    hLantern(-38, -18, 18, 0xef4444), // 祥和会通り (W)
+    hCrossLantern(0, 0xf97316),
     // Iseya Souhonten & Park Store yakitori smoke-lantern ambience
-    { x1: mx(-224), y1: my(-170), x2: mx(-196), y2: my(-170), color: 0xef4444, count: 4 },
-    { x1: mx(-174), y1: my(-250), x2: mx(-174), y2: my(-284), color: 0xf97316, count: 4 },
+    { x1: mx(-280), y1: my(-65), x2: mx(-256), y2: my(-68), color: 0xef4444, count: 4 },
+    { x1: mx(-139), y1: my(-262), x2: mx(-144), y2: my(-286), color: 0xf97316, count: 4 },
   ];
 
-  // 10. Kerbside Street Trees (街路樹桝 along Koen-dori using exact koenE(), Oodori, Itsukaichi & Inokashira)
+  // 11. Kerbside Street Trees (街路樹桝)
   const streetTrees: { x: number; y: number; r: number }[] = [];
-  for (let n = 120; n <= 360; n += 40) {
-    streetTrees.push({ x: mx(145), y: my(n), r: 17 }); // Oodori west curb
-    streetTrees.push({ x: mx(179), y: my(n), r: 17 }); // Oodori east curb
+  for (let n = 40; n <= 360; n += 46) {
+    const oe = oodoriE(n);
+    streetTrees.push({ x: mx(oe - 13), y: my(n), r: 16 });
+    streetTrees.push({ x: mx(oe + 13), y: my(n), r: 16 });
   }
-  for (let n = 60; n <= 360; n += 50) {
-    const eOff = koenE(n);
-    streetTrees.push({ x: mx(eOff - 12), y: my(n), r: 16 });
-    streetTrees.push({ x: mx(eOff + 12), y: my(n), r: 16 });
+  for (let n = 100; n <= 360; n += 52) {
+    const ke = koenE(n);
+    streetTrees.push({ x: mx(ke - 11), y: my(n), r: 15 });
+    streetTrees.push({ x: mx(ke + 11), y: my(n), r: 15 });
   }
-  for (let e = -260; e <= 240; e += 56) {
-    if (Math.abs(e - 162) < 26 || Math.abs(e + 190) < 26 || Math.abs(e - 35) < 22) continue;
-    streetTrees.push({ x: mx(e), y: my(itsukaichiN(e) + 14), r: 18 });
-    streetTrees.push({ x: mx(e), y: my(inokashiraN(e) - 14), r: 17 });
+  for (let e = -320; e <= 260; e += 60) {
+    if (Math.abs(e - 175) < 26 || Math.abs(e - 70) < 22 || Math.abs(e + 18) < 24) continue;
+    streetTrees.push({ x: mx(e), y: my(itsukaichiN(e) + 12), r: 17 });
   }
-  for (let n = -320; n <= -160; n += 38) {
-    streetTrees.push({ x: mx(-170), y: my(n), r: 16 });
-    streetTrees.push({ x: mx(-132), y: my(n), r: 16 });
+  for (let e = -240; e <= 240; e += 56) {
+    if (Math.abs(e + 75) < 22 || Math.abs(e - 58) < 28) continue;
+    streetTrees.push({ x: mx(e), y: my(inokashiraN(e) - 12), r: 16 });
   }
 
-  // 11. Commuter Bicycle Rows (駐輪群 — strictly clear of Seiyu doorsE & Yodobashi doorsW!)
+  // 12. Commuter Bicycle Rows (駐輪群 — clear of 1F doors)
   const bikeRows: BikeRowShape[] = [
-    { x: mx(-32), y: my(18), len: 120 },
-    { x: mx(122), y: my(80), len: 140 },
-    { x: mx(143), y: my(284), len: 100, vertical: true }, // clears Seiyu doorsE (n=308)
-    { x: mx(182), y: my(76), len: 120, vertical: true }, // clears Yodobashi doorsW (n=114)
-    { x: mx(-148), y: my(280), len: 120, vertical: true },
-    { x: mx(-138), y: my(-62), len: 110 },
-    { x: mx(-126), y: my(-226), len: 130, vertical: true },
+    { x: mx(6), y: my(14), len: 90 },
+    { x: mx(78), y: my(56), len: 100 },
+    { x: mx(-148), y: my(126), len: 90, vertical: true },
+    { x: mx(112), y: my(286), len: 90, vertical: true },
+    { x: mx(146), y: my(168), len: 90, vertical: true },
+    { x: mx(-86), y: my(-146), len: 100, vertical: true },
   ];
 
-  // 12. Park Entrance Grand Stairs & Station Concourse Steps
+  // 13. Park Entrance Grand Stairs & Station Concourse Steps
   const stairs: StairFlightShape[] = [
-    { rect: rectM(-162, -342, -138, -326), steps: 8, horizontal: false, color: 0xd6bfa2 }, // 七井橋北階段
-    { rect: rectM(-162, -464, -138, -450), steps: 7, horizontal: false, color: 0xd6bfa2 }, // 七井橋南階段
-    { rect: rectM(-14, 18, 14, 24), steps: 5, horizontal: false, color: 0x94a3b8 }, // 北口中央階段
-    { rect: rectM(-14, -36, 14, -30), steps: 5, horizontal: false, color: 0x94a3b8 }, // 南口中央階段
+    { rect: rectM(-224, -384, -206, -370), steps: 8, horizontal: false, color: 0xd6bfa2 }, // 七井橋北階段
+    { rect: rectM(-245, -452, -230, -442), steps: 6, horizontal: false, color: 0xd6bfa2 }, // 七井橋南階段
+    { rect: rectM(-12, 22, 12, 30), steps: 5, horizontal: false, color: 0x94a3b8 }, // 北口中央階段
+    { rect: rectM(-12, -32, 12, -24), steps: 5, horizontal: false, color: 0x94a3b8 }, // 南口中央階段
   ];
 
-  // 13. Top-Down Swan Boats on Inokashira Pond (clear of extended Boat Pier!)
+  // 14. Top-Down Swan Boats distributed along diagonal WNW->ESE Boat Pond!
   const swanBoats: SwanBoatShape[] = [
-    { x: mx(-64), y: my(-388), angle: 0.4 },
-    { x: mx(-42), y: my(-404), angle: -0.6 },
-    { x: mx(12), y: my(-398), angle: 2.3 },
-    { x: mx(54), y: my(-422), angle: 0.15 },
-    { x: mx(128), y: my(-418), angle: -2.4 },
-    { x: mx(194), y: my(-432), angle: 1.1 },
-    { x: mx(-18), y: my(-434), angle: 2.8 },
-    { x: mx(88), y: my(-440), angle: -0.3 },
+    { x: mx(-182), y: my(-426), angle: 0.3 },
+    { x: mx(-156), y: my(-446), angle: -0.5 },
+    { x: mx(-124), y: my(-452), angle: 2.4 },
+    { x: mx(-94), y: my(-448), angle: 0.25 },
+    { x: mx(-62), y: my(-464), angle: -2.2 },
+    { x: mx(-22), y: my(-476), angle: 0.7 },
+    { x: mx(22), y: my(-496), angle: 2.9 },
+    { x: mx(68), y: my(-514), angle: -0.4 },
+    { x: mx(118), y: my(-536), angle: 1.0 },
+    { x: mx(164), y: my(-558), angle: -2.5 },
   ];
 
-  // 14. Signature Local Landmarks
+  // 15. Signature Local Landmarks
   const landmarks: MapLandmark[] = [
-    { x: mx(-14), y: my(46), radius: 22, kind: 'statue', label: 'ゾウのはな子像', color: 0x94a3b8 },
-    { x: mx(46), y: my(106), radius: 18, kind: 'clock_tower', label: 'サンロード時計', color: 0x6ee7b7 },
-    { x: mx(-66), y: my(188), radius: 16, kind: 'queue_cones', label: 'さとう丸メンチ行列', color: 0xfbbf24 },
-    { x: mx(-146), y: my(418), radius: 28, kind: 'torii', label: '武蔵野八幡宮 大鳥居', color: 0xdc2626 },
-    { x: mx(-200), y: my(-398), radius: 24, kind: 'torii', label: '弁財天 鳥居', color: 0xdc2626 },
-    { x: mx(-256), y: my(-390), radius: 20, kind: 'torii', label: '弁天西 鳥居', color: 0xdc2626 },
-    { x: mx(-104), y: my(432), radius: 18, kind: 'fountain', label: '手水舎', color: 0x7dd3fc },
-    { x: mx(-73), y: my(276), radius: 20, kind: 'parasol', label: 'GREENING広場', color: 0x34d399 },
-    { x: mx(-73), y: my(292), radius: 18, kind: 'parasol', color: 0xfbbf24 },
+    { x: mx(10), y: my(28), radius: 22, kind: 'statue', label: 'ゾウのはな子像', color: 0x94a3b8 },
+    { x: mx(24), y: my(76), radius: 18, kind: 'clock_tower', label: 'サンロード時計', color: 0x6ee7b7 },
+    { x: mx(-60), y: my(92), radius: 15, kind: 'queue_cones', label: '丸メンチ行列', color: 0xfbbf24 },
+    { x: mx(35), y: my(424), radius: 28, kind: 'torii', label: '武蔵野八幡宮 大鳥居', color: 0xdc2626 },
+    { x: mx(54), y: my(456), radius: 18, kind: 'fountain', label: '手水舎', color: 0x7dd3fc },
+    { x: mx(-318), y: my(-334), radius: 22, kind: 'torii', label: '弁財天 鳥居', color: 0xdc2626 },
+    { x: mx(-32), y: my(204), radius: 19, kind: 'parasol', label: 'GREENING広場', color: 0x34d399 },
+    { x: mx(-30), y: my(220), radius: 17, kind: 'parasol', color: 0xfbbf24 },
   ];
+
+  // Reference THETA_OODORI so unused-export lint stays clean if needed
+  void THETA_OODORI;
 
   return {
     parks,
@@ -383,6 +596,8 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
     polyRoads,
     plazas,
     crosswalks,
+    lineCrosswalks,
+    overheadTrackCanopies,
     roadMarkings,
     polyArcades,
     lanternStrings,
