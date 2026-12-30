@@ -492,6 +492,67 @@ export function buildKichijojiBlocksSouth(ctx: KichijojiBuildCtx): void {
     [172, -578],
   ]);
 
+  // ---- 4b. Dense urban infill (御殿山一丁目・南町一丁目・南町二丁目京王東) ----
+  // Gotenyama 1-chome west/south of Iseya Souhonten (clear of Kichijoji-dori west & Inokashira-dori north)
+  addOrientedRectM(ctx, -372, -118, 42, 34, THETA_INOKASHIRA, 'building', true, undefined, {
+    heightScale: 0.72,
+    wallColor: 0x242a34,
+    roofColor: 0x1b2029,
+  });
+  addOrientedRectM(ctx, -396, -172, 38, 36, -0.45, 'building', true, undefined, {
+    heightScale: 0.68,
+    wallColor: 0x252c36,
+    roofColor: 0x1c212a,
+  });
+  // Gotenyama 1-chome east of Kichijoji-dori, north of park edge
+  addOrientedRectM(ctx, -214, -220, 42, 34, THETA_INOKASHIRA, 'building', true, undefined, {
+    heightScale: 0.74,
+    wallColor: 0x232a35,
+    roofColor: 0x1a2029,
+  });
+  addOrientedRectM(ctx, -248, -148, 36, 28, THETA_INOKASHIRA, 'building', true, undefined, {
+    heightScale: 0.78,
+    wallColor: 0x262d38,
+    roofColor: 0x1d232d,
+  });
+  // Minamicho 1-chome (south of Kokaido/Marui, north of Inokashira Park edge, east of Nanaibashi-dori)
+  addOrientedRectM(ctx, -46, -274, 40, 26, THETA_INOKASHIRA, 'building', true, undefined, {
+    heightScale: 0.76,
+    wallColor: 0x252c38,
+    roofColor: 0x1c222c,
+  });
+  addOrientedRectM(ctx, 18, -282, 46, 26, THETA_INOKASHIRA, 'building', true, undefined, {
+    heightScale: 0.72,
+    wallColor: 0x232a34,
+    roofColor: 0x1b2028,
+  });
+  addOrientedRectM(ctx, 74, -296, 36, 26, THETA_INOKASHIRA, 'building', true, undefined, {
+    heightScale: 0.74,
+    wallColor: 0x262e39,
+    roofColor: 0x1c222b,
+  });
+  // Minamicho 2-chome east of Keio viaduct & south of Suehiro-dori (keioE(-300)=146, keioE(-440)=207)
+  addOrientedRectM(ctx, 212, -214, 44, 34, THETA_SUEHIRO, 'building', true, undefined, {
+    heightScale: 0.76,
+    wallColor: 0x252b36,
+    roofColor: 0x1c212b,
+  });
+  addOrientedRectM(ctx, 266, -230, 38, 34, THETA_SUEHIRO, 'building', true, undefined, {
+    heightScale: 0.72,
+    wallColor: 0x222832,
+    roofColor: 0x191e27,
+  });
+  addOrientedRectM(ctx, 240, -312, 44, 36, THETA_SUEHIRO, 'building', true, undefined, {
+    heightScale: 0.70,
+    wallColor: 0x242a35,
+    roofColor: 0x1b2029,
+  });
+  addOrientedRectM(ctx, 268, -382, 38, 38, THETA_SUEHIRO, 'building', true, undefined, {
+    heightScale: 0.68,
+    wallColor: 0x222832,
+    roofColor: 0x191e27,
+  });
+
   // ---- 5. TACTICAL VEHICLES & PERIMETER QUARANTINE BARRICADES ----
   addOrientedRectM(ctx, 74, 34, 11, 5.5, THETA_JR, 'riot_van', true, '機動隊');
   addOrientedRectM(ctx, 116, 134, 6, 12, THETA_OODORI, 'car', true);

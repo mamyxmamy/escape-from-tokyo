@@ -382,7 +382,7 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     label: '西友吉祥寺店',
     ce: 123,
     cn: 299,
-    wM: 34,
+    wM: 38,
     dM: 64,
     thetaRad: THETA_OODORI,
     wallThickM: 3.0,
@@ -435,8 +435,8 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     label: '吉祥寺PARCO',
     ce: -172,
     cn: 64,
-    wM: 34,
-    dM: 36,
+    wM: 36,
+    dM: 40,
     thetaRad: THETA_JR,
     wallThickM: 3.0,
     heightScale: 1.46,
@@ -599,6 +599,63 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     wallColor: 0x242e3b,
     roofColor: 0x1c2430,
     signColor: 0x38bdf8,
+  });
+
+  // ---- 8. Dense urban infill (中道西・本町二丁目西・東町一丁目東・北町一丁目) ----
+  // West of Kichijoji-dori (kichijojiDoriE ~ -292..-262), north of Nakamichi-dori
+  addOrientedRectM(ctx, -384, 152, 58, 36, THETA_JR, 'building', true, undefined, {
+    heightScale: 0.72,
+    wallColor: 0x242a34,
+    roofColor: 0x1b2029,
+  });
+  addOrientedRectM(ctx, -372, 224, 62, 38, THETA_JR, 'building', true, undefined, {
+    heightScale: 0.78,
+    wallColor: 0x252c36,
+    roofColor: 0x1c212a,
+  });
+  addOrientedRectM(ctx, -356, 304, 64, 42, THETA_JR, 'building', true, undefined, {
+    heightScale: 0.74,
+    wallColor: 0x232a35,
+    roofColor: 0x1a2029,
+  });
+  addOrientedRectM(ctx, -342, 378, 56, 36, THETA_ITSUKAICHI, 'building', true, undefined, {
+    heightScale: 0.76,
+    wallColor: 0x262d38,
+    roofColor: 0x1d232d,
+  });
+  addOrientedRectM(ctx, -340, 488, 60, 42, THETA_ITSUKAICHI, 'building', true, undefined, {
+    heightScale: 0.70,
+    wallColor: 0x242b35,
+    roofColor: 0x1b202a,
+  });
+
+  // East of Yodobashi & 本町一丁目東ビルA/B (strictly north of JR, south of Itsukaichi-kaido)
+  addOrientedRectM(ctx, 248, 64, 46, 54, THETA_OODORI, 'building', true, undefined, {
+    heightScale: 0.86,
+    wallColor: 0x252b36,
+    roofColor: 0x1c212b,
+  });
+  addOrientedRectM(ctx, 258, 174, 44, 58, THETA_OODORI, 'building', true, undefined, {
+    heightScale: 0.82,
+    wallColor: 0x232934,
+    roofColor: 0x1a1f28,
+  });
+  addOrientedRectM(ctx, 272, 272, 42, 54, THETA_OODORI, 'building', true, undefined, {
+    heightScale: 0.78,
+    wallColor: 0x252c36,
+    roofColor: 0x1c212a,
+  });
+
+  // Higashicho 1-chome north-east block (north of Itsukaichi-kaido, east of Oodori)
+  addOrientedRectM(ctx, 252, 456, 46, 36, THETA_ITSUKAICHI, 'building', true, undefined, {
+    heightScale: 0.74,
+    wallColor: 0x242a34,
+    roofColor: 0x1b2029,
+  });
+  addOrientedRectM(ctx, 258, 514, 48, 36, THETA_ITSUKAICHI, 'building', true, undefined, {
+    heightScale: 0.72,
+    wallColor: 0x222832,
+    roofColor: 0x191e27,
   });
 
   // Subtle corner guard pillar clearing Koen-dori & Heiwa-dori

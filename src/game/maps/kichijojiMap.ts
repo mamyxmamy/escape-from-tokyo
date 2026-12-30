@@ -7,10 +7,14 @@ import type {
 } from '../KabukichoMap';
 import { addCrate, addZombie, createMapBuilder, sanitizeMapSpawns } from './mapUtils';
 import {
+  ANCHOR_LAT,
+  ANCHOR_LON,
   KICHIJOJI_HEIGHT,
   KICHIJOJI_WIDTH,
   M,
   THETA_JR,
+  X0,
+  Y0,
   inokashiraN,
   itsukaichiN,
   localToEN,
@@ -459,7 +463,18 @@ export function buildKichijojiOpenWorldMap(): KabukichoMapData {
     zombieSpawns,
     extractionCandidates,
     landmarks: infra.landmarks,
-    // Intentionally NO AI backdrop wallpaper — pure WGS84 aerial vector GIS!
+    // Hybrid realism: real-time GSI (国土地理院) aerial photo tiles aligned 1:1 to WGS84 anchor
+    geoOverlay: {
+      anchorX: X0,
+      anchorY: Y0,
+      anchorLat: ANCHOR_LAT,
+      anchorLon: ANCHOR_LON,
+      pixelsPerMeter: M,
+      zoom: 18,
+      alpha: 0.42,
+      tint: 0x7b8ea8,
+      attribution: '出典：国土地理院（地理院タイル）',
+    },
     visualTheme: {
       baseColor: 0x18212b,
       archColor: 0x065f46,

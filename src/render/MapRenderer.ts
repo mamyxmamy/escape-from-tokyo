@@ -1,10 +1,12 @@
 import { Assets, Container, Graphics, Sprite, Text, TilingSprite } from 'pixi.js';
 import { pointInPolygon, type KabukichoMapData, type MapLandmark, type MapObstacle } from '../game/KabukichoMap';
+import { GsiTileLayer } from './GsiTileLayer';
 import { getAsphaltTexture, getPlazaTileTexture } from './ProceduralTextures';
 
 export class MapRenderer {
   readonly container = new Container();
   private groundLayer = new Graphics();
+  private gsiTileLayer: GsiTileLayer | null = null;
   private asphaltTiling: TilingSprite;
   private staticLayer = new Graphics();
   private backdropContainer = new Container();
@@ -15,16 +17,23 @@ export class MapRenderer {
   private archText: Text;
   private destroyed = false;
   private riotVans: MapObstacle[];
+  private waterObstacles: MapObstacle[];
 
   constructor(private readonly map: KabukichoMapData) {
     this.riotVans = map.obstacles.filter((o) => o.kind === 'riot_van');
+    this.waterObstacles = map.obstacles.filter((o) => o.kind === 'water');
 
     this.asphaltTiling = new TilingSprite({
       texture: getAsphaltTexture(),
       width: map.width,
       height: map.height,
     });
-    this.asphaltTiling.alpha = 0.34;
+    this.asphaltTiling.alpha = map.geoOverlay ? 0.24 : 0.34;
+
+    if (map.geoOverlay) {
+      this.gsiTileLayer = new GsiTileLayer(map.geoOverlay);
+      this.backdropContainer.addChild(this.gsiTileLayer.container);
+    }
 
     this.container.addChild(this.groundLayer);
     this.container.addChild(this.backdropContainer);
@@ -146,28 +155,34 @@ export class MapRenderer {
         );
       g.rect(z.rect.x, z.rect.y, z.rect.w, z.rect.h).fill({
         color: z.tint,
-        alpha: !theme || overlapsCutout ? 0.22 : 0.78,
+        alpha: !theme || overlapsCutout ? 0.22 : this.map.geoOverlay ? 0.14 : 0.78,
       });
     }
 
     if (theme) {
       // Natural parks & layered tree canopies rendered beneath roads/sidewalks
       if (theme.parks) {
+        const parkAlpha = this.map.geoOverlay ? 0.56 : 1.0;
         for (const pk of theme.parks) {
           if (pk.points.length < 6) continue;
-          g.poly(pk.points).fill({ color: pk.color ?? 0x13261d });
-          g.poly(pk.points).stroke({ width: 2.2, color: 0x264637, alpha: 0.72 });
+          g.poly(pk.points).fill({ color: pk.color ?? 0x13261d, alpha: parkAlpha });
+          g.poly(pk.points).stroke({ width: 2.6, color: 0x2c5240, alpha: 0.78 });
           if (pk.trees) {
             for (const tr of pk.trees) {
-              g.circle(tr.x + 3, tr.y + 4, tr.r).fill({ color: 0x050a08, alpha: 0.36 });
-              g.circle(tr.x, tr.y, tr.r).fill({ color: 0x163325, alpha: 0.92 });
-              g.circle(tr.x - tr.r * 0.16, tr.y - tr.r * 0.18, tr.r * 0.68).fill({
-                color: 0x224c35,
-                alpha: 0.76,
+              // Grounded offset shadow + multi-lobe organic crown + rim highlight
+              g.circle(tr.x + 5, tr.y + 6, tr.r * 1.04).fill({ color: 0x050a08, alpha: 0.34 });
+              g.circle(tr.x, tr.y, tr.r).fill({ color: 0x142e21, alpha: 0.92 });
+              g.circle(tr.x + tr.r * 0.24, tr.y - tr.r * 0.14, tr.r * 0.56).fill({
+                color: 0x1c402c,
+                alpha: 0.8,
               });
-              g.circle(tr.x - tr.r * 0.25, tr.y - tr.r * 0.25, tr.r * 0.3).fill({
-                color: 0x3b7650,
-                alpha: 0.45,
+              g.circle(tr.x - tr.r * 0.18, tr.y - tr.r * 0.2, tr.r * 0.66).fill({
+                color: 0x255339,
+                alpha: 0.78,
+              });
+              g.circle(tr.x - tr.r * 0.28, tr.y - tr.r * 0.26, tr.r * 0.32).fill({
+                color: 0x3e7d54,
+                alpha: 0.48,
               });
             }
           }
@@ -1139,7 +1154,10 @@ export class MapRenderer {
       }
     } else if (o.kind === 'water') {
       if (hasPoly && o.poly) {
-        g.poly(o.poly).fill({ color: 0x092233 });
+        // Stone embankment rim + shallow shelf + deep pond water
+        g.poly(o.poly).stroke({ width: 10, color: 0x334155, alpha: 0.72 });
+        g.poly(o.poly).fill({ color: 0x0a2538 });
+        g.poly(o.poly).stroke({ width: 4.5, color: 0x0e4f6e, alpha: 0.52 });
         // Subtle horizontal ripples clipped cleanly inside the organic pond polygon
         for (let wy = o.y + 24; wy < o.y + o.h - 20; wy += 34) {
           for (let wx = o.x + 20; wx < o.x + o.w - 60; wx += 90) {
@@ -1151,7 +1169,9 @@ export class MapRenderer {
           }
         }
       } else {
-        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x092233 });
+        g.rect(o.x - 4, o.y - 4, o.w + 8, o.h + 8).stroke({ width: 6, color: 0x334155, alpha: 0.65 });
+        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x0a2538 });
+        g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3.5, color: 0x0e4f6e, alpha: 0.45 });
         for (let wy = o.y + 22; wy < o.y + o.h - 16; wy += 32) {
           g.moveTo(o.x + 16, wy)
             .lineTo(o.x + o.w - 16, wy)
@@ -1369,11 +1389,43 @@ export class MapRenderer {
       .stroke({ width: 3.5, color: archStroke, alpha: flicker });
     this.archText.alpha = flicker;
 
-    // Animated red/blue rotating strobe bars on visible riot police vans
+    this.gsiTileLayer?.update(camLeft, camTop, viewW, viewH);
+
+    // Animated red/blue rotating strobe bars on visible riot police vans & gentle water shimmer
     const dp = this.dynamicPropsLayer;
     dp.clear();
     const camRight = camLeft + viewW;
     const camBottom = camTop + viewH;
+
+    // Gentle animated water ripples inside visible pond polygons
+    for (const w of this.waterObstacles) {
+      if (
+        w.x + w.w < camLeft ||
+        w.x > camRight ||
+        w.y + w.h < camTop ||
+        w.y > camBottom
+      ) {
+        continue;
+      }
+      const xStart = Math.max(w.x + 28, Math.floor(camLeft / 120) * 120);
+      const yStart = Math.max(w.y + 28, Math.floor(camTop / 80) * 80);
+      const xEnd = Math.min(w.x + w.w - 40, camRight);
+      const yEnd = Math.min(w.y + w.h - 28, camBottom);
+      for (let ry = yStart; ry < yEnd; ry += 80) {
+        for (let rx = xStart; rx < xEnd; rx += 120) {
+          const shift = Math.sin(time * 0.9 + rx * 0.015 + ry * 0.02) * 14;
+          const sx = rx + shift;
+          const alpha = 0.14 + 0.12 * Math.sin(time * 1.4 + rx * 0.021 - ry * 0.017);
+          if (w.poly && w.poly.length >= 6) {
+            if (!pointInPolygon(sx, ry, w.poly) || !pointInPolygon(sx + 34, ry, w.poly)) continue;
+          }
+          dp.moveTo(sx, ry)
+            .lineTo(sx + 34, ry)
+            .stroke({ width: 1.5, color: 0x7dd3fc, alpha });
+        }
+      }
+    }
+
     const strobe = Math.sin(time * 11) > 0;
     for (const v of this.riotVans) {
       if (
@@ -1402,5 +1454,7 @@ export class MapRenderer {
 
   destroy(): void {
     this.destroyed = true;
+    this.gsiTileLayer?.destroy();
+    this.gsiTileLayer = null;
   }
 }

@@ -251,6 +251,26 @@ export interface MapVisualTheme {
   labels: { text: string; x: number; y: number; color: number; size?: number }[];
 }
 
+export interface GeoOverlayConfig {
+  /** World X/Y pixel coordinate matching anchorLat/anchorLon. */
+  anchorX: number;
+  anchorY: number;
+  anchorLat: number;
+  anchorLon: number;
+  pixelsPerMeter: number;
+  /** Optional meters-per-degree overrides matching map projection. */
+  metersPerDegLat?: number;
+  metersPerDegLon?: number;
+  /** GSI tile zoom level (default 18: ~0.48m/px around Tokyo). */
+  zoom?: number;
+  /** Opacity of aerial photo layer under vector map (default 0.42). */
+  alpha?: number;
+  /** Tactical color grade tint (default 0x7a8fa6). */
+  tint?: number;
+  /** Optional attribution label required by GSI Terms of Use. */
+  attribution?: string;
+}
+
 export interface KabukichoMapData {
   width: number;
   height: number;
@@ -265,6 +285,7 @@ export interface KabukichoMapData {
   visualTheme?: MapVisualTheme;
   landmarks?: MapLandmark[];
   backdrop?: { url: string; rect: Rect; alpha?: number };
+  geoOverlay?: GeoOverlayConfig;
   raidConfig?: MapRaidConfig;
 }
 
