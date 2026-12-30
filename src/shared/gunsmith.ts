@@ -234,7 +234,7 @@ export const FACILITY_DEFS: FacilityDef[] = [
   {
     id: 'stash',
     name: '屋上倉庫ラック拡張',
-    icon: '📦',
+    icon: 'STN-01',
     maxLevel: 4,
     effectText: (lv) => `倉庫上限 ${computeMaxStash(lv)} 枠`,
     nextCost: (lv) => ({ yen: 3500 * lv, scrap: 8 * lv }),
@@ -242,7 +242,7 @@ export const FACILITY_DEFS: FacilityDef[] = [
   {
     id: 'antenna',
     name: '電波塔スキャナー増設',
-    icon: '📡',
+    icon: 'STN-02',
     maxLevel: 4,
     effectText: (lv) => `タクティカルライト射程 +${(lv - 1) * 8}%`,
     nextCost: (lv) => ({ yen: 4200 * lv, scrap: 10 * lv }),
@@ -250,7 +250,7 @@ export const FACILITY_DEFS: FacilityDef[] = [
   {
     id: 'workbench',
     name: 'ガンスミス精密工作台',
-    icon: '🛠',
+    icon: 'STN-03',
     maxLevel: 4,
     effectText: (lv) => `リロード -${(lv - 1) * 5}%${lv >= 3 ? ' / サブ弾+1' : ''}`,
     nextCost: (lv) => ({ yen: 4800 * lv, scrap: 12 * lv }),
@@ -258,7 +258,7 @@ export const FACILITY_DEFS: FacilityDef[] = [
   {
     id: 'fultonPort',
     name: 'フルトン回収ポート整備',
-    icon: '🎈',
+    icon: 'STN-04',
     maxLevel: 4,
     effectText: (lv) => `売却価格ボーナス +${(lv - 1) * 10}%`,
     nextCost: (lv) => ({ yen: 5200 * lv, scrap: 10 * lv }),

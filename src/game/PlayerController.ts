@@ -29,11 +29,14 @@ export interface PlayerState {
   bleedoutTimer: number;
   lightRange: number;
   lightHalfAngle: number;
+  shieldReady: boolean;
+  shieldCooldown: number;
 }
 
 export class PlayerController {
   readonly state: PlayerState;
   readonly stats: WeaponComputedStats;
+  private shotCounter = 0;
 
   constructor(spawn: Vec2, stats: WeaponComputedStats) {
     this.stats = stats;
@@ -57,6 +60,8 @@ export class PlayerController {
       bleedoutTimer: DOWNED_BLEEDOUT_SEC,
       lightRange: stats.lightRange,
       lightHalfAngle: stats.lightHalfAngle,
+      shieldReady: false,
+      shieldCooldown: 0,
     };
   }
 
@@ -76,20 +81,29 @@ export class PlayerController {
     aimWorldTarget: Vec2 | null,
     map: KabukichoMapData,
     buffs: BuffSystem
-  ): void {
+  ): { reloadCompleted: boolean } {
     const s = this.state;
     if (s.muzzleFlashTimer > 0) s.muzzleFlashTimer = Math.max(0, s.muzzleFlashTimer - dt);
     if (s.hitFlashTimer > 0) s.hitFlashTimer = Math.max(0, s.hitFlashTimer - dt);
     if (s.fireCooldown > 0) s.fireCooldown = Math.max(0, s.fireCooldown - dt);
     if (s.subCooldown > 0) s.subCooldown = Math.max(0, s.subCooldown - dt);
 
+    // Tick emergency reactive armor cooldown
+    if (buffs.hasEmergencyShield() && !s.shieldReady) {
+      s.shieldCooldown = Math.max(0, s.shieldCooldown - dt);
+      if (s.shieldCooldown <= 0) {
+        s.shieldReady = true;
+      }
+    }
+
     if (s.downed) {
       s.bleedoutTimer = Math.max(0, s.bleedoutTimer - dt);
-      return;
+      return { reloadCompleted: false };
     }
 
     // Move
-    const speed = PLAYER_BASE_SPEED * buffs.getMoveSpeedMultiplier();
+    const lowHp = s.hp / s.maxHp <= 0.5;
+    const speed = PLAYER_BASE_SPEED * buffs.getMoveSpeedMultiplier(lowHp);
     s.pos.x += moveX * speed * dt;
     s.pos.y += moveY * speed * dt;
 
@@ -112,19 +126,25 @@ export class PlayerController {
     }
 
     // Reload timer
+    let reloadCompleted = false;
     if (s.reloading) {
       s.reloadTimer -= dt;
       if (s.reloadTimer <= 0) {
         s.reloading = false;
         s.reloadTimer = 0;
         s.ammo = s.maxAmmo;
+        reloadCompleted = true;
       }
     }
+    return { reloadCompleted };
   }
 
-  startReload(): boolean {
+  startReload(buffs?: BuffSystem): boolean {
     const s = this.state;
     if (s.downed || s.reloading || s.ammo >= s.maxAmmo) return false;
+    const lowHp = s.hp / s.maxHp <= 0.5;
+    const mult = buffs ? buffs.getReloadTimeMultiplier(lowHp) : 1;
+    s.reloadDurationSec = Math.max(0.4, Number((this.stats.reloadTimeSec * mult).toFixed(2)));
     s.reloading = true;
     s.reloadTimer = s.reloadDurationSec;
     return true;
@@ -141,6 +161,8 @@ export class PlayerController {
       damage: number;
       pierce: number;
       maxDist: number;
+      bouncesLeft: number;
+      isExplosiveMicro: boolean;
     }[];
   } {
     const s = this.state;
@@ -148,21 +170,27 @@ export class PlayerController {
       return { fired: false, startedAutoReload: false, spawnBullets: [] };
     }
     if (s.ammo <= 0) {
-      const started = this.startReload();
+      const started = this.startReload(buffs);
       return { fired: false, startedAutoReload: started, spawnBullets: [] };
     }
 
+    const lowAmmo = s.ammo / s.maxAmmo <= 0.25;
     s.ammo -= 1;
-    s.fireCooldown = this.stats.fireIntervalSec / buffs.getFireRateMultiplier();
+    this.shotCounter += 1;
+    s.fireCooldown = this.stats.fireIntervalSec / buffs.getFireRateMultiplier(lowAmmo);
     s.muzzleFlashTimer = 0.065;
 
     const muzzle = this.getMuzzleWorldPos();
     const speed = this.stats.bulletSpeed * buffs.getBulletSpeedMultiplier();
+    const dmg = Math.round(this.stats.damage * buffs.getDamageMultiplier(lowAmmo));
+    const maxDist = Math.round(this.stats.bulletRange * buffs.getRangeMultiplier());
     const dx = Math.cos(s.aimAngle);
     const dy = Math.sin(s.aimAngle);
     const perpX = -dy;
     const perpY = dx;
     const pierce = buffs.getPierceCount() + this.stats.pierceBonus;
+    const bouncesLeft = buffs.hasRicochet() ? 1 : 0;
+    const triggerMicro = buffs.hasExplosiveRounds() && this.shotCounter % 5 === 0;
 
     const extra = buffs.getExtraBarrels();
     const count = 1 + Math.min(2, extra);
@@ -176,15 +204,17 @@ export class PlayerController {
         y: muzzle.y + perpY * offset,
         vx: dx * speed,
         vy: dy * speed,
-        damage: this.stats.damage,
+        damage: dmg,
         pierce,
-        maxDist: this.stats.bulletRange,
+        maxDist,
+        bouncesLeft,
+        isExplosiveMicro: i === 0 && triggerMicro,
       });
     }
 
     let startedAutoReload = false;
     if (s.ammo <= 0) {
-      startedAutoReload = this.startReload();
+      startedAutoReload = this.startReload(buffs);
     }
 
     return { fired: true, startedAutoReload, spawnBullets };
@@ -199,33 +229,40 @@ export class PlayerController {
     return true;
   }
 
-  applyDamage(amount: number): boolean {
+  applyDamage(amount: number, buffs: BuffSystem): { downed: boolean; shieldBlocked: boolean } {
     const s = this.state;
-    if (s.downed) return false;
-    s.hp = Math.max(0, s.hp - amount);
+    if (s.downed) return { downed: false, shieldBlocked: false };
+    if (s.shieldReady) {
+      s.shieldReady = false;
+      s.shieldCooldown = 12.0;
+      s.hitFlashTimer = 0.1;
+      return { downed: false, shieldBlocked: true };
+    }
+    const reduced = Math.max(1, Math.round(amount * buffs.getIncomingDamageMultiplier()));
+    s.hp = Math.max(0, s.hp - reduced);
     s.hitFlashTimer = 0.16;
     if (s.hp <= 0) {
       s.downed = true;
-      s.bleedoutTimer = DOWNED_BLEEDOUT_SEC;
+      s.bleedoutTimer = buffs.getBleedoutDurationSec();
       s.reloading = false;
-      return true;
+      return { downed: true, shieldBlocked: false };
     }
-    return false;
+    return { downed: false, shieldBlocked: false };
   }
 
-  forceDown(): void {
+  forceDown(buffs: BuffSystem): void {
     const s = this.state;
     s.hp = 0;
     s.downed = true;
-    s.bleedoutTimer = DOWNED_BLEEDOUT_SEC;
+    s.bleedoutTimer = buffs.getBleedoutDurationSec();
     s.reloading = false;
   }
 
-  reviveWithShockwave(): void {
+  reviveWithShockwave(buffs: BuffSystem): void {
     const s = this.state;
     s.downed = false;
     s.hp = Math.round(s.maxHp * 0.65);
-    s.bleedoutTimer = DOWNED_BLEEDOUT_SEC;
+    s.bleedoutTimer = buffs.getBleedoutDurationSec();
     s.hitFlashTimer = 0.25;
   }
 

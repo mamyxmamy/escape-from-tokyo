@@ -1,4 +1,4 @@
-import type { BuffDefinition, BuffId, ItemTier, LootCategory, ZombieType } from './types';
+import type { ItemTier, LootCategory, ZombieType } from './types';
 
 export const WORLD_WIDTH = 4000;
 export const WORLD_HEIGHT = 4000;
@@ -38,7 +38,7 @@ export const GRENADE_FUSE_SEC = 1.05;
 // Tactical Light & Ambient Visibility (balanced for mobile outdoor readability)
 export const BASE_LIGHT_RANGE = 660;
 export const BASE_LIGHT_HALF_ANGLE = 0.68;
-export const PERSONAL_HALO_RADIUS = 230;
+export const PERSONAL_HALO_RADIUS = 175;
 
 // Inventory & Fulton Safety Pocket
 export const BAG_CAPACITY = 20;
@@ -180,57 +180,7 @@ export const ZOMBIE_STATS: Record<ZombieType, ZombieStats> = {
   },
 };
 
-export const BUFF_DEFINITIONS: Record<BuffId, BuffDefinition> = {
-  bullet_speed: {
-    id: 'bullet_speed',
-    name: '弾速強化',
-    shortDesc: '弾速+35% / 連射レート+14%',
-    rarity: 'common',
-    badge: 'FIRE',
-  },
-  twin_barrel: {
-    id: 'twin_barrel',
-    name: 'ツインバレル',
-    shortDesc: '平行2連射で火力倍増（無ブレ）',
-    rarity: 'common',
-    badge: 'TWIN',
-  },
-  piercing: {
-    id: 'piercing',
-    name: '貫通弾',
-    shortDesc: '銃弾が敵を+1体貫通',
-    rarity: 'common',
-    badge: 'PIERCE',
-  },
-  move_speed: {
-    id: 'move_speed',
-    name: '移動速度UP',
-    shortDesc: '移動速度+15%',
-    rarity: 'common',
-    badge: 'AGIL',
-  },
-  sub_ammo: {
-    id: 'sub_ammo',
-    name: 'サブウェポン弾+1',
-    shortDesc: 'グレネード弾薬を1発補充',
-    rarity: 'common',
-    badge: 'SUB+1',
-  },
-  high_tier_detector: {
-    id: 'high_tier_detector',
-    name: '高ティアパーツ探知機',
-    shortDesc: '未破壊の高ティア箱1個をミニマップ表示',
-    rarity: 'rare',
-    badge: 'RARE',
-  },
-  shockwave_revive: {
-    id: 'shockwave_revive',
-    name: '衝撃波付き1回自動復帰',
-    shortDesc: 'ダウン時に周囲を吹飛ばし1回復帰',
-    rarity: 'rare',
-    badge: 'RARE',
-  },
-};
+export { ALL_BUFF_IDS, BUFF_DEFINITIONS } from './buffs';
 
 export const RADIO_PING_META = {
   rally: { label: '集合', color: '#38bdf8', hex: 0x38bdf8, text: '無線「ここへ集合しろ」' },

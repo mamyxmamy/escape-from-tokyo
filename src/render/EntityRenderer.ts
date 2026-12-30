@@ -49,6 +49,7 @@ export class EntityRenderer {
     }
 
     // Zombies (real-scale human silhouettes)
+    const shriekerMax = world.buffs.getShriekerExposureThreshold();
     for (const z of world.zombies.zombies) {
       const st = ZOMBIE_STATS[z.type];
       const baseColor = z.hitFlash > 0 ? 0xffffff : st.color;
@@ -56,10 +57,33 @@ export class EntityRenderer {
       // Ground shadow
       g.circle(z.pos.x + 1.5, z.pos.y + 3, z.radius).fill({ color: 0x000000, alpha: 0.38 });
 
+      // Cryo chilled aura
+      if (z.chillTimer > 0) {
+        g.circle(z.pos.x, z.pos.y, z.radius + 4).stroke({
+          width: 2,
+          color: 0x38bdf8,
+          alpha: 0.72,
+        });
+      }
+
+      // Incendiary burning glow
+      if (z.burnTimer > 0) {
+        const flick = 0.45 + 0.35 * Math.sin(time * 18 + z.pos.x);
+        g.circle(z.pos.x, z.pos.y, z.radius + 5).fill({
+          color: 0xf97316,
+          alpha: flick * 0.42,
+        });
+        g.circle(z.pos.x, z.pos.y, z.radius + 3).stroke({
+          width: 1.8,
+          color: 0xfde047,
+          alpha: flick,
+        });
+      }
+
       // Shrieker exposure warning halo & scream wave
       if (z.type === 'shrieker') {
         if (z.lightExposure > 0.05) {
-          const p = Math.min(1, z.lightExposure / 1.45);
+          const p = Math.min(1, z.lightExposure / shriekerMax);
           g.circle(z.pos.x, z.pos.y, z.radius + 6 + p * 10).stroke({
             width: 2.2,
             color: 0xfde047,
@@ -123,6 +147,7 @@ export class EntityRenderer {
       const fy = Math.sin(p.aimAngle);
       const px = -fy;
       const py = fx;
+      const pocketCap = world.loot.safetyPocketCapacity;
 
       g.circle(p.pos.x + 1.5, p.pos.y + 3, p.radius).fill({ color: 0x000000, alpha: 0.44 });
 
@@ -135,13 +160,49 @@ export class EntityRenderer {
         });
       }
 
-      // Shoulders / brighter Tactical Vest
+      // Emergency reactive armor ring
+      if (p.shieldReady && !p.downed) {
+        const sp = 0.45 + 0.25 * Math.sin(time * 5);
+        g.circle(p.pos.x, p.pos.y, p.radius + 5).stroke({
+          width: 1.8,
+          color: 0x38bdf8,
+          alpha: sp,
+        });
+      }
+
+      // Fulton safety pack behind shoulders (only when wearing a safety vest!)
+      if (pocketCap >= 3) {
+        const bx = p.pos.x - fx * 11;
+        const by = p.pos.y - fy * 11;
+        g.circle(bx, by, 5.2).fill({ color: 0xfbbf24 });
+        g.circle(bx, by, 5.2).stroke({ width: 1.2, color: 0x0b0e13 });
+      } else if (pocketCap === 2) {
+        const bx = p.pos.x - fx * 11;
+        const by = p.pos.y - fy * 11;
+        g.circle(bx, by, 3.6).fill({ color: 0xf59e0b });
+        g.circle(bx, by, 3.6).stroke({ width: 1, color: 0x0b0e13 });
+      }
+
+      // Shoulders / Safety Vest visual distinction (0 / 2 / 3 slots)
+      let vestFill = 0x383d47;
+      let vestStroke = 0x94a3b8;
+      let strokeW = 1.5;
+      if (pocketCap >= 3) {
+        vestFill = 0x2d5a4b;
+        vestStroke = 0xfbbf24;
+        strokeW = 2.5;
+      } else if (pocketCap === 2) {
+        vestFill = 0x3b526b;
+        vestStroke = 0xfbbf24;
+        strokeW = 2.0;
+      }
+
       g.circle(p.pos.x, p.pos.y, p.radius).fill({
-        color: p.hitFlashTimer > 0 ? 0xf87171 : p.downed ? 0x6b1f1f : 0x3b4d63,
+        color: p.hitFlashTimer > 0 ? 0xf87171 : p.downed ? 0x6b1f1f : vestFill,
       });
       g.circle(p.pos.x, p.pos.y, p.radius).stroke({
-        width: 2,
-        color: p.downed ? 0xef4444 : 0xfbbf24,
+        width: strokeW,
+        color: p.downed ? 0xef4444 : vestStroke,
       });
 
       // Helmet (r=7)
@@ -163,18 +224,30 @@ export class EntityRenderer {
       }
     }
 
-    // Bullets + crisp tracers
+    // Bullets + crisp tracers (orange-amber for explosive micro rounds)
     for (const b of world.bullets) {
-      g.moveTo(b.prevX, b.prevY)
-        .lineTo(b.x, b.y)
-        .stroke({ width: 2.2, color: 0xfef08a, alpha: 0.95 });
-      g.circle(b.x, b.y, 2.1).fill({ color: 0xffffff });
+      if (b.isExplosiveMicro) {
+        g.moveTo(b.prevX, b.prevY)
+          .lineTo(b.x, b.y)
+          .stroke({ width: 3.0, color: 0xfb923c, alpha: 0.98 });
+        g.circle(b.x, b.y, 2.8).fill({ color: 0xfef08a });
+      } else {
+        g.moveTo(b.prevX, b.prevY)
+          .lineTo(b.x, b.y)
+          .stroke({ width: 2.2, color: 0xfef08a, alpha: 0.95 });
+        g.circle(b.x, b.y, 2.1).fill({ color: 0xffffff });
+      }
     }
 
-    // Grenades
+    // Grenades (smaller orange-gold tint for cluster mini bombs)
     for (const gr of world.grenades) {
-      g.circle(gr.x, gr.y, 5.5).fill({ color: 0x22c55e });
-      g.circle(gr.x, gr.y, 2.6).fill({ color: 0xfef08a });
+      if (gr.isMini) {
+        g.circle(gr.x, gr.y, 4.0).fill({ color: 0xf97316 });
+        g.circle(gr.x, gr.y, 1.8).fill({ color: 0xfef08a });
+      } else {
+        g.circle(gr.x, gr.y, 5.5).fill({ color: 0x22c55e });
+        g.circle(gr.x, gr.y, 2.6).fill({ color: 0xfef08a });
+      }
     }
 
     // Explosions / Shockwave rings

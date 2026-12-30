@@ -1,48 +1,105 @@
+/* =========================================================================
+   OUTPOST // SHINJUKU-04 — ARC Raiders / AAA Industrial Design System
+   Matte carbon-gunmetal surfaces, warm bone typography, chamfered vermilion CTAs
+   Zero emojis · Zero SaaS bento rounding · Zero rainbow glows
+   ========================================================================= */
+
 .base-scene {
-  background: #070b11;
+  --ar-bg-void: #0e1013;
+  --ar-panel: rgba(18, 20, 24, 0.88);
+  --ar-panel-deep: rgba(13, 15, 18, 0.94);
+  --ar-panel-raised: rgba(27, 30, 36, 0.92);
+  --ar-border: rgba(242, 237, 228, 0.13);
+  --ar-border-strong: rgba(242, 237, 228, 0.28);
+
+  --ar-ink: #f2ede4;
+  --ar-ink-dim: #a6a29a;
+  --ar-ink-muted: #6f6c66;
+
+  --ar-vermilion: #ff541c;
+  --ar-ochre: #f2a900;
+  --ar-teal: #2ec4b6;
+  --ar-crimson: #e53935;
+
+  --ar-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+
+  background: var(--ar-bg-void);
+  color: var(--ar-ink);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  font-family: var(--font-jp);
 }
 
+/* ===== Backdrop Stack ===== */
 .base-bg-image {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: brightness(0.84) contrast(1.06) saturate(0.92);
+  filter: brightness(0.76) contrast(1.06) saturate(0.86);
   z-index: 0;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.base-bg-image.is-loaded {
+  opacity: 1;
+}
+
+.base-atmo-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
 }
 
 .base-bg-scrim {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(6, 10, 15, 0.78) 0%, rgba(6, 10, 15, 0.22) 26%, rgba(6, 10, 15, 0.45) 75%, rgba(6, 10, 15, 0.92) 100%);
-  transition: background 0.2s ease;
+    linear-gradient(180deg, rgba(10, 12, 15, 0.88) 0%, rgba(10, 12, 15, 0.22) 18%, rgba(10, 12, 15, 0.16) 62%, rgba(10, 12, 15, 0.90) 100%),
+    linear-gradient(90deg, rgba(10, 12, 15, 0.56) 0%, rgba(10, 12, 15, 0.08) 42%, rgba(10, 12, 15, 0.08) 64%, rgba(10, 12, 15, 0.52) 100%);
+  transition: background 0.22s ease;
 }
 
 .base-bg-scrim.is-heavy {
-  background: rgba(6, 10, 16, 0.76);
-  backdrop-filter: blur(4px);
+  background: rgba(11, 13, 16, 0.82);
+  backdrop-filter: blur(5px);
 }
 
-/* Top Status Header */
+/* Subtle film registration grain */
+.base-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image: var(--ar-noise);
+  opacity: 0.7;
+}
+
+/* =========================================================================
+   TOP SPERANZA HUB HEADER (56px fixed)
+   ========================================================================= */
 .base-topbar {
   position: relative;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: max(10px, var(--safe-t)) max(16px, var(--safe-r)) 10px max(16px, var(--safe-l));
-  background: rgba(9, 14, 21, 0.84);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
-  backdrop-filter: blur(8px);
+  z-index: 12;
+  height: 56px;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 max(16px, var(--safe-r)) 0 max(14px, var(--safe-l));
+  background: rgba(13, 15, 19, 0.94);
+  border-bottom: 1px solid var(--ar-border);
+  backdrop-filter: blur(10px);
 }
 
 .base-topbar-left {
@@ -51,89 +108,429 @@
   gap: 10px;
 }
 
+.ar-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ar-ink-dim);
+  border: 1px solid var(--ar-border);
+  background: rgba(255, 255, 255, 0.03);
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.ar-back-btn:hover {
+  color: var(--ar-ink);
+  border-color: var(--ar-border-strong);
+}
+
+.ar-brand-stripes {
+  display: flex;
+  height: 26px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.ar-brand-stripes span {
+  display: block;
+  width: 3px;
+  height: 100%;
+}
+
+.ar-brand-stripes .s1 {
+  background: var(--ar-vermilion);
+}
+.ar-brand-stripes .s2 {
+  background: var(--ar-ochre);
+}
+.ar-brand-stripes .s3 {
+  background: var(--ar-teal);
+}
+
+.base-title-group {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.08;
+}
+
 .base-title-group h2 {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  color: #f8fafc;
-  line-height: 1.1;
+  letter-spacing: 0.12em;
+  color: var(--ar-ink);
+  white-space: nowrap;
 }
 
 .base-title-group .base-sub {
-  font-size: 10px;
-  color: #cbd5e1;
-  letter-spacing: 0.04em;
+  font-size: 9px;
+  color: var(--ar-ink-muted);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
+/* Center 5-tab Speranza Navigation */
+.base-nav-tabs {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ar-nav-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  padding: 0 14px;
+  color: var(--ar-ink-dim);
+  border-bottom: 2.5px solid transparent;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.ar-nav-tab:hover {
+  color: var(--ar-ink);
+  background: rgba(242, 237, 228, 0.04);
+}
+
+.ar-nav-tab.is-active {
+  color: var(--ar-ink);
+  border-bottom-color: var(--ar-vermilion);
+  background: linear-gradient(180deg, rgba(255, 84, 28, 0.02), rgba(255, 84, 28, 0.11));
+}
+
+.ar-nav-en {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.ar-nav-jp {
+  margin-top: 2px;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  opacity: 0.72;
+  white-space: nowrap;
+}
+
+.ar-nav-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  background: var(--ar-teal);
+  color: #0b0e11;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Right Telemetry Bar */
 .base-resource-strip {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 0;
 }
 
-.base-res-pill {
+.ar-telem-cell {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 3px;
-  background: rgba(15, 22, 32, 0.92);
-  border: 1px solid rgba(148, 163, 184, 0.3);
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-left: 1px solid var(--ar-border);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--ar-ink);
+  white-space: nowrap;
 }
 
-.base-res-pill--yen {
-  border-color: rgba(245, 158, 11, 0.55);
-  color: #fde68a;
+.ar-telem-cell--yen {
+  color: var(--ar-ochre);
 }
 
-.base-res-pill--scrap {
-  border-color: rgba(56, 189, 248, 0.5);
-  color: #bae6fd;
+.ar-telem-cell--scrap {
+  color: var(--ar-ink);
 }
 
-.base-res-pill--vest-none {
-  border-color: rgba(239, 68, 68, 0.72);
-  color: #fecaca;
-  background: rgba(54, 14, 14, 0.88);
+.ar-telem-cell--rig {
+  gap: 6px;
+  padding: 0 11px;
+  margin-left: 4px;
+  border: 1px solid var(--ar-border);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 11px;
+  transition: filter 0.14s ease, background 0.14s ease;
 }
 
-.base-res-pill--vest-ok {
-  border-color: rgba(16, 185, 129, 0.6);
-  color: #a7f3d0;
+.ar-telem-cell--rig:hover {
+  filter: brightness(1.18);
 }
 
-/* Main Tab Content Area */
+.ar-telem-cell--rig.is-ok {
+  border-color: rgba(46, 196, 182, 0.55);
+  color: var(--ar-teal);
+  background: rgba(46, 196, 182, 0.08);
+}
+
+.ar-telem-cell--rig.is-missing {
+  border-color: rgba(229, 57, 53, 0.85);
+  color: #ff9c99;
+  background: rgba(229, 57, 53, 0.14);
+}
+
+.ar-fs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 6px;
+  border: 1px solid var(--ar-border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ar-ink-dim);
+}
+
+.ar-fs-btn:hover {
+  color: var(--ar-ink);
+  border-color: var(--ar-border-strong);
+}
+
+/* =========================================================================
+   MAIN WORKSPACE (630px at 1280x720)
+   ========================================================================= */
 .base-main {
   position: relative;
   z-index: 8;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 14px max(18px, var(--safe-r)) 14px max(18px, var(--safe-l));
+  overflow: hidden;
+  padding: 12px max(20px, var(--safe-r)) 12px max(20px, var(--safe-l));
   display: flex;
   flex-direction: column;
 }
 
+/* Shared AAA Industrial Frame with corner registration ticks */
+.ar-panel {
+  position: relative;
+  background: var(--ar-panel);
+  background-image: var(--ar-noise);
+  border: 1px solid var(--ar-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.ar-panel::before,
+.ar-panel::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  pointer-events: none;
+  border-color: rgba(242, 237, 228, 0.42);
+  border-style: solid;
+}
+
+.ar-panel::before {
+  top: -1px;
+  left: -1px;
+  border-width: 1.5px 0 0 1.5px;
+}
+
+.ar-panel::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 1.5px 1.5px 0;
+}
+
+.ar-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--ar-border);
+  background: rgba(10, 12, 15, 0.45);
+  flex-shrink: 0;
+}
+
+.ar-panel-kicker {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ar-ink);
+  text-transform: uppercase;
+}
+
+.ar-panel-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ar-ink-muted);
+  white-space: nowrap;
+}
+
+/* Shared Tactical Industrial Buttons */
+.ar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid var(--ar-border-strong);
+  background: rgba(242, 237, 228, 0.06);
+  color: var(--ar-ink);
+  transition: background 0.13s ease, border-color 0.13s ease, transform 0.08s ease;
+  white-space: nowrap;
+}
+
+.ar-btn:hover:not(:disabled) {
+  background: rgba(242, 237, 228, 0.14);
+  border-color: var(--ar-ink);
+}
+
+.ar-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ar-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.ar-btn--teal {
+  border-color: rgba(46, 196, 182, 0.72);
+  background: rgba(46, 196, 182, 0.14);
+  color: #a6f2ea;
+}
+
+.ar-btn--teal:hover:not(:disabled) {
+  background: rgba(46, 196, 182, 0.28);
+  border-color: var(--ar-teal);
+  color: #fff;
+}
+
+.ar-btn--ochre {
+  border-color: rgba(242, 169, 0, 0.72);
+  background: rgba(242, 169, 0, 0.12);
+  color: #fde3a1;
+}
+
+.ar-btn--ochre:hover:not(:disabled) {
+  background: rgba(242, 169, 0, 0.25);
+  border-color: var(--ar-ochre);
+  color: #fff;
+}
+
+.ar-btn--vermilion {
+  border-color: var(--ar-vermilion);
+  background: var(--ar-vermilion);
+  color: #0e1013;
+}
+
+.ar-btn--vermilion:hover:not(:disabled) {
+  background: #ff6c3b;
+  border-color: #ff8e66;
+}
+
+.ar-btn--ghost {
+  border-color: var(--ar-border);
+  background: transparent;
+  color: var(--ar-ink-dim);
+}
+
+/* Chamfered Primary Deploy CTA (ARC Raiders signature silhouette) */
+.ar-deploy-cta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 22px;
+  background: linear-gradient(100deg, #ff541c 0%, #e04111 100%);
+  color: #0f1114;
+  border: none;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  transition: filter 0.14s ease, transform 0.08s ease;
+  box-shadow: 0 12px 30px rgba(255, 84, 28, 0.28);
+}
+
+.ar-deploy-cta:hover {
+  filter: brightness(1.1);
+}
+
+.ar-deploy-cta:active {
+  transform: scale(0.985);
+}
+
+.ar-deploy-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+
+.ar-deploy-en {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.ar-deploy-jp {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.86;
+  letter-spacing: 0.06em;
+}
+
+.ar-deploy-arrow {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Shared Toast (above footer bar, never overlaps headers) */
 .base-toast {
   position: fixed;
-  bottom: max(88px, calc(var(--safe-b) + 84px));
+  bottom: max(46px, calc(var(--safe-b) + 42px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 40;
-  padding: 8px 20px;
-  border-radius: 4px;
-  background: rgba(10, 24, 34, 0.96);
-  border: 1px solid #38bdf8;
-  color: #e0f2fe;
+  padding: 7px 18px;
+  background: rgba(13, 16, 20, 0.96);
+  border: 1px solid var(--ar-teal);
+  border-left: 4px solid var(--ar-teal);
+  color: var(--ar-ink);
   font-size: 12px;
-  font-weight: 700;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s ease;
@@ -144,403 +541,1106 @@
 }
 
 .base-toast.is-error {
-  background: rgba(56, 14, 14, 0.96);
-  border-color: #f87171;
-  color: #fee2e2;
+  border-color: var(--ar-crimson);
+  border-left-color: var(--ar-crimson);
+  color: #ffc5c3;
 }
 
-/* Shared Panel Surface */
-.base-card {
-  background: rgba(10, 15, 22, 0.88);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 5px;
-  padding: 14px 16px;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-}
-
-.base-card-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #f8fafc;
-  padding-bottom: 8px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-}
-
-/* TAB 1: Home Overview (leaves rooftop illustration shining!) */
-.base-home-layout {
+/* Shared Scroll Container */
+.ar-scroll {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.ar-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+}
+.ar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(242, 237, 228, 0.22);
+}
+
+/* =========================================================================
+   TAB 1: PLAY / 出撃準備 (Diegetic open-center rooftop hub!)
+   ========================================================================= */
+.play-layout {
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 18px;
-  padding-bottom: 6px;
+  gap: 24px;
+  padding-bottom: 4px;
 }
 
-.base-home-card {
-  width: min(410px, 100%);
+.play-left-col {
+  width: min(432px, 100%);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.base-home-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+.play-weapon-body {
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
-.base-stat-mini {
-  padding: 7px 9px;
-  border-radius: 3px;
-  background: rgba(18, 25, 36, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-}
-
-.base-stat-mini .lbl {
-  font-size: 9px;
-  color: #94a3b8;
-  letter-spacing: 0.06em;
-}
-
-.base-stat-mini .val {
-  margin-top: 2px;
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 700;
-  color: #f8fafc;
-}
-
-.base-home-right {
-  width: min(360px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: stretch;
-}
-
-.base-vest-alert {
-  padding: 9px 12px;
-  border-radius: 4px;
-  background: rgba(58, 14, 14, 0.92);
-  border: 1px solid rgba(248, 113, 113, 0.72);
-  font-size: 12px;
-  line-height: 1.45;
-  color: #fecaca;
-}
-
-.base-deploy-hero-btn {
-  padding: 16px 24px;
-  font-size: 17px;
-  letter-spacing: 0.12em;
-}
-
-/* TAB 2: Gunsmith (5 slots + live stats + stash selector) */
-.base-two-col {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  gap: 14px;
-}
-
-.base-two-col > .base-card {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 12px 14px;
-}
-
-.base-two-col > .base-card .base-card-title {
-  padding-bottom: 6px;
-  margin-bottom: 8px;
-  flex-shrink: 0;
-}
-
-.gunsmith-slot-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.gunsmith-slot-btn {
+.play-cad-wrap {
+  width: 100%;
+  height: 112px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: center;
+  background:
+    linear-gradient(rgba(242, 237, 228, 0.03) 1px, transparent 1px) 0 0 / 24px 24px,
+    rgba(10, 12, 15, 0.65);
+  border: 1px solid rgba(242, 237, 228, 0.08);
+  padding: 4px 6px;
+}
+
+.weapon-cad-svg {
   width: 100%;
-  text-align: left;
-  padding: 6px 11px;
-  border-radius: 4px;
-  background: rgba(16, 23, 33, 0.92);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  transition: border-color 0.14s ease, background 0.14s ease;
+  height: 100%;
+  display: block;
 }
 
-.gunsmith-slot-btn.is-selected {
-  border-color: #f59e0b;
-  background: rgba(34, 26, 12, 0.94);
+.play-slot-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
 }
 
-.gunsmith-slot-meta {
+.play-slot-chip {
+  padding: 5px 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--ar-border);
+  border-top: 2px solid rgba(242, 237, 228, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.play-slot-chip:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--ar-ink);
+}
+
+.play-slot-chip .code {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--ar-ink-muted);
+}
+
+.play-slot-chip .state {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ar-ink-dim);
+}
+
+.play-stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  border-top: 1px solid var(--ar-border);
+  padding-top: 8px;
+}
+
+.play-stat-cell {
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
 
-.gunsmith-slot-name {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #94a3b8;
-  line-height: 1.15;
-}
-
-.gunsmith-slot-item {
-  font-size: 12px;
-  font-weight: 700;
-  color: #f8fafc;
-  line-height: 1.25;
-}
-
-.gunsmith-slot-bonus {
-  font-size: 10px;
-  color: #7dd3fc;
-  line-height: 1.15;
-}
-
-.stat-bar-list {
-  margin-top: 8px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 5px 10px;
-  flex-shrink: 0;
-}
-
-.stat-bar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-  padding: 4px 8px;
-  border-radius: 3px;
-  background: rgba(15, 22, 31, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-}
-
-.stat-bar-row .v {
+.play-stat-cell .k {
   font-family: var(--font-mono);
-  font-weight: 700;
-  color: #fde68a;
+  font-size: 9px;
+  color: var(--ar-ink-muted);
+  letter-spacing: 0.06em;
 }
 
-/* Scrollable item lists (Gunsmith / Stash / Shop / Tasks / Facilities) */
-.base-scroll-list {
-  flex: 1;
-  min-height: 0;
+.play-stat-cell .v {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ar-ink);
+}
+
+/* Fulton Rig Module */
+.play-rig-body {
+  padding: 9px 12px;
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.play-rig-panel.is-missing {
+  border-color: rgba(229, 57, 53, 0.72);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(229, 57, 53, 0.09) 0px,
+      rgba(229, 57, 53, 0.09) 8px,
+      rgba(18, 20, 24, 0.92) 8px,
+      rgba(18, 20, 24, 0.92) 16px
+    );
+}
+
+.rig-svg {
+  width: 60px;
+  height: 60px;
+  display: block;
+}
+
+.play-rig-info {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-  padding-right: 4px;
+  gap: 4px;
+  min-width: 0;
 }
 
-.base-item-row {
+.play-rig-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ar-ink);
+}
+
+.play-rig-sub {
+  font-size: 10px;
+  color: var(--ar-ink-dim);
+}
+
+.pocket-cells {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.pocket-cell {
+  width: 24px;
+  height: 11px;
+  border: 1px solid rgba(46, 196, 182, 0.78);
+  background: rgba(46, 196, 182, 0.25);
+}
+
+.pocket-cell.is-heavy {
+  border-color: rgba(242, 169, 0, 0.85);
+  background: rgba(242, 169, 0, 0.28);
+}
+
+.pocket-cell.is-none {
+  width: 72px;
+  border-color: rgba(229, 57, 53, 0.75);
+  background: rgba(229, 57, 53, 0.2);
+}
+
+.pocket-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--ar-ink-muted);
+  margin-left: 4px;
+}
+
+/* Right Launch Column */
+.play-right-col {
+  width: min(378px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.play-alert-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid rgba(229, 57, 53, 0.78);
+  border-left: 4px solid var(--ar-crimson);
+  background: rgba(28, 12, 13, 0.92);
+  color: #ffd1cf;
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: left;
+  transition: filter 0.14s ease;
+}
+
+.play-alert-strip:hover {
+  filter: brightness(1.16);
+}
+
+.play-contract-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 11px;
-  border-radius: 4px;
-  background: rgba(16, 23, 33, 0.92);
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  padding: 10px 12px;
+  border: 1px solid rgba(46, 196, 182, 0.65);
+  border-left: 4px solid var(--ar-teal);
+  background: rgba(12, 26, 26, 0.92);
+  color: var(--ar-ink);
+  text-align: left;
 }
 
-.base-item-info {
-  min-width: 0;
+.play-contract-strip:hover {
+  filter: brightness(1.14);
+}
+
+.play-sector-body {
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.play-sector-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ar-ink);
+}
+
+.play-sector-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ar-ochre);
+}
+
+/* =========================================================================
+   TAB 2: GUNSMITH / 銃器改造
+   ========================================================================= */
+.gunsmith-grid {
   flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.38fr 1fr;
+  gap: 14px;
+}
+
+.gunsmith-rig-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid var(--ar-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ar-ink-dim);
+}
+
+.gunsmith-rig-pill.is-ok {
+  border-color: rgba(46, 196, 182, 0.6);
+  color: var(--ar-teal);
+}
+
+.gunsmith-rig-pill.is-missing {
+  border-color: rgba(229, 57, 53, 0.85);
+  color: #ff9c99;
+  background: rgba(229, 57, 53, 0.14);
+}
+
+.gunsmith-stage {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gunsmith-cad-box {
+  height: 196px;
+  flex-shrink: 0;
+  padding: 8px 12px;
+  background:
+    linear-gradient(rgba(242, 237, 228, 0.03) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgba(242, 237, 228, 0.03) 1px, transparent 1px) 0 0 / 28px 28px,
+    rgba(9, 11, 14, 0.72);
+  border: 1px solid rgba(242, 237, 228, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gunsmith-slot-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.gunsmith-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 78px;
+  padding: 7px 6px;
+  text-align: left;
+  background: rgba(24, 27, 32, 0.9);
+  border: 1px solid var(--ar-border);
+  border-top: 2.5px solid rgba(242, 237, 228, 0.2);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.gunsmith-node:hover {
+  background: rgba(34, 38, 45, 0.95);
+}
+
+.gunsmith-node.is-selected {
+  border-color: var(--ar-vermilion);
+  border-top-color: var(--ar-vermilion);
+  background: rgba(255, 84, 28, 0.1);
+}
+
+.gunsmith-node-code {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--ar-ink-muted);
+}
+
+.gunsmith-node-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ar-ink);
+  line-height: 1.2;
+}
+
+.gunsmith-node-item {
+  font-size: 9px;
+  color: var(--ar-ink-dim);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: auto-phrase;
+}
+
+/* Comparative Ballistics Bars */
+.ballistics-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ar-border);
+  align-content: start;
+}
+
+.bal-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.bal-lbl {
+  color: var(--ar-ink-dim);
+  letter-spacing: 0.06em;
+}
+
+.bal-val {
+  color: var(--ar-ink);
+  font-weight: 700;
+}
+
+.bal-val .delta {
+  color: var(--ar-teal);
+  margin-left: 5px;
+  font-size: 9.5px;
+}
+
+.bal-track {
+  position: relative;
+  height: 5px;
+  width: 100%;
+  background: rgba(242, 237, 228, 0.08);
+  overflow: hidden;
+}
+
+.bal-fill-base {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(242, 237, 228, 0.52);
+}
+
+.bal-fill-bonus {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--ar-teal);
+}
+
+/* Parts Drawer Rows */
+.ar-part-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 11px;
+  background: rgba(24, 27, 32, 0.88);
+  border: 1px solid var(--ar-border);
+  border-left: 3px solid var(--ar-ink-muted);
+}
+
+.ar-part-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 15, 0.72);
+  border: 1px solid rgba(242, 237, 228, 0.1);
+}
+
+.cat-icon-svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+
+.ar-part-meta {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.base-item-title {
+.ar-part-title {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 800;
-  color: #f8fafc;
+  font-weight: 700;
+  color: var(--ar-ink);
 }
 
-.base-item-sub {
+.ar-part-stat {
+  font-family: var(--font-mono);
   font-size: 10px;
-  color: #cbd5e1;
+  color: var(--ar-teal);
 }
 
-.base-item-actions {
+.ar-part-desc {
+  font-size: 10px;
+  color: var(--ar-ink-muted);
+}
+
+.ar-tag-eqp {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  background: var(--ar-ochre);
+  color: #0e1013;
+  letter-spacing: 0.06em;
+}
+
+.ar-empty-box {
+  padding: 28px 18px;
+  text-align: center;
+  border: 1px dashed var(--ar-border-strong);
+  background: rgba(12, 14, 17, 0.45);
+  color: var(--ar-ink-dim);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* =========================================================================
+   TAB 3: STASH / 倉庫管理 (6-col spatial grid + Hardware Inspector)
+   ========================================================================= */
+.stash-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.48fr 1fr;
+  gap: 14px;
+}
+
+.stash-filter-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ar-border);
   flex-shrink: 0;
 }
 
-.base-mini-btn {
-  padding: 6px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 3px;
-  border: 1px solid rgba(148, 163, 184, 0.4);
-  background: rgba(25, 35, 48, 0.94);
-  color: #e2e8f0;
-  white-space: nowrap;
-}
-
-.base-mini-btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-}
-
-.base-mini-btn--equip {
-  border-color: rgba(16, 185, 129, 0.72);
-  color: #a7f3d0;
-  background: rgba(10, 42, 31, 0.9);
-}
-
-.base-mini-btn--sell {
-  border-color: rgba(245, 158, 11, 0.7);
-  color: #fde68a;
-}
-
-.base-mini-btn--scrap {
-  border-color: rgba(56, 189, 248, 0.6);
-  color: #bae6fd;
-}
-
-.base-mini-btn--buy {
-  border-color: #fbbf24;
-  background: rgba(180, 83, 9, 0.92);
-  color: #fffbeb;
-}
-
-.base-equipped-tag {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  padding: 1px 5px;
-  border-radius: 2px;
-  background: rgba(16, 185, 129, 0.25);
-  border: 1px solid rgba(16, 185, 129, 0.7);
-  color: #6ee7b7;
-}
-
-/* Task progress bar */
-.task-progress-track {
-  margin-top: 4px;
-  height: 6px;
-  width: 100%;
-  background: rgba(30, 41, 59, 0.9);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.task-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #38bdf8, #10b981);
-}
-
-/* Bottom Large RPG-Style Dock Bar */
-.base-dock-bar {
-  position: relative;
-  z-index: 12;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-  padding: 8px max(16px, var(--safe-r)) max(10px, var(--safe-b)) max(16px, var(--safe-l));
-  min-height: 76px;
-  background: rgba(8, 12, 18, 0.95);
-  border-top: 1px solid rgba(148, 163, 184, 0.32);
-  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.65);
-}
-
-.base-dock-btn {
-  position: relative;
+.stash-filter-group {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 8px 6px;
-  border-radius: 5px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(18, 25, 36, 0.88);
-  color: #cbd5e1;
-  font-size: 12px;
-  font-weight: 700;
-  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 
-.base-dock-btn .dock-icon {
-  font-size: 20px;
-  line-height: 1;
-}
-
-.base-dock-btn.is-active {
-  border-color: #f59e0b;
-  background: rgba(44, 32, 12, 0.95);
-  color: #fef3c7;
-  box-shadow: inset 0 0 18px rgba(245, 158, 11, 0.16);
-}
-
-.base-dock-btn--deploy {
-  background: linear-gradient(180deg, rgba(217, 119, 6, 0.95), rgba(154, 52, 18, 0.96));
-  border-color: #fde68a;
-  color: #fffbeb;
-  box-shadow: 0 0 22px rgba(245, 158, 11, 0.28);
-}
-
-.base-dock-btn:active {
-  transform: scale(0.96);
-}
-
-.base-dock-dot {
-  position: absolute;
-  top: 6px;
-  right: 10px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: #ef4444;
-  color: #fff;
+.ar-filter-btn {
+  padding: 4px 8px;
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid #0b0e13;
+  letter-spacing: 0.06em;
+  color: var(--ar-ink-dim);
+  border: 1px solid var(--ar-border);
+  background: rgba(255, 255, 255, 0.02);
 }
 
-@media (orientation: portrait) {
-  .base-home-layout {
+.ar-filter-btn.is-active {
+  color: #0e1013;
+  background: var(--ar-ink);
+  border-color: var(--ar-ink);
+}
+
+.stash-grid-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.stash-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+}
+
+.stash-cell {
+  position: relative;
+  height: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 5px;
+  background: rgba(24, 27, 32, 0.9);
+  border: 1px solid var(--ar-border);
+  border-left: 3px solid var(--ar-ink-muted);
+  text-align: center;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.stash-cell:hover {
+  background: rgba(36, 40, 48, 0.95);
+}
+
+.stash-cell.is-selected {
+  border-color: var(--ar-vermilion);
+  background: rgba(255, 84, 28, 0.12);
+}
+
+.stash-cell.is-empty {
+  border-left: 1px solid rgba(242, 237, 228, 0.06);
+  border-color: rgba(242, 237, 228, 0.06);
+  background: rgba(10, 12, 15, 0.42);
+  cursor: default;
+}
+
+.stash-cell .cat-icon-svg {
+  width: 32px;
+  height: 32px;
+}
+
+.stash-cell-label {
+  width: 100%;
+  font-size: 9px;
+  color: var(--ar-ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stash-cell-eqp {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 700;
+  padding: 1px 3px;
+  background: var(--ar-ochre);
+  color: #0e1013;
+}
+
+.stash-cell-tier {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+/* Inspector Panel */
+.inspector-body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inspector-preview {
+  height: 122px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(rgba(242, 237, 228, 0.03) 1px, transparent 1px) 0 0 / 22px 22px,
+    rgba(9, 11, 14, 0.72);
+  border: 1px solid var(--ar-border);
+  position: relative;
+}
+
+.inspector-preview .cat-icon-svg {
+  width: 74px;
+  height: 74px;
+}
+
+.inspector-tier-chip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  letter-spacing: 0.08em;
+  color: #0e1013;
+}
+
+.inspector-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ar-ink);
+  line-height: 1.25;
+}
+
+.inspector-cat {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ar-ink-muted);
+  letter-spacing: 0.08em;
+}
+
+.inspector-stat-box {
+  padding: 9px 11px;
+  background: rgba(10, 12, 15, 0.55);
+  border: 1px solid var(--ar-border);
+  border-left: 3px solid var(--ar-teal);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ar-teal);
+}
+
+.inspector-desc {
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ar-ink-dim);
+}
+
+.inspector-yields {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ar-border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.inspector-yield {
+  padding: 7px 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--ar-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inspector-yield .k {
+  font-size: 9px;
+  color: var(--ar-ink-muted);
+}
+
+.inspector-actions {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.inspector-actions .ar-btn--wide {
+  grid-column: span 2;
+  padding: 10px 12px;
+}
+
+/* =========================================================================
+   TAB 4: TRADERS / 闇市・契約 (Black Market + Raider Contracts)
+   ========================================================================= */
+.traders-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 14px;
+}
+
+.trader-section-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ar-ink-muted);
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(242, 237, 228, 0.08);
+}
+
+.rig-offer-card {
+  display: grid;
+  grid-template-columns: 58px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(24, 27, 32, 0.92);
+  border: 1px solid rgba(242, 169, 0, 0.35);
+  border-left: 3px solid var(--ar-ochre);
+}
+
+.rig-offer-card .rig-svg {
+  width: 54px;
+  height: 54px;
+}
+
+.contract-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: rgba(24, 27, 32, 0.88);
+  border: 1px solid var(--ar-border);
+  border-left: 3px solid var(--ar-ink-muted);
+}
+
+.contract-card.is-ready {
+  border-color: rgba(46, 196, 182, 0.72);
+  border-left-color: var(--ar-teal);
+  background: rgba(16, 32, 32, 0.9);
+}
+
+.contract-card.is-claimed {
+  opacity: 0.62;
+}
+
+.contract-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.contract-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ar-ink);
+}
+
+.contract-prog-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ar-ink-dim);
+}
+
+.contract-desc {
+  font-size: 10.5px;
+  color: var(--ar-ink-dim);
+}
+
+.contract-bar {
+  height: 5px;
+  width: 100%;
+  background: rgba(242, 237, 228, 0.1);
+}
+
+.contract-bar-fill {
+  height: 100%;
+  background: var(--ar-teal);
+}
+
+.contract-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.contract-rewards {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ar-ochre);
+}
+
+/* =========================================================================
+   TAB 5: WORKSHOP / 設備強化 (2x2 Station Grid)
+   ========================================================================= */
+.workshop-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.station-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.station-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.station-icon-box {
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 15, 0.72);
+  border: 1px solid var(--ar-border-strong);
+  color: var(--ar-ink);
+}
+
+.fac-icon-svg {
+  width: 48px;
+  height: 48px;
+  display: block;
+}
+
+.station-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.station-code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ar-ochre);
+}
+
+.station-name {
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ar-ink);
+}
+
+.station-pips {
+  display: flex;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.station-pip {
+  width: 28px;
+  height: 5px;
+  background: rgba(242, 237, 228, 0.14);
+}
+
+.station-pip.is-filled {
+  background: var(--ar-teal);
+}
+
+.station-effects {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(10, 12, 15, 0.56);
+  border: 1px solid var(--ar-border);
+  font-size: 11px;
+}
+
+.station-eff-lbl {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--ar-ink-muted);
+  letter-spacing: 0.08em;
+}
+
+.station-eff-val {
+  margin-top: 2px;
+  font-weight: 700;
+  color: var(--ar-ink);
+}
+
+.station-eff-val.is-next {
+  color: var(--ar-teal);
+}
+
+.station-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.station-cost {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.station-cost .ok {
+  color: var(--ar-ink);
+}
+.station-cost .low {
+  color: var(--ar-crimson);
+}
+
+/* =========================================================================
+   BOTTOM TELEMETRY FOOTER (34px fixed)
+   ========================================================================= */
+.base-footer {
+  position: relative;
+  z-index: 12;
+  height: 34px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 max(16px, var(--safe-r)) 0 max(16px, var(--safe-l));
+  background: rgba(11, 13, 16, 0.96);
+  border-top: 1px solid var(--ar-border);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ar-ink-muted);
+  letter-spacing: 0.06em;
+}
+
+.base-footer-left,
+.base-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.ar-footer-key {
+  padding: 1px 5px;
+  border: 1px solid var(--ar-border-strong);
+  color: var(--ar-ink-dim);
+  font-size: 9px;
+}
+
+.ar-footer-stat strong {
+  color: var(--ar-ink);
+  margin-left: 4px;
+}
+
+.ar-quick-deploy {
+  height: 24px;
+  padding: 0 12px;
+  background: var(--ar-vermilion);
+  color: #0e1013;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%, 0 6px);
+}
+
+.ar-quick-deploy:hover {
+  filter: brightness(1.12);
+}
+
+/* =========================================================================
+   PORTRAIT / NARROW RESPONSIVE FALLBACK
+   ========================================================================= */
+@media (orientation: portrait), (max-width: 820px) {
+  .base-topbar {
+    height: auto;
+    grid-template-columns: 1fr;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .base-nav-tabs {
+    justify-content: space-between;
+  }
+  .ar-nav-tab {
+    min-width: 0;
+    flex: 1;
+    padding: 6px 4px;
+  }
+  .base-resource-strip {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .base-main {
+    overflow-y: auto;
+  }
+  .play-layout,
+  .gunsmith-grid,
+  .stash-layout,
+  .traders-layout,
+  .workshop-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
     flex-direction: column;
     align-items: stretch;
   }
-  .base-two-col {
-    grid-template-columns: 1fr;
+  .gunsmith-slot-row {
+    grid-template-columns: repeat(2, 1fr);
   }
-  .base-dock-btn {
-    font-size: 10px;
-    padding: 6px 2px;
+  .stash-grid {
+    grid-template-columns: repeat(4, 1fr);
   }
-  .base-scroll-list {
-    max-height: none;
+  .base-footer-left {
+    display: none;
   }
 }

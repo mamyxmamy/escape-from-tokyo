@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eft-tokyo-v3';
+const CACHE_NAME = 'eft-tokyo-v5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

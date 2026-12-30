@@ -78,13 +78,45 @@ export interface WeaponComputedStats {
 }
 
 export type BuffId =
+  // Original 7
   | 'bullet_speed'
   | 'twin_barrel'
   | 'piercing'
   | 'move_speed'
   | 'sub_ammo'
   | 'high_tier_detector'
-  | 'shockwave_revive';
+  | 'shockwave_revive'
+  // New 30
+  | 'hollow_point'
+  | 'rapid_bolt'
+  | 'extended_drum'
+  | 'sleight_of_hand'
+  | 'long_barrel'
+  | 'critical_eye'
+  | 'armor_piercing'
+  | 'ricochet_rounds'
+  | 'incendiary_rounds'
+  | 'cryo_rounds'
+  | 'explosive_rounds'
+  | 'cluster_grenade'
+  | 'blast_radius'
+  | 'shrapnel_kill'
+  | 'last_stand_mag'
+  | 'tactical_reload_burst'
+  | 'kevlar_plate'
+  | 'field_medic'
+  | 'damage_reduction'
+  | 'vampiric_rounds'
+  | 'emergency_shield'
+  | 'adrenaline_rush'
+  | 'bleedout_stabilizer'
+  | 'wide_flashlight'
+  | 'night_vision'
+  | 'suppressor_rig'
+  | 'shrieker_jammer'
+  | 'loot_magnet'
+  | 'scavenger_luck'
+  | 'elite_hunter';
 
 export interface BuffDefinition {
   id: BuffId;
@@ -92,6 +124,8 @@ export interface BuffDefinition {
   shortDesc: string;
   rarity: 'common' | 'rare';
   badge: string;
+  stackable: boolean;
+  maxStacks: number;
 }
 
 export type ZombieType = 'walker' | 'runner' | 'riot' | 'shrieker' | 'elite';

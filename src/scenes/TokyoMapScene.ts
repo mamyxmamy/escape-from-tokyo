@@ -378,8 +378,14 @@ export class TokyoMapScene {
             <ul class="briefing-loadout-list">
               <li>・保証フルオートMG（${st.magazineSize}発 / 威力${st.damage} / 改造${modCount}/5枠）</li>
               <li>・サブ: グレネード（${st.initialSubAmmo}発 / 爆風${st.grenadeBlastRadius}）</li>
-              <li style="color:${profile.equippedVest === 'none' ? '#fca5a5' : '#a7f3d0'}">
-                ・防具: ${profile.equippedVest === 'none' ? '⚠ ベスト未装着（安全枠0）' : vest.name}
+              <li>
+                <div class="briefing-vest-pill ${profile.equippedVest === 'none' ? 'is-missing' : 'is-equipped'}">
+                  ${
+                    profile.equippedVest === 'none'
+                      ? '⚠ 安全ベスト未装着（死亡時全ロスト / 安全枠0）'
+                      : `🦺 着用中：${vest.name}`
+                  }
+                </div>
               </li>
               <li>・バッグ: 大容量 20枠（紫以上自動格納ON）</li>
             </ul>

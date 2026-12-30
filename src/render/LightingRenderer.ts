@@ -58,11 +58,18 @@ export class LightingRenderer {
 
   update(world: RaidWorld, camLeft: number, camTop: number, time: number): void {
     const ctx = this.ctx;
+    const nvg = world.buffs.hasNightVision();
+    const effLightRange = world.player.state.lightRange * world.buffs.getLightRangeMultiplier();
+    const effLightHalfAngle = Math.min(
+      1.28,
+      world.player.state.lightHalfAngle * world.buffs.getLightAngleMultiplier()
+    );
+
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, this.lightW, this.lightH);
 
-    // Balanced tactical night veil (brighter & crisp on mobile displays!)
-    ctx.fillStyle = 'rgba(8, 13, 22, 0.50)';
+    // Darker tactical night veil (0.72 default; dramatically brightened with NVG buff)
+    ctx.fillStyle = nvg ? 'rgba(8, 22, 16, 0.34)' : 'rgba(5, 8, 15, 0.72)';
     ctx.fillRect(0, 0, this.lightW, this.lightH);
 
     ctx.globalCompositeOperation = 'destination-out';
@@ -78,8 +85,8 @@ export class LightingRenderer {
       lightPoly = computeLightConePolygon(
         origin,
         p.aimAngle,
-        p.lightHalfAngle,
-        p.lightRange,
+        effLightHalfAngle,
+        effLightRange,
         world.map.obstacles
       );
       if (lightPoly.length >= 3) {
@@ -92,7 +99,7 @@ export class LightingRenderer {
         ctx.closePath();
         const lx = toLightX(origin.x);
         const ly = toLightY(origin.y);
-        const rad = p.lightRange * LIGHT_SCALE;
+        const rad = effLightRange * LIGHT_SCALE;
         const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, rad);
         g.addColorStop(0, 'rgba(255,255,255,1)');
         g.addColorStop(0.68, 'rgba(255,255,255,0.92)');
@@ -103,13 +110,13 @@ export class LightingRenderer {
       }
     }
 
-    // 2. Generous 360-degree personal awareness halo
+    // 2. 360-degree personal awareness halo (expanded under NVG)
     const px = toLightX(p.pos.x);
     const py = toLightY(p.pos.y);
-    const hr = PERSONAL_HALO_RADIUS * LIGHT_SCALE;
+    const hr = PERSONAL_HALO_RADIUS * (nvg ? 1.65 : 1) * LIGHT_SCALE;
     const hg = ctx.createRadialGradient(px, py, 10, px, py, hr);
-    hg.addColorStop(0, 'rgba(255,255,255,0.95)');
-    hg.addColorStop(0.65, 'rgba(255,255,255,0.55)');
+    hg.addColorStop(0, 'rgba(255,255,255,0.90)');
+    hg.addColorStop(0.62, 'rgba(255,255,255,0.42)');
     hg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = hg;
     ctx.beginPath();
@@ -132,7 +139,7 @@ export class LightingRenderer {
       const sy = toLightY(sl.y);
       const sr = sl.radius * LIGHT_SCALE;
       const sg = ctx.createRadialGradient(sx, sy, 6, sx, sy, sr);
-      sg.addColorStop(0, 'rgba(255,255,255,0.68)');
+      sg.addColorStop(0, 'rgba(255,255,255,0.60)');
       sg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = sg;
       ctx.beginPath();
@@ -210,9 +217,12 @@ export class LightingRenderer {
     fx.clear();
     fx.position.set(-camLeft, -camTop);
 
-    // Subtle warm-white beam tint inside the raycast tactical flashlight polygon
+    // Subtle flashlight beam tint (or green tint when NVG active)
     if (lightPoly.length >= 3) {
-      fx.poly(lightPoly.flatMap((pt) => [pt.x, pt.y])).fill({ color: 0xfffbeb, alpha: 0.07 });
+      fx.poly(lightPoly.flatMap((pt) => [pt.x, pt.y])).fill({
+        color: nvg ? 0x86efac : 0xfffbeb,
+        alpha: nvg ? 0.05 : 0.095,
+      });
     }
 
     // Subtle warm/colored pool tint on visible streetlamps
@@ -270,7 +280,7 @@ export class LightingRenderer {
       const m = world.player.getMuzzleWorldPos();
       fx.moveTo(m.x, m.y)
         .lineTo(world.laserHitPoint.x, world.laserHitPoint.y)
-        .stroke({ width: 1.6, color: 0xef4444, alpha: 0.82 });
+        .stroke({ width: 1.6, color: 0xef4444, alpha: 0.85 });
       fx.circle(world.laserHitPoint.x, world.laserHitPoint.y, 3.4).fill({
         color: 0xff4444,
         alpha: 0.95,

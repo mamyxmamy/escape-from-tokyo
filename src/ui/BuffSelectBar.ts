@@ -1,3 +1,4 @@
+import type { BuffSystem } from '../game/BuffSystem';
 import { BUFF_SELECT_DURATION_SEC } from '../shared/constants';
 import type { BuffDefinition, BuffId } from '../shared/types';
 
@@ -42,7 +43,7 @@ export class BuffSelectBar {
     this.timerFillEl = this.element.querySelector('#buff-timer-fill') as HTMLElement;
   }
 
-  update(choices: BuffDefinition[] | null, remainingSec: number): void {
+  update(choices: BuffDefinition[] | null, remainingSec: number, buffs: BuffSystem): void {
     if (!choices || choices.length === 0) {
       if (this.currentKey !== '') {
         this.currentKey = '';
@@ -52,13 +53,19 @@ export class BuffSelectBar {
       return;
     }
 
-    const key = choices.map((c) => c.id).join('|');
+    const key = choices.map((c) => `${c.id}:${buffs.getStacks(c.id)}`).join('|');
     if (key !== this.currentKey) {
       this.currentKey = key;
       this.openedAtMs = performance.now();
 
       this.rowEl.innerHTML = '';
       choices.forEach((c, idx) => {
+        const cur = buffs.getStacks(c.id);
+        const limitLabel = !c.stackable
+          ? '1回限定'
+          : c.maxStacks >= 99
+            ? '重複OK'
+            : `Lv.${cur + 1}/${c.maxStacks}`;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `buff-choice-card ${c.rarity === 'rare' ? 'is-rare' : ''}`;
@@ -66,6 +73,7 @@ export class BuffSelectBar {
         btn.innerHTML = `
           <div class="buff-card-top">
             <span class="buff-card-badge">${c.badge}</span>
+            <span class="buff-card-limit ${!c.stackable ? 'is-unique' : ''}">${limitLabel}</span>
             <span class="buff-card-key">[${idx + 1}]</span>
           </div>
           <span class="buff-card-name">${c.name}</span>

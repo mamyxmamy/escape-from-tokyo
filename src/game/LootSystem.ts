@@ -90,7 +90,7 @@ export class LootSystem {
     return crate;
   }
 
-  breakCrate(crate: CrateEntity): void {
+  breakCrate(crate: CrateEntity, bonusDropChance = 0): void {
     if (crate.broken) return;
     crate.broken = true;
     this.cratesBroken += 1;
@@ -110,6 +110,16 @@ export class LootSystem {
     for (let i = 0; i < count; i++) {
       const tier = rollLootTier(minTier, isMil);
       this.spawnDrop(crate.x, crate.y, 'unidentified', createUnidentifiedLoot(tier));
+    }
+
+    // Scavenger's luck extra drop
+    if (bonusDropChance > 0 && Math.random() < bonusDropChance) {
+      if (Math.random() < 0.72) {
+        const tier = rollLootTier(minTier, isMil);
+        this.spawnDrop(crate.x, crate.y, 'unidentified', createUnidentifiedLoot(tier));
+      } else {
+        this.spawnDrop(crate.x, crate.y, 'medkit');
+      }
     }
 
     // Chance for field medkit (drop-only healing) or surprise syringe
@@ -157,7 +167,9 @@ export class LootSystem {
     playerPos: Vec2,
     playerHp: number,
     playerMaxHp: number,
-    isDowned: boolean
+    isDowned: boolean,
+    magnetMultiplier = 1,
+    healMultiplier = 1
   ): LootPickupEvents {
     const events: LootPickupEvents = {
       pickedLoot: [],
@@ -165,6 +177,9 @@ export class LootSystem {
       pickedSyringe: false,
       bagFullWarning: false,
     };
+
+    const pickupRadius = AUTO_PICKUP_RADIUS * (1 + (magnetMultiplier - 1) * 0.45);
+    const magnetRadius = MAGNET_PULL_RADIUS * magnetMultiplier;
 
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
@@ -200,22 +215,22 @@ export class LootSystem {
           this.safetyPocket.length < this.safetyPocketCapacity);
 
       if (!canStoreLoot) {
-        if (dist < AUTO_PICKUP_RADIUS) {
+        if (dist < pickupRadius) {
           events.bagFullWarning = true;
         }
         continue;
       }
 
       // Magnetic pull toward player
-      if (dist < MAGNET_PULL_RADIUS && dist > 1) {
-        const pull = 340 * dt;
+      if (dist < magnetRadius && dist > 1) {
+        const pull = 340 * magnetMultiplier * dt;
         d.x += (dx / dist) * pull;
         d.y += (dy / dist) * pull;
       }
 
-      if (dist < AUTO_PICKUP_RADIUS) {
+      if (dist < pickupRadius) {
         if (d.kind === 'medkit') {
-          const healed = Math.min(MEDKIT_HEAL_AMOUNT, playerMaxHp - playerHp);
+          const healed = Math.min(MEDKIT_HEAL_AMOUNT * healMultiplier, playerMaxHp - playerHp);
           events.healedAmount += healed;
           this.drops.splice(i, 1);
         } else if (d.kind === 'syringe') {

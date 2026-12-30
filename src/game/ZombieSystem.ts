@@ -19,6 +19,10 @@ export interface ZombieEntity {
   alertTarget: Vec2 | null;
   alertTimer: number;
   hitFlash: number;
+  // Status effects
+  burnTimer: number;
+  burnTickTimer: number;
+  chillTimer: number;
   // Shrieker mechanics
   lightExposure: number;
   screamCooldown: number;
@@ -31,6 +35,8 @@ export interface ZombieEntity {
 export interface ZombieUpdateEvents {
   playerDamage: number;
   shriekerScreamed: Vec2[];
+  killedByBurn: number;
+  killedElites: Vec2[];
 }
 
 export class ZombieSystem {
@@ -76,6 +82,9 @@ export class ZombieSystem {
       alertTarget: null,
       alertTimer: 0,
       hitFlash: 0,
+      burnTimer: 0,
+      burnTickTimer: 0,
+      chillTimer: 0,
       lightExposure: 0,
       screamCooldown: 0,
       screamRingTimer: 0,
@@ -124,20 +133,26 @@ export class ZombieSystem {
     z: ZombieEntity,
     amount: number,
     hitFrom: Vec2,
-    isExplosive = false
+    isExplosive = false,
+    armorPiercing = false
   ): { killed: boolean; shielded: boolean } {
     let finalDamage = amount;
     let shielded = false;
 
-    // Riot zombie frontal ballistic shield mitigates 85% normal bullets (bypassed by flank or explosion!)
+    // Riot zombie frontal ballistic shield mitigates 85% normal bullets (AP cuts it to 25%!)
     if (z.type === 'riot' && !isExplosive) {
       const toAttacker = Math.atan2(hitFrom.y - z.pos.y, hitFrom.x - z.pos.x);
       let diff = toAttacker - z.facing;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       if (Math.abs(diff) < 1.02) {
-        finalDamage = Math.max(3, Math.round(amount * 0.15));
-        shielded = true;
+        if (armorPiercing) {
+          finalDamage = Math.max(4, Math.round(amount * 0.75));
+          shielded = false;
+        } else {
+          finalDamage = Math.max(3, Math.round(amount * 0.15));
+          shielded = true;
+        }
       }
     }
 
@@ -156,7 +171,8 @@ export class ZombieSystem {
     return { killed: false, shielded };
   }
 
-  knockbackAll(center: Vec2, radius: number, force: number): void {
+  knockbackAll(center: Vec2, radius: number, force: number, damage = 28): ZombieEntity[] {
+    const killedList: ZombieEntity[] = [];
     for (const z of this.zombies) {
       const dx = z.pos.x - center.x;
       const dy = z.pos.y - center.y;
@@ -165,16 +181,19 @@ export class ZombieSystem {
         const strength = (1 - dist / radius) * force;
         z.pos.x += (dx / dist) * strength;
         z.pos.y += (dy / dist) * strength;
-        z.hp -= 28;
+        z.hp -= damage;
         z.hitFlash = 0.25;
       }
     }
     for (let i = this.zombies.length - 1; i >= 0; i--) {
       if (this.zombies[i].hp <= 0) {
-        this.killsByType[this.zombies[i].type] += 1;
+        const z = this.zombies[i];
+        this.killsByType[z.type] += 1;
+        killedList.push(z);
         this.zombies.splice(i, 1);
       }
     }
+    return killedList;
   }
 
   update(
@@ -185,11 +204,14 @@ export class ZombieSystem {
     lightRange: number,
     playerDowned: boolean,
     isExtractionRush: boolean,
-    map: KabukichoMapData
+    map: KabukichoMapData,
+    shriekerExposureThreshold = 1.45
   ): ZombieUpdateEvents {
     const events: ZombieUpdateEvents = {
       playerDamage: 0,
       shriekerScreamed: [],
+      killedByBurn: 0,
+      killedElites: [],
     };
 
     if (isExtractionRush) {
@@ -200,11 +222,31 @@ export class ZombieSystem {
       }
     }
 
-    for (const z of this.zombies) {
+    for (let i = this.zombies.length - 1; i >= 0; i--) {
+      const z = this.zombies[i];
       if (z.hitFlash > 0) z.hitFlash = Math.max(0, z.hitFlash - dt);
       if (z.attackTimer > 0) z.attackTimer = Math.max(0, z.attackTimer - dt);
       if (z.screamCooldown > 0) z.screamCooldown = Math.max(0, z.screamCooldown - dt);
       if (z.screamRingTimer > 0) z.screamRingTimer = Math.max(0, z.screamRingTimer - dt);
+      if (z.chillTimer > 0) z.chillTimer = Math.max(0, z.chillTimer - dt);
+
+      // Incendiary DoT
+      if (z.burnTimer > 0) {
+        z.burnTimer = Math.max(0, z.burnTimer - dt);
+        z.burnTickTimer -= dt;
+        if (z.burnTickTimer <= 0) {
+          z.burnTickTimer = 0.5;
+          z.hp -= 7;
+          z.hitFlash = 0.06;
+          if (z.hp <= 0) {
+            this.killsByType[z.type] += 1;
+            events.killedByBurn += 1;
+            if (z.type === 'elite') events.killedElites.push({ x: z.pos.x, y: z.pos.y });
+            this.zombies.splice(i, 1);
+            continue;
+          }
+        }
+      }
 
       const dx = playerPos.x - z.pos.x;
       const dy = playerPos.y - z.pos.y;
@@ -229,7 +271,7 @@ export class ZombieSystem {
 
         if (z.type === 'shrieker' && z.screamCooldown <= 0) {
           z.lightExposure += dt;
-          if (z.lightExposure >= 1.45) {
+          if (z.lightExposure >= shriekerExposureThreshold) {
             z.lightExposure = 0;
             z.screamCooldown = 12;
             z.screamRingTimer = 0.85;
@@ -249,6 +291,7 @@ export class ZombieSystem {
       }
 
       // Movement AI
+      const chillMult = z.chillTimer > 0 ? 0.65 : 1.0;
       let vx = 0;
       let vy = 0;
       if (z.alerted) {
@@ -261,8 +304,8 @@ export class ZombieSystem {
         const td = Math.hypot(tx, ty);
         if (td > z.radius + 10) {
           const speedBoost = isExtractionRush ? 1.12 : 1.0;
-          vx = (tx / td) * z.speed * speedBoost;
-          vy = (ty / td) * z.speed * speedBoost;
+          vx = (tx / td) * z.speed * speedBoost * chillMult;
+          vy = (ty / td) * z.speed * speedBoost * chillMult;
           z.facing = Math.atan2(ty, tx);
         }
         if (!isExtractionRush) {
@@ -276,8 +319,8 @@ export class ZombieSystem {
           z.wanderDir = { x: Math.cos(a), y: Math.sin(a) };
           z.wanderTimer = 1.6 + Math.random() * 2.8;
         }
-        vx = z.wanderDir.x * z.speed * 0.28;
-        vy = z.wanderDir.y * z.speed * 0.28;
+        vx = z.wanderDir.x * z.speed * 0.28 * chillMult;
+        vy = z.wanderDir.y * z.speed * 0.28 * chillMult;
         z.facing = Math.atan2(vy, vx);
       }
 

@@ -25,7 +25,7 @@ import { buildKabukichoMap, pointInRect, type KabukichoMapData } from './Kabukic
 import { LootSystem } from './LootSystem';
 import { PlayerController } from './PlayerController';
 import { castSingleRay } from './RaycastVisibility';
-import { ZombieSystem } from './ZombieSystem';
+import { ZombieSystem, type ZombieEntity } from './ZombieSystem';
 import type { InputSnapshot } from '../core/InputManager';
 
 export interface BulletEntity {
@@ -39,6 +39,8 @@ export interface BulletEntity {
   distTraveled: number;
   maxDist: number;
   pierceLeft: number;
+  bouncesLeft: number;
+  isExplosiveMicro: boolean;
   hitIds: Set<string>;
 }
 
@@ -48,6 +50,7 @@ export interface GrenadeEntity {
   vx: number;
   vy: number;
   fuse: number;
+  isMini?: boolean;
 }
 
 export interface ExplosionEffect {
@@ -202,12 +205,30 @@ export class RaidWorld {
     const picked = this.buffs.pickBuff(id);
     if (!picked) return;
     soundManager.playUiClick();
+
+    const ps = this.player.state;
     if (id === 'sub_ammo') {
-      this.player.state.subAmmo += 1;
+      ps.subAmmo += 1;
+    } else if (id === 'extended_drum') {
+      ps.maxAmmo += 35;
+      ps.ammo = ps.maxAmmo;
+      ps.reloading = false;
+      ps.reloadTimer = 0;
+    } else if (id === 'kevlar_plate') {
+      ps.maxHp += 25;
+      this.player.heal(25);
+    } else if (id === 'field_medic') {
+      this.player.heal(45);
+    } else if (id === 'bleedout_stabilizer') {
+      this.player.heal(20);
+    } else if (id === 'emergency_shield') {
+      ps.shieldReady = true;
+      ps.shieldCooldown = 0;
     }
+
     const prefix = autoPicked ? '時間切れ自動選択' : '強化取得';
     if (id === 'high_tier_detector') {
-      const target = this.loot.getHighestTierUnbrokenCrate(this.player.state.pos);
+      const target = this.loot.getHighestTierUnbrokenCrate(ps.pos);
       this.detectedCrateId = target ? target.id : null;
       this.showAnnouncement(
         target
@@ -224,7 +245,7 @@ export class RaidWorld {
   triggerShockwaveRevive(): boolean {
     if (!this.player.state.downed || !this.buffs.hasShockwaveRevive()) return false;
     this.buffs.consumeShockwaveRevive();
-    this.player.reviveWithShockwave();
+    this.player.reviveWithShockwave(this.buffs);
     this.phase = this.extractionPoint ? 'extraction' : 'exploration';
     this.shakeAmount = 14;
     soundManager.playExplosion();
@@ -236,7 +257,10 @@ export class RaidWorld {
       maxAge: 0.55,
       color: 0x38bdf8,
     });
-    this.zombies.knockbackAll(this.player.state.pos, 260, 145);
+    const killed = this.zombies.knockbackAll(this.player.state.pos, 260, 145, 28);
+    for (const kz of killed) {
+      this.handleZombieKilled(kz, false);
+    }
     this.showAnnouncement('衝撃波復帰発動！周囲の脅威を排除！', 'extract', 3.2);
     return true;
   }
@@ -252,7 +276,11 @@ export class RaidWorld {
 
   devForceBuffOffer(): void {
     soundManager.playSyringe();
-    this.buffs.triggerOffer(true);
+    const offered = this.buffs.triggerOffer(true);
+    if (offered.length === 0) {
+      this.showAnnouncement('すべての強化バフが最大レベルに到達しています', 'normal', 3);
+      return;
+    }
     this.showAnnouncement('強化トリガー発生：3択バフを選択してください', 'normal', 3);
   }
 
@@ -265,9 +293,81 @@ export class RaidWorld {
 
   devForceDown(): void {
     if (this.phase === 'fulton_launch' || this.phase === 'complete') return;
-    this.player.forceDown();
+    this.player.forceDown(this.buffs);
     this.phase = 'downed';
     this.showAnnouncement('ダウン状態発生：出血カウントダウン開始', 'warning', 3.5);
+  }
+
+  private getScavengerChance(): number {
+    return this.buffs.hasScavengerLuck() ? 0.35 : 0;
+  }
+
+  private handleZombieKilled(z: ZombieEntity, allowShrapnel: boolean): void {
+    if (z.type === 'elite') {
+      this.loot.spawnEliteDrop(z.pos.x, z.pos.y);
+      this.showAnnouncement('エリート変異体撃破！高ティア未鑑定品ドロップ！', 'extract', 3.5);
+    }
+    if (this.buffs.hasVampiric() && !this.player.state.downed) {
+      this.player.heal(3);
+    }
+    if (allowShrapnel && this.buffs.hasShrapnelKill()) {
+      this.spawnSparks(z.pos.x, z.pos.y, 0xfbbf24, 8);
+      this.explosions.push({
+        x: z.pos.x,
+        y: z.pos.y,
+        radius: 64,
+        age: 0,
+        maxAge: 0.25,
+        color: 0xf59e0b,
+      });
+      for (let zi = this.zombies.zombies.length - 1; zi >= 0; zi--) {
+        const other = this.zombies.zombies[zi];
+        if (!other) continue;
+        const dist = Math.hypot(other.pos.x - z.pos.x, other.pos.y - z.pos.y);
+        if (dist <= 80 + other.radius) {
+          const res = this.zombies.damageZombie(other, 26, z.pos, true, true);
+          if (res.killed) {
+            this.handleZombieKilled(other, false);
+          }
+        }
+      }
+    }
+  }
+
+  private detonateMicroExplosion(x: number, y: number): void {
+    const blastR = 75;
+    const blastDmg = 32;
+    soundManager.playExplosion();
+    this.shakeAmount = Math.max(this.shakeAmount, 4.5);
+    this.explosions.push({
+      x,
+      y,
+      radius: blastR,
+      age: 0,
+      maxAge: 0.3,
+      color: 0xfb923c,
+    });
+    this.spawnSparks(x, y, 0xfde047, 10);
+
+    const scav = this.getScavengerChance();
+    for (const c of this.loot.crates) {
+      if (!c.broken && Math.hypot(c.x - x, c.y - y) <= blastR) {
+        this.loot.breakCrate(c, scav);
+        soundManager.playCrateBreak();
+      }
+    }
+
+    for (let zi = this.zombies.zombies.length - 1; zi >= 0; zi--) {
+      const z = this.zombies.zombies[zi];
+      if (!z) continue;
+      const dist = Math.hypot(z.pos.x - x, z.pos.y - y);
+      if (dist <= blastR + z.radius) {
+        const res = this.zombies.damageZombie(z, blastDmg, { x, y }, true, true);
+        if (res.killed) {
+          this.handleZombieKilled(z, false);
+        }
+      }
+    }
   }
 
   private startExtractionPhase(): void {
@@ -392,7 +492,7 @@ export class RaidWorld {
 
     const moveX = this.pausedForBag ? 0 : input.moveX;
     const moveY = this.pausedForBag ? 0 : input.moveY;
-    this.player.updateMovementAndAim(
+    const moveRes = this.player.updateMovementAndAim(
       dt,
       moveX,
       moveY,
@@ -401,6 +501,24 @@ export class RaidWorld {
       this.map,
       this.buffs
     );
+
+    // Tactical reload completion shockwave burst
+    if (moveRes.reloadCompleted && this.buffs.hasReloadBurst() && !this.player.state.downed) {
+      soundManager.playExplosion();
+      this.shakeAmount = Math.max(this.shakeAmount, 7);
+      this.explosions.push({
+        x: this.player.state.pos.x,
+        y: this.player.state.pos.y,
+        radius: 145,
+        age: 0,
+        maxAge: 0.4,
+        color: 0x38bdf8,
+      });
+      const killed = this.zombies.knockbackAll(this.player.state.pos, 145, 115, 22);
+      for (const kz of killed) {
+        this.handleZombieKilled(kz, false);
+      }
+    }
 
     // Downed bleedout handling
     if (this.player.state.downed) {
@@ -415,15 +533,27 @@ export class RaidWorld {
     } else {
       // Combat controls (blocked while Bag Modal is open)
       if (!this.pausedForBag) {
-        if (input.reloadQueued && this.player.startReload()) {
+        if (input.reloadQueued && this.player.startReload(this.buffs)) {
           soundManager.playReload();
+          this.floatingTexts.push({
+            text: 'RELOAD...',
+            x: this.player.state.pos.x,
+            y: this.player.state.pos.y - 26,
+            color: '#fde68a',
+            age: 0,
+            maxAge: 0.9,
+          });
         }
         if (input.firing) {
           const res = this.player.tryFireBullet(this.buffs);
           if (res.fired) {
             soundManager.playGunshot(this.buffs.isTwinBarrel());
             this.shakeAmount = Math.max(this.shakeAmount, 2.2);
-            this.zombies.notifyNoise(this.player.state.pos.x, this.player.state.pos.y, 520);
+            this.zombies.notifyNoise(
+              this.player.state.pos.x,
+              this.player.state.pos.y,
+              520 * this.buffs.getGunshotNoiseMultiplier()
+            );
             for (const b of res.spawnBullets) {
               this.bullets.push({
                 x: b.x,
@@ -436,6 +566,8 @@ export class RaidWorld {
                 distTraveled: 0,
                 maxDist: b.maxDist,
                 pierceLeft: b.pierce,
+                bouncesLeft: b.bouncesLeft,
+                isExplosiveMicro: b.isExplosiveMicro,
                 hitIds: new Set(),
               });
             }
@@ -500,23 +632,48 @@ export class RaidWorld {
     // Update grenades
     this.updateGrenades(dt);
 
-    // Update zombies
+    // Update zombies with effective flashlight stats & Shrieker jammer threshold
+    const effectiveLightHalfAngle = Math.min(
+      1.28,
+      this.player.state.lightHalfAngle * this.buffs.getLightAngleMultiplier()
+    );
+    const effectiveLightRange = this.player.state.lightRange * this.buffs.getLightRangeMultiplier();
     const zEvents = this.zombies.update(
       dt,
       this.player.state.pos,
       this.player.state.aimAngle,
-      this.player.state.lightHalfAngle,
-      this.player.state.lightRange,
+      effectiveLightHalfAngle,
+      effectiveLightRange,
       this.player.state.downed,
       this.phase === 'extraction',
-      this.map
+      this.map,
+      this.buffs.getShriekerExposureThreshold()
     );
+    if (zEvents.killedByBurn > 0 && this.buffs.hasVampiric() && !this.player.state.downed) {
+      this.player.heal(zEvents.killedByBurn * 3);
+    }
+    for (const ePos of zEvents.killedElites) {
+      this.loot.spawnEliteDrop(ePos.x, ePos.y);
+      this.showAnnouncement('エリート変異体撃破！高ティア未鑑定品ドロップ！', 'extract', 3.5);
+    }
     if (zEvents.playerDamage > 0) {
-      this.shakeAmount = Math.max(this.shakeAmount, 7);
-      const justDowned = this.player.applyDamage(zEvents.playerDamage);
-      if (justDowned) {
-        this.phase = 'downed';
-        this.showAnnouncement('HP 0 — ダウン状態！出血カウントダウン開始', 'warning', 4);
+      const dmgRes = this.player.applyDamage(zEvents.playerDamage, this.buffs);
+      if (dmgRes.shieldBlocked) {
+        soundManager.playRiotRicochet();
+        this.floatingTexts.push({
+          text: '装甲ガード!',
+          x: this.player.state.pos.x,
+          y: this.player.state.pos.y - 30,
+          color: '#7dd3fc',
+          age: 0,
+          maxAge: 0.9,
+        });
+      } else {
+        this.shakeAmount = Math.max(this.shakeAmount, 7);
+        if (dmgRes.downed) {
+          this.phase = 'downed';
+          this.showAnnouncement('HP 0 — ダウン状態！出血カウントダウン開始', 'warning', 4);
+        }
       }
     }
     for (const sPos of zEvents.shriekerScreamed) {
@@ -537,7 +694,9 @@ export class RaidWorld {
       this.player.state.pos,
       this.player.state.hp,
       this.player.state.maxHp,
-      this.player.state.downed
+      this.player.state.downed,
+      this.buffs.getMagnetMultiplier(),
+      this.buffs.getHealMultiplier()
     );
     for (const item of lootEv.pickedLoot) {
       soundManager.playPickup(item.tier);
@@ -567,8 +726,12 @@ export class RaidWorld {
     }
     if (lootEv.pickedSyringe) {
       soundManager.playSyringe();
-      this.buffs.triggerOffer(false);
-      this.showAnnouncement('強化シリンジ回収：3択バフが出現！', 'normal', 3.2);
+      const offered = this.buffs.triggerOffer(false);
+      if (offered.length > 0) {
+        this.showAnnouncement('強化シリンジ回収：3択バフが出現！', 'normal', 3.2);
+      } else {
+        this.showAnnouncement('全強化バフ上限到達（シリンジ無効）', 'normal', 2.4);
+      }
     }
     if (lootEv.bagFullWarning && this.bagFullCooldown <= 0) {
       this.bagFullCooldown = 2.0;
@@ -597,6 +760,13 @@ export class RaidWorld {
   }
 
   private updateBullets(dt: number): void {
+    const scav = this.getScavengerChance();
+    const critChance = this.buffs.getCritChance();
+    const hasAp = this.buffs.hasArmorPiercing();
+    const heavyMult = this.buffs.getHeavyDamageMultiplier();
+    const hasIncendiary = this.buffs.hasIncendiary();
+    const hasCryo = this.buffs.hasCryo();
+
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       b.prevX = b.x;
@@ -612,12 +782,33 @@ export class RaidWorld {
         continue;
       }
 
-      // Hit map obstacle
+      // Hit map obstacle (ricochet reflection if available!)
       let hitWall = false;
       for (const o of this.map.obstacles) {
         if (pointInRect({ x: b.x, y: b.y }, o)) {
-          hitWall = true;
-          this.spawnSparks(b.x, b.y, 0xfbbf24, 4);
+          this.spawnSparks(b.x, b.y, b.bouncesLeft > 0 ? 0x38bdf8 : 0xfbbf24, 4);
+          if (b.bouncesLeft > 0) {
+            b.bouncesLeft -= 1;
+            const prevInX = b.prevX >= o.x && b.prevX <= o.x + o.w;
+            const prevInY = b.prevY >= o.y && b.prevY <= o.y + o.h;
+            if (prevInX && !prevInY) {
+              b.vy = -b.vy;
+            } else if (prevInY && !prevInX) {
+              b.vx = -b.vx;
+            } else {
+              b.vx = -b.vx;
+              b.vy = -b.vy;
+            }
+            b.x = b.prevX;
+            b.y = b.prevY;
+            b.hitIds.clear();
+          } else {
+            hitWall = true;
+            if (b.isExplosiveMicro) {
+              b.isExplosiveMicro = false;
+              this.detonateMicroExplosion(b.x, b.y);
+            }
+          }
           break;
         }
       }
@@ -631,7 +822,7 @@ export class RaidWorld {
       for (const c of this.loot.crates) {
         if (c.broken) continue;
         if (Math.hypot(b.x - c.x, b.y - c.y) <= c.size * 0.68) {
-          this.loot.breakCrate(c);
+          this.loot.breakCrate(c, scav);
           soundManager.playCrateBreak();
           this.spawnSparks(c.x, c.y, c.kind === 'military' ? 0x60a5fa : 0xd97706, 9);
           brokeCrate = true;
@@ -639,6 +830,10 @@ export class RaidWorld {
         }
       }
       if (brokeCrate && b.pierceLeft <= 0) {
+        if (b.isExplosiveMicro) {
+          b.isExplosiveMicro = false;
+          this.detonateMicroExplosion(b.x, b.y);
+        }
         this.bullets.splice(i, 1);
         continue;
       }
@@ -647,11 +842,21 @@ export class RaidWorld {
       let removeBullet = false;
       for (let zi = this.zombies.zombies.length - 1; zi >= 0; zi--) {
         const z = this.zombies.zombies[zi];
-        if (b.hitIds.has(z.id)) continue;
+        if (!z || b.hitIds.has(z.id)) continue;
         if (Math.hypot(b.x - z.pos.x, b.y - z.pos.y) <= z.radius + 5) {
           b.hitIds.add(z.id);
           const hitPos = { x: b.prevX, y: b.prevY };
-          const res = this.zombies.damageZombie(z, b.damage, hitPos, false);
+
+          let finalDmg = b.damage;
+          if (z.type === 'elite' || z.type === 'riot') {
+            finalDmg *= heavyMult;
+          }
+          const isCrit = critChance > 0 && Math.random() < critChance;
+          if (isCrit) {
+            finalDmg *= 1.8;
+          }
+
+          const res = this.zombies.damageZombie(z, Math.round(finalDmg), hitPos, false, hasAp);
           if (res.shielded) {
             soundManager.playRiotRicochet();
             this.spawnSparks(b.x, b.y, 0x93c5fd, 6);
@@ -664,12 +869,38 @@ export class RaidWorld {
               maxAge: 0.55,
             });
           } else {
-            this.spawnSparks(b.x, b.y, 0xef4444, 5);
+            this.spawnSparks(b.x, b.y, isCrit ? 0xfde047 : 0xef4444, isCrit ? 7 : 5);
+            if (isCrit) {
+              this.floatingTexts.push({
+                text: 'CRIT!',
+                x: z.pos.x,
+                y: z.pos.y - 24,
+                color: '#fde047',
+                age: 0,
+                maxAge: 0.6,
+              });
+            }
           }
-          if (res.killed && z.type === 'elite') {
-            this.loot.spawnEliteDrop(z.pos.x, z.pos.y);
-            this.showAnnouncement('エリート変異体撃破！高ティア未鑑定品ドロップ！', 'extract', 3.5);
+
+          if (!res.killed) {
+            if (hasIncendiary) {
+              z.burnTimer = 3.0;
+              if (z.burnTickTimer <= 0) z.burnTickTimer = 0.5;
+            }
+            if (hasCryo) {
+              z.chillTimer = 2.5;
+            }
           }
+
+          if (b.isExplosiveMicro) {
+            b.isExplosiveMicro = false;
+            this.detonateMicroExplosion(b.x, b.y);
+          }
+
+          if (res.killed) {
+            this.handleZombieKilled(z, true);
+          }
+
           if (b.pierceLeft > 0) {
             b.pierceLeft -= 1;
           } else {
@@ -712,31 +943,53 @@ export class RaidWorld {
       }
 
       if (detonate) {
-        this.detonateGrenade(g.x, g.y);
+        this.detonateGrenade(g.x, g.y, Boolean(g.isMini));
         this.grenades.splice(i, 1);
       }
     }
   }
 
-  private detonateGrenade(x: number, y: number): void {
+  private detonateGrenade(x: number, y: number, isMini = false): void {
     soundManager.playExplosion();
-    this.shakeAmount = 14;
-    const blastR = this.loadoutStats.grenadeBlastRadius;
-    const blastDmg = this.loadoutStats.grenadeDamage;
+    this.shakeAmount = isMini ? Math.max(this.shakeAmount, 8) : 14;
+    const blastR = isMini
+      ? 88
+      : Math.round(this.loadoutStats.grenadeBlastRadius * this.buffs.getBlastRadiusMultiplier());
+    const blastDmg = isMini
+      ? 95
+      : Math.round(this.loadoutStats.grenadeDamage * this.buffs.getBlastDamageMultiplier());
+
     this.explosions.push({
       x,
       y,
       radius: blastR,
       age: 0,
-      maxAge: 0.45,
-      color: 0xf97316,
+      maxAge: isMini ? 0.34 : 0.45,
+      color: isMini ? 0xfb923c : 0xf97316,
     });
-    this.spawnSparks(x, y, 0xfbbf24, 18);
+    this.spawnSparks(x, y, 0xfbbf24, isMini ? 10 : 18);
+
+    // Cluster grenade spawns 3 mini grenades around impact
+    if (!isMini && this.buffs.hasClusterGrenade()) {
+      const baseAngle = Math.random() * Math.PI * 2;
+      for (let i = 0; i < 3; i++) {
+        const a = baseAngle + (i * Math.PI * 2) / 3;
+        this.grenades.push({
+          x,
+          y,
+          vx: Math.cos(a) * 210,
+          vy: Math.sin(a) * 210,
+          fuse: 0.42,
+          isMini: true,
+        });
+      }
+    }
 
     // Break nearby crates
+    const scav = this.getScavengerChance();
     for (const c of this.loot.crates) {
       if (!c.broken && Math.hypot(c.x - x, c.y - y) <= blastR) {
-        this.loot.breakCrate(c);
+        this.loot.breakCrate(c, scav);
         soundManager.playCrateBreak();
       }
     }
@@ -744,13 +997,13 @@ export class RaidWorld {
     // Blast damage bypasses Riot shields!
     for (let zi = this.zombies.zombies.length - 1; zi >= 0; zi--) {
       const z = this.zombies.zombies[zi];
+      if (!z) continue;
       const dist = Math.hypot(z.pos.x - x, z.pos.y - y);
       if (dist <= blastR + z.radius) {
         const falloff = 1 - (dist / (blastR + z.radius)) * 0.35;
         const res = this.zombies.damageZombie(z, Math.round(blastDmg * falloff), { x, y }, true);
-        if (res.killed && z.type === 'elite') {
-          this.loot.spawnEliteDrop(z.pos.x, z.pos.y);
-          this.showAnnouncement('エリート変異体撃破！高ティア未鑑定品ドロップ！', 'extract', 3.5);
+        if (res.killed) {
+          this.handleZombieKilled(z, true);
         }
       }
     }

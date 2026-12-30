@@ -2,6 +2,7 @@ import { soundManager } from '../audio/SoundManager';
 import type { InputManager, StickVisualState } from '../core/InputManager';
 import { viewportManager } from '../core/ViewportManager';
 import type { RaidWorld } from '../game/RaidWorld';
+import { TIER_META } from '../shared/constants';
 import type { Vec2 } from '../shared/types';
 import { BagModal } from './BagModal';
 import { BuffSelectBar } from './BuffSelectBar';
@@ -21,6 +22,7 @@ export class RaidHud {
   private reloadTrackEl: HTMLElement;
   private reloadFillEl: HTMLElement;
   private zoneEl: HTMLElement;
+  private vestBtnEl: HTMLButtonElement;
   private buffBadgesEl: HTMLElement;
   private squadBoxEl: HTMLElement;
   private timerPillEl: HTMLElement;
@@ -43,6 +45,11 @@ export class RaidHud {
   private aimKnobEl: HTMLElement;
   private aimStemEl: HTMLElement;
   private aimRestEl: HTMLElement;
+  private aimSubLabelEl: HTMLElement;
+
+  private lastVestKey = '';
+  private lastBuffBadgeKey = '';
+  private lastAimSubHtml = '';
 
   constructor(
     private readonly getWorld: () => RaidWorld,
@@ -67,7 +74,7 @@ export class RaidHud {
         <div class="punicon-zone punicon-zone--right" id="punicon-right-zone" data-interactive="true">
           <div class="punicon-rest-guide punicon-rest-guide--aim" id="punicon-aim-rest">
             <div class="punicon-rest-dot punicon-rest-dot--aim"></div>
-            <span>AIM&amp;FIRE ぷにコン<br /><small>右半分どこでも</small></span>
+            <span>AIM&amp;FIRE ぷにコン<br /><small id="punicon-aim-sub">ドラッグ射撃<br />タップで↻リロード</small></span>
           </div>
         </div>
 
@@ -86,7 +93,7 @@ export class RaidHud {
 
       <!-- Dedicated upper layer for interactive HUD controls (always above Punicon) -->
       <div class="hud-chrome-layer" id="hud-chrome-layer">
-        <!-- Top Left: HP, Squad toggle, Ammo, Reload, Buff Chips -->
+        <!-- Top Left: HP, Safety Vest Indicator, Squad toggle, Ammo, Reload, Buff Chips -->
         <div class="hud-top-left" data-ui-block="true">
           <div class="hud-panel">
             <div class="hud-row-between">
@@ -105,6 +112,9 @@ export class RaidHud {
             </div>
             <div class="hud-zone-line" id="hud-zone-line">靖国通り・一番街ゲート</div>
           </div>
+
+          <button id="hud-vest-status" class="hud-vest-badge" data-interactive="true" data-ui-block="true" type="button" title="タップでバッグ・安全ポケット管理を開く"></button>
+
           <div style="display:flex;align-items:center;gap:6px">
             <button id="btn-squad-toggle" data-interactive="true" type="button"
               style="font-size:10px;padding:4px 8px;border:1px solid rgba(148,163,184,.35);border-radius:3px;background:rgba(10,14,20,.82);color:#cbd5e1">
@@ -145,16 +155,12 @@ export class RaidHud {
           </button>
         </div>
 
-        <!-- Bottom Right: ENLARGED Thumb-Friendly Action Buttons (BAG / RLD / SUB) -->
+        <!-- Bottom Right: Enlarged Action Buttons (BAG & GL SUB only; reload is tap on right Punicon!) -->
         <div class="hud-action-cluster" data-ui-block="true">
           <button id="btn-hud-bag" class="hud-circle-btn hud-circle-btn--bag" data-interactive="true" data-ui-block="true" type="button">
             <span class="hud-btn-main">BAG</span>
             <span class="hud-btn-sub" id="hud-bag-sub-label">20+${initStats.safetyPocketCapacity}</span>
             <span class="hud-btn-badge hud-btn-badge--blue" id="hud-bag-badge">0</span>
-          </button>
-          <button id="btn-hud-reload" class="hud-circle-btn hud-circle-btn--rld" data-interactive="true" data-ui-block="true" type="button">
-            <span class="hud-btn-icon">↻</span>
-            <span class="hud-btn-sub">RLD</span>
           </button>
           <button id="btn-hud-sub" class="hud-circle-btn hud-circle-btn--sub" data-interactive="true" data-ui-block="true" type="button">
             <span class="hud-btn-main hud-btn-main--lg">GL</span>
@@ -172,6 +178,7 @@ export class RaidHud {
     this.reloadTrackEl = this.element.querySelector('#hud-reload-track') as HTMLElement;
     this.reloadFillEl = this.element.querySelector('#hud-reload-fill') as HTMLElement;
     this.zoneEl = this.element.querySelector('#hud-zone-line') as HTMLElement;
+    this.vestBtnEl = this.element.querySelector('#hud-vest-status') as HTMLButtonElement;
     this.buffBadgesEl = this.element.querySelector('#hud-buff-badges') as HTMLElement;
     this.squadBoxEl = this.element.querySelector('#hud-squad-box') as HTMLElement;
     this.timerPillEl = this.element.querySelector('#hud-timer-pill') as HTMLElement;
@@ -194,6 +201,7 @@ export class RaidHud {
     this.aimKnobEl = this.element.querySelector('#punicon-aim-knob') as HTMLElement;
     this.aimStemEl = this.element.querySelector('#punicon-aim-stem') as HTMLElement;
     this.aimRestEl = this.element.querySelector('#punicon-aim-rest') as HTMLElement;
+    this.aimSubLabelEl = this.element.querySelector('#punicon-aim-sub') as HTMLElement;
 
     // Compose child UI components inside upper HUD chrome layer
     const chromeLayer = this.element.querySelector('#hud-chrome-layer') as HTMLElement;
@@ -248,19 +256,28 @@ export class RaidHud {
       toLogical
     );
 
-    // Stop pointerdown propagation on all enlarged action buttons so Punicon never activates beneath them
+    // Fallback click handler for stationary taps/clicks on the right Aim&Fire Punicon guide
+    this.aimRestEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (input.wasRecentAimDrag()) return;
+      soundManager.unlock();
+      input.queueReload();
+    });
+
+    // Stop pointerdown propagation on interactive HUD buttons so Punicon never activates beneath them
+    this.vestBtnEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      soundManager.unlock();
+      soundManager.playUiClick();
+      this.bagModal.toggle();
+    });
+
     this.element.querySelector('#btn-hud-sub')?.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
       soundManager.unlock();
       input.queueSubWeapon();
-    });
-
-    this.element.querySelector('#btn-hud-reload')?.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      soundManager.unlock();
-      input.queueReload();
     });
 
     this.element.querySelector('#btn-hud-bag')?.addEventListener('pointerdown', (e) => {
@@ -297,7 +314,8 @@ export class RaidHud {
     stemEl: HTMLElement,
     restEl: HTMLElement
   ): void {
-    if (!stick.active) {
+    const len = Math.hypot(stick.dx, stick.dy);
+    if (!stick.active || len <= 8) {
       containerEl.classList.remove('is-active');
       restEl.classList.remove('is-hidden');
       return;
@@ -309,7 +327,6 @@ export class RaidHud {
     containerEl.style.top = `${stick.originY}px`;
     knobEl.style.transform = `translate(${stick.dx}px, ${stick.dy}px)`;
 
-    const len = Math.hypot(stick.dx, stick.dy);
     const angleDeg = (Math.atan2(stick.dy, stick.dx) * 180) / Math.PI;
     stemEl.style.width = `${len}px`;
     stemEl.style.transform = `rotate(${angleDeg}deg)`;
@@ -335,19 +352,60 @@ export class RaidHud {
       this.reloadFillEl.style.width = `${pct}%`;
     }
 
+    // Reflect reload state directly on the right Aim&Fire Punicon guide
+    this.aimRestEl.classList.toggle('is-reloading', p.reloading);
+    const nextSubHtml = p.reloading ? '↻ RELOADING...' : 'ドラッグ射撃<br />タップで↻リロード';
+    if (this.lastAimSubHtml !== nextSubHtml) {
+      this.lastAimSubHtml = nextSubHtml;
+      this.aimSubLabelEl.innerHTML = nextSubHtml;
+    }
+
+    // Safety Vest Status Badge with live pocket slot pips
+    const cap = world.loot.safetyPocketCapacity;
+    const pocket = world.loot.safetyPocket;
+    const vestKey = `${cap}|${pocket.map((i) => i.tier).join(',')}`;
+    if (vestKey !== this.lastVestKey) {
+      this.lastVestKey = vestKey;
+      this.vestBtnEl.classList.toggle('is-equipped', cap > 0);
+      this.vestBtnEl.classList.toggle('is-missing', cap === 0);
+      if (cap > 0) {
+        const pips = Array.from({ length: cap }, (_, i) => {
+          const item = pocket[i];
+          if (item) {
+            const col = TIER_META[item.tier].css;
+            return `<span class="vest-pip is-filled" style="background:${col};box-shadow:0 0 6px ${col}"></span>`;
+          }
+          return `<span class="vest-pip"></span>`;
+        }).join('');
+        this.vestBtnEl.innerHTML = `
+          <span class="vest-status-text">🦺 安全ベスト着用中</span>
+          <span class="vest-pips-row">${pips}<span class="vest-cap-text">保護 ${pocket.length}/${cap}</span></span>
+        `;
+      } else {
+        this.vestBtnEl.innerHTML = `
+          <span class="vest-status-text">⚠ 安全ベスト未装着</span>
+          <span class="vest-cap-text">死亡時全ロスト</span>
+        `;
+      }
+    }
+
     this.zoneEl.textContent = world.getCurrentZoneName();
     this.subBadgeEl.textContent = String(p.subAmmo);
     this.bagBadgeEl.textContent = String(world.loot.getAllUnidentifiedCount());
-    this.bagSubLabelEl.textContent = `20+${world.loot.safetyPocketCapacity}`;
+    this.bagSubLabelEl.textContent = `20+${cap}`;
 
-    // Active buff chips
+    // Active buff chips (only re-render DOM when changed)
     const badges = world.buffs.getActiveBadges();
-    this.buffBadgesEl.innerHTML = badges
-      .map(
-        (b) =>
-          `<span class="hud-buff-chip ${b.rare ? 'is-rare' : ''}">${b.name}${b.count > 1 ? ` ×${b.count}` : ''}</span>`
-      )
-      .join('');
+    const badgeKey = badges.map((b) => `${b.id}:${b.count}`).join('|');
+    if (badgeKey !== this.lastBuffBadgeKey) {
+      this.lastBuffBadgeKey = badgeKey;
+      this.buffBadgesEl.innerHTML = badges
+        .map(
+          (b) =>
+            `<span class="hud-buff-chip ${b.rare ? 'is-rare' : ''} ${b.unique ? 'is-unique' : ''}">${b.name}${!b.unique && b.count > 1 ? ` ×${b.count}` : ''}</span>`
+        )
+        .join('');
+    }
 
     // Phase timer pill
     this.timerPillEl.classList.toggle('is-extract', world.phase === 'extraction');
@@ -387,7 +445,7 @@ export class RaidHud {
     }
 
     // Centered 5-second upgrade modal
-    this.buffBar.update(world.buffs.getPendingChoices(), world.buffs.getSelectionTimer());
+    this.buffBar.update(world.buffs.getPendingChoices(), world.buffs.getSelectionTimer(), world.buffs);
 
     // Minimap
     this.minimap.update(world, time);
