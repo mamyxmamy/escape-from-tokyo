@@ -7,42 +7,35 @@
 ---
 
 ## 今の状態
-Phase 1 MVP ＋ **ランダムパーツ特性（個体値・リロール）** ＋ **全7駅 `8000×8000` オープンワールド拡張** ＋ **同時3箇所回収ポイント（`EX-A / EX-B / EX-C`）＆楕円方向コンパス＆2モードミニマップ** ＋ **グラフィック徹底強化 A〜E ＆ 全7駅トップダウン背景 WebP ＆ AAAミリタリーCAD UI統一（`eft-tokyo-v9`）** が完了し、GitHub Pages へ公開済み。
+Phase 1 MVP ＋ **全7駅 `8000×8000` オープンワールド** ＋ **グラフィック徹底強化（A〜E）＆ AAAミリタリーCAD UI統一** ＋ **ポリゴン地形エンジン拡張 ＆ 吉祥寺マップ実地GIS再構築・独立地理監査PASS（`tokyo-map-auditor`：`67/100 → 92/100 PASS`、`eft-tokyo-v10`）** が完了し、GitHub Pages へ公開済み。
 - **テストプレイ公開 URL（GitHub Pages）**: `https://mamyxmamy.github.io/escape-from-tokyo/`（更新コマンド: `npm run deploy:pages`）
-- **今回反映したグラフィック徹底強化（A〜E）**:
-  1. **Pillar A — 2.5D 立体視建築＆プロシージャル質感**（`src/render/ProceduralTextures.ts` / `src/render/Building25DRenderer.ts` / `src/render/MapRenderer.ts`）
-     - 画面内カリング付きのカメラ相対パララックス2.5D建築押出（`building | red_brick | cylinder_tower | shrine`、窓灯り・屋上HVAC回転ファン・貯水タンク・ネオン袖看板・航空障害灯点滅・28枠プール済みラベル）
-     - シームレス `256×256` プロシージャルテクスチャ（アスファルト粒子・石畳広場・水面波紋）、点字ブロック・マンホール・光る自販機・パトカー赤青ストロボ
-  2. **Pillar B — 雨上がり水たまり反射・天候・画面光学**（`src/render/AtmosphereRenderer.ts` / `src/render/LightingRenderer.ts` / `src/render/RaidRenderer.ts`）
-     - 路上水たまり約150箇所の街灯／ネオン／回収円／爆発反射、斜め小雨・波紋・漂う灰粒子
-     - パトカー赤青フロア照射＆暗闇抜き、デュアル層ボリューメトリックライト＋浮遊埃14粒、シネマティック縁ビネット・低HP/被弾赤脈動・NVGリン光走査線
-  3. **Pillar C — 戦場デカール・煙・弾道FX**（`src/game/RaidWorld.ts` / `src/game/ZombieSystem.ts` / `src/render/DecalRenderer.ts` / `src/render/EntityRenderer.ts`）
-     - 永続リングバッファデカール（上限220：焦げ跡・血痕・死体・箱破片・空マガジン；焼死も含む）＆煙パフ（上限75）
-     - 3方向スター型マズルフラッシュ、属性色付きトレーサー（爆発・焼夷・氷結・徹甲・跳弾・通常）、白熱コア〜衝撃波の多段爆発
-  4. **Pillar D — 5枠ガンスミス外観・戦闘モーション・ヘリ／フルトン演出**（`src/shared/types.ts` / `src/shared/gunsmith.ts` / `src/render/EntityRenderer.ts` / `src/render/LightingRenderer.ts` / `src/render/FultonRenderer.ts`）
-     - 5枠装着パーツ（マズル・サイト・ドラムマグ・ライト・グレポン）をプレイヤー銃本体へ反映＋リロード腕アニメ＆進捗円弧
-     - ゾンビ近接突進＆爪斬撃アーク、ランナー残像、絶叫二重リング、エリート瘴気オーラ
-     - 回収ヘリの回転ツインサーチライト・ダウンウォッシュ風輪・ブレード影・4隅ストロボフレア、フルトン射出ロケット噴射・リブ構造バルーン・ケーブル火花
-  5. **Pillar E — 全7駅トップダウン衛星背景 WebP ＆ AAAミリタリーCAD UI統一**（`public/assets/*_bg.webp` / `src/game/maps/openWorldCentralExpansions.ts` / `openWorldWestExpansions.ts` / `MapRenderer.ts` / `TitleScene.ts` / `title.css` / `RaidHud.ts` / `hud.css` / `ResultScene.ts` / `result.css`）
-     - 残り6駅（渋谷・東京駅・銀座・吉祥寺・調布・八王子）の真上90°正射影ダーク夜景背景を新規生成し、`1024×1024` WebP（129–182KB）で中央 `4000×4000` コアへ組み込み（`coreCutoutRect` 透過道路ブレンド `alpha: 0.72`）
-     - `TitleScene`（4隅レティクル・小雨・面取りオレンジ開始ボタン）、`RaidHud`（ECG心電SVG波形・16分割弾薬バー・SVGベスト/全画面バッジ、ぷにコン短押しタップリロード完全維持）、`ResultScene`（CAD設計図グリッド・`ELITE / RIOT`内訳・スキャナー走査線・ダイヤSVGティアバッジ）を統一
-  6. **PWA キャッシュ更新**（`public/sw.js` → `eft-tokyo-v9`）＆ `docs/GDD.md` 同期
+- **今回反映した改修（`eft-tokyo-v10`）**:
+  1. **ポリゴン地形・斜め高架エンジン拡張（既存6マップ後方互換）**
+     - `src/game/KabukichoMap.ts` / `PlayerController.ts` / `ZombieSystem.ts` / `RaidWorld.ts` / `RaycastVisibility.ts` / `maps/mapUtils.ts`: 厳密凸ポリゴン障害物（`poly?: number[]`）・斜め軌道方向角（`trackAngle`）・衝突判定/跳弾法線・2Dレイキャスト遮蔽・歩道（`sidewalks`）・公園＆樹林（`parks`）・斜めアーケード（`polyArcades`）を追加
+     - `src/render/MapRenderer.ts` / `Building25DRenderer.ts` / `AtmosphereRenderer.ts` / `src/ui/MinimapView.ts`: ポリゴン2.5D押出建築（CW法線カリング・パラペット・HVAC・航空灯）、向き付き高架線路/枕木、水面ポリゴン波紋、公園樹林、歩道、斜めガラスアーケード、水たまり除外、ミニマップ焼き込みに対応
+  2. **吉祥寺マップ実地GIS再構築（`src/game/maps/kichijojiMap.ts` / `TokyoMaps.ts`）**
+     - JR吉祥寺駅を `(4000, 3950)` アンカーとした実寸換算 **`1m = 5.0px`**・`8000×8000` 純ベクターGIS設計（ズレていたAI衛星背景 `kichijoji_bg.webp` を廃止）
+     - 131障害物（うち厳密凸ポリゴン 38・非凸 0）、10歩道、7公園樹林、道路12矩形＋19ポリゴン、斜めアーケード4（サンロード／ダイヤ街3分岐）、**BFS到達性 100%**（`39/39` クレート・`41/41` ゾンビ・`10/10` 脱出・歩行領域 `56.1%`）
+  3. **独立地理監査役 `tokyo-map-auditor` による検証サイクル**
+     - 初回監査 **`FAIL (67/100)`** → 重大5件・主要4件・軽微6件（`井の頭通り`/`末広通り`/`五日市街道`/`京王井の頭線` の建物干渉、`弁天西橋` 水没、`吉祥寺通り` 弁天池干渉、四軒寺 `安養寺` 欠落、`明星学園`/`分園` 位置、`西園・競技場`、ラベル重複等）を座標単位で修正 ＋ `末広通り` を実地ENE方向へ補正 ＋ 東池引き締め ＋ `女子大通りガード`/`幸橋` 追加
+     - 再監査 **`PASS (92/100)`**（重大エラー0・主要欠陥0・BFS 100%）→ さらに軽微縁接触3点（`弁天池（西）` 北西ベベル、`井の頭東町`、`南町二丁目東`、`サンロード中` ラベル）を補正・再検証済み
+  4. **PWA キャッシュ更新**（`public/sw.js` → `eft-tokyo-v10`）＆ `docs/GDD.md` 同期
 
 ## 決まったこと
 - 配信・技術構成: TypeScript + Vite + PixiJS v8（PWA対応）、Leaflet + キーレス OpenStreetMap（ダーク戦術フィルター）＋ オフライン高精度ベクター東京近郊マップフォールバック。将来 Cloudflare Workers / Durable Objects / D1、Capacitor Google Play (AAB)。
 - テストプレイ公開先: GitHub Pages（`gh-pages` ブランチに `dist/`＋`.nojekyll` を直接 push、`scripts/deploy-pages.mjs` / `DEPLOY.md`）。
-- 全体仕様正本を `docs/GDD.md` に集約。
-- 100MB超の大容量素材は Git に入れず Google Drive 管理（`DRIVE-ARCHIVE.md`）。
+- 新規／改修マップは **AI背景壁紙を使わず、凸ポリゴンGIS＋`tokyo-map-auditor` 監査PASS（≥92/100）・BFS 100%** を基準に順次高精度化する。
+- 全体仕様正本を `docs/GDD.md` に集約。100MB超の大容量素材は Git に入れず Google Drive 管理（`DRIVE-ARCHIVE.md`）。
 
 ## 未決定
 - 残りロック中の4エリア（上野・秋葉原・市ヶ谷・豊洲）のタスク解放条件。
 - Phase 3 Cloudflare Workers / DO のリージョン選定および WebSocket 同期ティックレート。
 
 ## 次の作業
-1. （ユーザー確認）`https://mamyxmamy.github.io/escape-from-tokyo/` を再読み込み（`eft-tokyo-v9`）し、2.5D建築・雨上がり反射・戦場デカール・装備外観・回収ヘリサーチライト・全7駅トップダウン背景・AAA CAD UI（ECG心電/16分割弾薬/鑑定スキャナー）を体験確認。
-2. （軽微改善候補）`PwaInstallPrompt` バナー内の `📲` 絵文字やトースト通知の `⚠` 記号を将来的にSVGへ置換。
-3. Phase 2: ドラクエ3風導入質問診断（出自パッシブ5種）、残り4エリア（上野・秋葉原・市ヶ谷・豊洲）のタスク解放ロジック。
-4. Phase 3: Cloudflare Workers / Durable Objects / D1 マルチ対応、Phase 4: Capacitor AAB 化。
+1. （ユーザー確認）`https://mamyxmamy.github.io/escape-from-tokyo/` を再読み込み（`eft-tokyo-v10`）し、新生・吉祥寺マップの道路/建物形状・ハモニカ横丁・ダイヤ街3分岐・サンロード・斜め京王井の頭線・井の頭池/弁天島東西橋・`全域 8K` ミニマップを体験確認。
+2. （次マップ監査）残り6駅（渋谷・新宿・東京・銀座・調布・八王子）も同様にポリゴンGIS＋`tokyo-map-auditor` 監査方式で順次刷新。
+3. （軽微修正候補）`base_rooftop.webp` がローカル Vite プレビューで 403 応答になる件のパス/配信確認、`PwaInstallPrompt` 絵文字の SVG 化、動物園ブロックの緑地＋小パビリオン化、神田川橋梁影の水面上レイヤー描画。
+4. Phase 2: ドラクエ3風導入質問診断（出自パッシブ5種）、残り4エリア（上野・秋葉原・市ヶ谷・豊洲）解放。Phase 3: Cloudflare Workers / DO / D1、Phase 4: Capacitor AAB 化。
 
 ## 触ってはいけない範囲
 - 秘密情報（`.env`, APIキー類）の追加・コミット。
@@ -51,9 +44,9 @@ Phase 1 MVP ＋ **ランダムパーツ特性（個体値・リロール）** �
 ## Geminiアプリ貼付用の現在地要約
 ```text
 【ESCAPE FROM TOKYO 現在地要約】
-・状態: グラフィック徹底強化(A〜E)＋全7駅トップダウン背景WebP＋AAAミリタリーCAD UI統一完了・QA済み・待機中（直近更新: Antigravity）
-・テストプレイURL: https://mamyxmamy.github.io/escape-from-tokyo/ （GitHub Pages / PWA sw v9 / npm run deploy:pages）
-・今回完了した改修: A(2.5D視差建築・HVAC/航空灯・Procedural asphalt/石畳・点字ブロック/自販機/パトカー赤青ストロボ), B(水たまり反射・小雨/波紋/灰粒子・ボリューメトリックライト埃・画面光学/NVG走査線), C(永続デカール220/煙75・3方向マズルフラッシュ・属性色トレーサー・多段爆発), D(5枠ガンスミス銃外観/リロード腕アニメ・ゾンビ突進爪/残像/絶叫二重リング/エリート瘴気・回収ヘリサーチライト/フレア・フルトン噴射), E(残り6駅1024px WebP生成&透過合成で全7駅背景完備・Title/RaidHud(ECG波形/16分割弾薬)/Result(走査線/ELITE・RIOT内訳)CAD統一), sw v9更新
-・検証済み: tsc+vite build エラー0（818 modules）、ブラウザQA(1280x720)でTitle→Base→新宿/渋谷レイド・2.5D/雨/水たまり/デカール/射撃・右ぷにコン短押しタップリロード・回収3箇所&サーチライト・フルトン射出→ResultScene・JSエラー0を確認
-・未実装（Phase 2以降）: PwaInstallPromptの絵文字SVG化（軽微）、出自診断、残り4エリア解放、Cloudflare Workers/DO/D1マルチ通信、Capacitor AAB化
+・状態: ポリゴン地形エンジン拡張＋吉祥寺マップ実地GIS再構築＋tokyo-map-auditor独立監査PASS(92/100)完了・QA済み・待機中（直近更新: Antigravity）
+・テストプレイURL: https://mamyxmamy.github.io/escape-from-tokyo/ （GitHub Pages / PWA sw v10 / npm run deploy:pages）
+・今回完了した改修: 凸ポリゴン障害物・trackAngle付き斜め高架・歩道・公園樹林・斜めアーケードをエンジン全体へ後方互換追加／吉祥寺8000x8000を1m=5.0px純ベクターGISで刷新(AI背景廃止)・JR/斜め京王井の頭線・女子大通りガード・ENE末広通り・ハモニカ横丁・ダイヤ街3分岐・サンロード・四軒寺(4寺完備)・成蹊大U字・いせや2店舗・弁天島堀割&東西橋・幸橋・水生物園・西園競技場・明星学園SW・ジブリ美術館を実地反映／sw v10更新
+・検証済み: tokyo-map-auditor 初回67/100 FAIL→再監査92/100 PASS（重大・主要欠陥0）、最終BFS 100%（39/39箱・41/41ゾンビ・10/10脱出・非凸0）、tsc+vite build エラー0（819 modules）、ブラウザQA(1280x720)で吉祥寺(北口/ハモニカ/ダイヤ街/サンロード/全域8Kミニマップ)＋新宿回帰・JS/WebGLエラー0確認
+・次候補: 渋谷・新宿・東京・銀座・調布・八王子の順次GIS監査刷新、base_rooftop.webpのdev時403調査、Phase 2(出自診断/4エリア解放)・Phase 3(Cloudflare Workers/DO/D1)・Phase 4(Capacitor AAB)
 ```

@@ -40,6 +40,10 @@ export interface MapObstacle extends Rect {
   kind: ObstacleKind;
   blocksLight: boolean;
   label?: string;
+  /** Optional clockwise polygon vertices [x0, y0, x1, y1, ...]; x/y/w/h must hold tight AABB. */
+  poly?: number[];
+  /** Optional rail axis angle in radians (screen space) for angled rail_viaduct tracks. */
+  trackAngle?: number;
 }
 
 export interface MapZone {
@@ -80,11 +84,33 @@ export interface ActiveExtractionPoint extends Vec2 {
   name: string;
 }
 
+export interface SidewalkShape {
+  rect?: Rect;
+  points?: number[];
+  color?: number;
+}
+
+export interface ParkShape {
+  points: number[];
+  color?: number;
+  trees?: { x: number; y: number; r: number }[];
+}
+
+export interface PolyArcadeShape {
+  points: number[];
+  roofColor: number;
+  ribColor: number;
+  axisAngle: number;
+  label?: string;
+}
+
 export interface MapVisualTheme {
   baseColor: number;
   archColor: number;
   archGlowColor: number;
   coreCutoutRect?: Rect;
+  sidewalks?: SidewalkShape[];
+  parks?: ParkShape[];
   roads: { rect: Rect; color: number; dashedAxis?: 'h' | 'v'; dashColor?: number }[];
   polyRoads?: {
     points: number[];
@@ -95,6 +121,7 @@ export interface MapVisualTheme {
   crosswalks: { x: number; y: number; count: number; vertical?: boolean }[];
   lineCrosswalks?: { x1: number; y1: number; x2: number; y2: number; width: number }[];
   arcades?: { rect: Rect; roofColor: number; ribColor: number; label?: string }[];
+  polyArcades?: PolyArcadeShape[];
   labels: { text: string; x: number; y: number; color: number; size?: number }[];
 }
 
@@ -511,6 +538,173 @@ export function resolveCircleRect(pos: Vec2, radius: number, r: Rect): void {
 
 export function pointInRect(p: Vec2, r: Rect): boolean {
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+}
+
+/**
+ * In screen coordinates (+x right, +y down), shoelace sum > 0 means clockwise winding.
+ * Normalizing polygons clockwise ensures edge outward normal is (dy/len, -dx/len).
+ */
+export function ensureClockwisePoly(pts: number[]): number[] {
+  const n = pts.length;
+  if (n < 6) return pts.slice();
+  let sum = 0;
+  for (let i = 0; i < n; i += 2) {
+    const ni = (i + 2) % n;
+    sum += pts[i] * pts[ni + 1] - pts[ni] * pts[i + 1];
+  }
+  if (sum >= 0) return pts.slice();
+  const rev: number[] = [];
+  for (let i = n - 2; i >= 0; i -= 2) {
+    rev.push(pts[i], pts[i + 1]);
+  }
+  return rev;
+}
+
+export function computePolyBounds(pts: number[]): Rect {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < pts.length; i += 2) {
+    const x = pts[i];
+    const y = pts[i + 1];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) };
+}
+
+export function pointInPolygon(px: number, py: number, poly: number[]): boolean {
+  let inside = false;
+  const n = poly.length;
+  for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+    const xi = poly[i];
+    const yi = poly[i + 1];
+    const xj = poly[j];
+    const yj = poly[j + 1];
+    const intersect =
+      yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+export function pointInObstacle(p: Vec2, o: MapObstacle): boolean {
+  if (p.x < o.x || p.x > o.x + o.w || p.y < o.y || p.y > o.y + o.h) return false;
+  if (o.poly && o.poly.length >= 6) {
+    return pointInPolygon(p.x, p.y, o.poly);
+  }
+  return true;
+}
+
+export function closestObstacleNormal(p: Vec2, o: MapObstacle): Vec2 {
+  const poly = o.poly;
+  if (!poly || poly.length < 6) {
+    const dl = Math.abs(p.x - o.x);
+    const dr = Math.abs(o.x + o.w - p.x);
+    const dt = Math.abs(p.y - o.y);
+    const db = Math.abs(o.y + o.h - p.y);
+    const m = Math.min(dl, dr, dt, db);
+    if (m === dl) return { x: -1, y: 0 };
+    if (m === dr) return { x: 1, y: 0 };
+    if (m === dt) return { x: 0, y: -1 };
+    return { x: 0, y: 1 };
+  }
+  let bestDistSq = Infinity;
+  let bestNx = 0;
+  let bestNy = -1;
+  const n = poly.length;
+  for (let i = 0; i < n; i += 2) {
+    const ni = (i + 2) % n;
+    const ax = poly[i];
+    const ay = poly[i + 1];
+    const bx = poly[ni];
+    const by = poly[ni + 1];
+    const abx = bx - ax;
+    const aby = by - ay;
+    const abLenSq = abx * abx + aby * aby;
+    if (abLenSq < 1e-8) continue;
+    const t = Math.max(0, Math.min(1, ((p.x - ax) * abx + (p.y - ay) * aby) / abLenSq));
+    const cx = ax + abx * t;
+    const cy = ay + aby * t;
+    const dx = p.x - cx;
+    const dy = p.y - cy;
+    const dSq = dx * dx + dy * dy;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      const len = Math.sqrt(abLenSq);
+      bestNx = aby / len;
+      bestNy = -abx / len;
+    }
+  }
+  return { x: bestNx, y: bestNy };
+}
+
+export function resolveCircleObstacle(pos: Vec2, radius: number, o: MapObstacle): void {
+  if (
+    pos.x + radius <= o.x ||
+    pos.x - radius >= o.x + o.w ||
+    pos.y + radius <= o.y ||
+    pos.y - radius >= o.y + o.h
+  ) {
+    return;
+  }
+  const poly = o.poly;
+  if (!poly || poly.length < 6) {
+    resolveCircleRect(pos, radius, o);
+    return;
+  }
+
+  let bestDistSq = Infinity;
+  let bestCx = pos.x;
+  let bestCy = pos.y;
+  let bestNx = 0;
+  let bestNy = -1;
+  const n = poly.length;
+
+  for (let i = 0; i < n; i += 2) {
+    const ni = (i + 2) % n;
+    const ax = poly[i];
+    const ay = poly[i + 1];
+    const bx = poly[ni];
+    const by = poly[ni + 1];
+    const abx = bx - ax;
+    const aby = by - ay;
+    const abLenSq = abx * abx + aby * aby;
+    if (abLenSq < 1e-8) continue;
+    const t = Math.max(0, Math.min(1, ((pos.x - ax) * abx + (pos.y - ay) * aby) / abLenSq));
+    const cx = ax + abx * t;
+    const cy = ay + aby * t;
+    const dx = pos.x - cx;
+    const dy = pos.y - cy;
+    const dSq = dx * dx + dy * dy;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestCx = cx;
+      bestCy = cy;
+      const len = Math.sqrt(abLenSq);
+      bestNx = aby / len;
+      bestNy = -abx / len;
+    }
+  }
+
+  const inside = pointInPolygon(pos.x, pos.y, poly);
+  if (!inside && bestDistSq >= radius * radius) return;
+
+  if (inside) {
+    pos.x = bestCx + bestNx * radius;
+    pos.y = bestCy + bestNy * radius;
+  } else if (bestDistSq > 1e-6) {
+    const dist = Math.sqrt(bestDistSq);
+    const push = radius - dist;
+    pos.x += ((pos.x - bestCx) / dist) * push;
+    pos.y += ((pos.y - bestCy) / dist) * push;
+  } else {
+    pos.x = bestCx + bestNx * radius;
+    pos.y = bestCy + bestNy * radius;
+  }
 }
 
 export function segmentIntersectsRect(

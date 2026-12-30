@@ -53,6 +53,15 @@ function collectLightSegments(
   for (const o of obstacles) {
     if (!o.blocksLight) continue;
     if (o.x > maxX || o.x + o.w < minX || o.y > maxY || o.y + o.h < minY) continue;
+    const poly = o.poly;
+    if (poly && poly.length >= 6) {
+      const n = poly.length;
+      for (let i = 0; i < n; i += 2) {
+        const ni = (i + 2) % n;
+        segs.push({ ax: poly[i], ay: poly[i + 1], bx: poly[ni], by: poly[ni + 1] });
+      }
+      continue;
+    }
     const x1 = o.x;
     const y1 = o.y;
     const x2 = o.x + o.w;
@@ -90,6 +99,20 @@ export function computeLightConePolygon(
       o.y > origin.y + range ||
       o.y + o.h < origin.y - range
     ) {
+      continue;
+    }
+    const poly = o.poly;
+    if (poly && poly.length >= 6) {
+      for (let i = 0; i < poly.length; i += 2) {
+        const cx = poly[i];
+        const cy = poly[i + 1];
+        const d = Math.hypot(cx - origin.x, cy - origin.y);
+        if (d > range + 20 || d < 1) continue;
+        const rel = normalizeAngle(Math.atan2(cy - origin.y, cx - origin.x) - aimAngle);
+        if (rel >= -halfAngle && rel <= halfAngle) {
+          relAngles.push(rel - 0.0012, rel, rel + 0.0012);
+        }
+      }
       continue;
     }
     const corners: [number, number][] = [

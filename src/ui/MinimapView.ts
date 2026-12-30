@@ -102,10 +102,23 @@ export class MinimapView {
       sctx.stroke();
     }
 
-    // Dynamic roads, plazas, diagonal avenues & covered arcades
+    // Dynamic parks, roads, plazas, sidewalks, diagonal avenues & covered arcades
     const theme = world.map.visualTheme;
     if (theme) {
-      sctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+      if (theme.parks) {
+        for (const pk of theme.parks) {
+          if (pk.points.length < 6) continue;
+          sctx.fillStyle = pk.color ? `#${pk.color.toString(16).padStart(6, '0')}` : '#12271e';
+          sctx.beginPath();
+          sctx.moveTo(pk.points[0] * sx, pk.points[1] * sy);
+          for (let i = 2; i < pk.points.length; i += 2) {
+            sctx.lineTo(pk.points[i] * sx, pk.points[i + 1] * sy);
+          }
+          sctx.closePath();
+          sctx.fill();
+        }
+      }
+      sctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
       for (const p of theme.plazas) {
         sctx.fillRect(p.rect.x * sx, p.rect.y * sy, p.rect.w * sx, p.rect.h * sy);
       }
@@ -124,15 +137,44 @@ export class MinimapView {
           sctx.fill();
         }
       }
+      if (theme.sidewalks) {
+        sctx.fillStyle = 'rgba(148, 163, 184, 0.09)';
+        for (const sw of theme.sidewalks) {
+          if (sw.points && sw.points.length >= 6) {
+            sctx.beginPath();
+            sctx.moveTo(sw.points[0] * sx, sw.points[1] * sy);
+            for (let i = 2; i < sw.points.length; i += 2) {
+              sctx.lineTo(sw.points[i] * sx, sw.points[i + 1] * sy);
+            }
+            sctx.closePath();
+            sctx.fill();
+          } else if (sw.rect) {
+            sctx.fillRect(sw.rect.x * sx, sw.rect.y * sy, sw.rect.w * sx, sw.rect.h * sy);
+          }
+        }
+      }
       if (theme.arcades) {
         sctx.fillStyle = 'rgba(45, 212, 191, 0.24)';
         for (const ac of theme.arcades) {
           sctx.fillRect(ac.rect.x * sx, ac.rect.y * sy, ac.rect.w * sx, ac.rect.h * sy);
         }
       }
+      if (theme.polyArcades) {
+        sctx.fillStyle = 'rgba(45, 212, 191, 0.26)';
+        for (const ac of theme.polyArcades) {
+          if (ac.points.length < 6) continue;
+          sctx.beginPath();
+          sctx.moveTo(ac.points[0] * sx, ac.points[1] * sy);
+          for (let i = 2; i < ac.points.length; i += 2) {
+            sctx.lineTo(ac.points[i] * sx, ac.points[i + 1] * sy);
+          }
+          sctx.closePath();
+          sctx.fill();
+        }
+      }
     }
 
-    // Obstacles colored by architectural kind
+    // Obstacles colored by architectural kind (polygon-aware)
     for (const o of world.map.obstacles) {
       if (o.kind === 'cylinder_tower') {
         sctx.fillStyle = '#475569';
@@ -143,12 +185,23 @@ export class MinimapView {
         continue;
       }
       if (o.kind === 'water') sctx.fillStyle = '#0c4a6e';
-      else if (o.kind === 'rail_viaduct') sctx.fillStyle = '#525260';
+      else if (o.kind === 'rail_viaduct') sctx.fillStyle = '#64748b';
       else if (o.kind === 'red_brick' || o.kind === 'shrine') sctx.fillStyle = '#7f1d1d';
       else if (o.kind === 'riot_van') sctx.fillStyle = '#3b82f6';
       else if (o.kind === 'building' || o.kind === 'wall') sctx.fillStyle = '#2c394a';
       else sctx.fillStyle = '#475569';
-      sctx.fillRect(o.x * sx, o.y * sy, Math.max(1.5, o.w * sx), Math.max(1.5, o.h * sy));
+
+      if (o.poly && o.poly.length >= 6) {
+        sctx.beginPath();
+        sctx.moveTo(o.poly[0] * sx, o.poly[1] * sy);
+        for (let i = 2; i < o.poly.length; i += 2) {
+          sctx.lineTo(o.poly[i] * sx, o.poly[i + 1] * sy);
+        }
+        sctx.closePath();
+        sctx.fill();
+      } else {
+        sctx.fillRect(o.x * sx, o.y * sy, Math.max(1.5, o.w * sx), Math.max(1.5, o.h * sy));
+      }
     }
 
     // Highlight central station core perimeter subtly

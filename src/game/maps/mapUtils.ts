@@ -1,7 +1,9 @@
 import { WORLD_HEIGHT, WORLD_WIDTH, ZOMBIE_STATS } from '../../shared/constants';
 import type { ItemTier, Vec2, ZombieType } from '../../shared/types';
 import {
-  resolveCircleRect,
+  computePolyBounds,
+  ensureClockwisePoly,
+  resolveCircleObstacle,
   type CrateSpawn,
   type KabukichoMapData,
   type MapObstacle,
@@ -12,6 +14,54 @@ import {
 export const CORE_MAP_WIDTH = 4000;
 export const CORE_MAP_HEIGHT = 4000;
 export const CORE_OFFSET = 2000;
+
+export function makeAngledRectPoly(
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  angleRad: number
+): number[] {
+  const cos = Math.cos(angleRad);
+  const sin = Math.sin(angleRad);
+  const hw = w / 2;
+  const hh = h / 2;
+  const corners: [number, number][] = [
+    [-hw, -hh],
+    [hw, -hh],
+    [hw, hh],
+    [-hw, hh],
+  ];
+  const pts: number[] = [];
+  for (const [lx, ly] of corners) {
+    pts.push(cx + lx * cos - ly * sin, cy + lx * sin + ly * cos);
+  }
+  return ensureClockwisePoly(pts);
+}
+
+export function makeRibbonPoly(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  width: number
+): number[] {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = (-dy / len) * (width / 2);
+  const ny = (dx / len) * (width / 2);
+  return ensureClockwisePoly([
+    x1 - nx,
+    y1 - ny,
+    x2 - nx,
+    y2 - ny,
+    x2 + nx,
+    y2 + ny,
+    x1 + nx,
+    y1 + ny,
+  ]);
+}
 
 export function createMapBuilder(width = CORE_MAP_WIDTH, height = CORE_MAP_HEIGHT) {
   const obstacles: MapObstacle[] = [];
@@ -29,6 +79,29 @@ export function createMapBuilder(width = CORE_MAP_WIDTH, height = CORE_MAP_HEIGH
     obstacles.push({ id: `obs_${obsId++}`, x, y, w, h, kind, blocksLight, label });
   };
 
+  const addPoly = (
+    points: number[],
+    kind: ObstacleKind,
+    blocksLight = true,
+    label?: string,
+    trackAngle?: number
+  ) => {
+    const poly = ensureClockwisePoly(points);
+    const bounds = computePolyBounds(poly);
+    obstacles.push({
+      id: `obs_${obsId++}`,
+      x: bounds.x,
+      y: bounds.y,
+      w: bounds.w,
+      h: bounds.h,
+      kind,
+      blocksLight,
+      label,
+      poly,
+      trackAngle,
+    });
+  };
+
   // Perimeter quarantine walls
   const t = 48;
   add(0, 0, width, t, 'wall', true);
@@ -36,7 +109,7 @@ export function createMapBuilder(width = CORE_MAP_WIDTH, height = CORE_MAP_HEIGH
   add(0, 0, t, height, 'wall', true);
   add(width - t, 0, t, height, 'wall', true);
 
-  return { obstacles, add };
+  return { obstacles, add, addPoly };
 }
 
 export function createOuterAdder(map: KabukichoMapData, prefix: string) {
@@ -98,22 +171,8 @@ export function makeDiagonalRoad(
   color: number;
   centerLine?: { x1: number; y1: number; x2: number; y2: number; color: number };
 } {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = (-dy / len) * (width / 2);
-  const ny = (dx / len) * (width / 2);
   return {
-    points: [
-      x1 - nx,
-      y1 - ny,
-      x1 + nx,
-      y1 + ny,
-      x2 + nx,
-      y2 + ny,
-      x2 - nx,
-      y2 - ny,
-    ],
+    points: makeRibbonPoly(x1, y1, x2, y2, width),
     color,
     centerLine: centerLineColor
       ? { x1, y1, x2, y2, color: centerLineColor }
@@ -141,6 +200,7 @@ export function translateCoreMapToOpenWorld(core: KabukichoMapData): KabukichoMa
       ...o,
       x: o.x + off,
       y: o.y + off,
+      poly: o.poly ? o.poly.map((v) => v + off) : undefined,
     }));
 
   const t = 48;
@@ -162,6 +222,16 @@ export function translateCoreMapToOpenWorld(core: KabukichoMapData): KabukichoMa
               h: core.visualTheme.coreCutoutRect.h,
             }
           : undefined,
+        sidewalks: core.visualTheme.sidewalks?.map((sw) => ({
+          ...sw,
+          rect: sw.rect ? { ...sw.rect, x: sw.rect.x + off, y: sw.rect.y + off } : undefined,
+          points: sw.points?.map((v) => v + off),
+        })),
+        parks: core.visualTheme.parks?.map((pk) => ({
+          ...pk,
+          points: pk.points.map((v) => v + off),
+          trees: pk.trees?.map((tr) => ({ x: tr.x + off, y: tr.y + off, r: tr.r })),
+        })),
         roads: core.visualTheme.roads.map((r) => ({
           ...r,
           rect: { ...r.rect, x: r.rect.x + off, y: r.rect.y + off },
@@ -198,6 +268,10 @@ export function translateCoreMapToOpenWorld(core: KabukichoMapData): KabukichoMa
         arcades: core.visualTheme.arcades?.map((ac) => ({
           ...ac,
           rect: { ...ac.rect, x: ac.rect.x + off, y: ac.rect.y + off },
+        })),
+        polyArcades: core.visualTheme.polyArcades?.map((ac) => ({
+          ...ac,
+          points: ac.points.map((v) => v + off),
         })),
         labels: core.visualTheme.labels.map((lb) => ({
           ...lb,
@@ -270,7 +344,7 @@ function pushClearOfObstacles(
   radius: number,
   obstacles: MapObstacle[]
 ): void {
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 4; pass++) {
     for (const o of obstacles) {
       if (
         pos.x + radius < o.x ||
@@ -280,7 +354,7 @@ function pushClearOfObstacles(
       ) {
         continue;
       }
-      resolveCircleRect(pos, radius, o);
+      resolveCircleObstacle(pos, radius, o);
     }
     clampWorld(pos, radius);
   }
@@ -288,7 +362,7 @@ function pushClearOfObstacles(
 
 /**
  * Pushes player spawn, crates, zombies, and extraction points cleanly out of
- * every obstacle rectangle (buildings, water, viaducts, shrines, towers, vehicles).
+ * every obstacle rectangle or polygon (buildings, water, viaducts, shrines, towers, vehicles).
  */
 export function sanitizeMapSpawns(map: KabukichoMapData): KabukichoMapData {
   pushClearOfObstacles(map.playerSpawn, 28, map.obstacles);

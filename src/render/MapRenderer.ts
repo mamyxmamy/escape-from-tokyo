@@ -1,5 +1,5 @@
 import { Assets, Container, Graphics, Sprite, Text, TilingSprite } from 'pixi.js';
-import type { KabukichoMapData, MapLandmark, MapObstacle } from '../game/KabukichoMap';
+import { pointInPolygon, type KabukichoMapData, type MapLandmark, type MapObstacle } from '../game/KabukichoMap';
 import { getAsphaltTexture, getPlazaTileTexture } from './ProceduralTextures';
 
 export class MapRenderer {
@@ -151,6 +151,29 @@ export class MapRenderer {
     }
 
     if (theme) {
+      // Natural parks & layered tree canopies rendered beneath roads/sidewalks
+      if (theme.parks) {
+        for (const pk of theme.parks) {
+          if (pk.points.length < 6) continue;
+          g.poly(pk.points).fill({ color: pk.color ?? 0x13261d });
+          g.poly(pk.points).stroke({ width: 2.2, color: 0x264637, alpha: 0.72 });
+          if (pk.trees) {
+            for (const tr of pk.trees) {
+              g.circle(tr.x + 3, tr.y + 4, tr.r).fill({ color: 0x050a08, alpha: 0.36 });
+              g.circle(tr.x, tr.y, tr.r).fill({ color: 0x163325, alpha: 0.92 });
+              g.circle(tr.x - tr.r * 0.16, tr.y - tr.r * 0.18, tr.r * 0.68).fill({
+                color: 0x224c35,
+                alpha: 0.76,
+              });
+              g.circle(tr.x - tr.r * 0.25, tr.y - tr.r * 0.25, tr.r * 0.3).fill({
+                color: 0x3b7650,
+                alpha: 0.45,
+              });
+            }
+          }
+        }
+      }
+
       const rectOverlapsCutout = (r: { x: number; y: number; w: number; h: number }) =>
         Boolean(
           cutout &&
@@ -183,7 +206,7 @@ export class MapRenderer {
         }
       }
 
-      // Diagonal / polygonal radial roads (Shibuya, Hachioji fan roads, etc.)
+      // Diagonal / polygonal radial roads (Shibuya, Hachioji, Kichijoji angled arterials)
       if (theme.polyRoads) {
         for (const pr of theme.polyRoads) {
           g.poly(pr.points).fill({ color: pr.color, alpha: cutout ? 0.72 : 1 });
@@ -222,6 +245,24 @@ export class MapRenderer {
           g.moveTo(plaza.rect.x, y)
             .lineTo(plaza.rect.x + plaza.rect.w, y)
             .stroke({ width: 1, color: gridCol, alpha: 0.18 });
+        }
+      }
+
+      // Raised city-block sidewalks & curbstones framing building footprints
+      if (theme.sidewalks) {
+        for (const sw of theme.sidewalks) {
+          const fillCol = sw.color ?? 0x2a3441;
+          if (sw.points && sw.points.length >= 6) {
+            g.poly(sw.points).fill({ color: fillCol });
+            g.poly(sw.points).stroke({ width: 2, color: 0x64748b, alpha: 0.55 });
+          } else if (sw.rect) {
+            g.rect(sw.rect.x, sw.rect.y, sw.rect.w, sw.rect.h).fill({ color: fillCol });
+            g.rect(sw.rect.x, sw.rect.y, sw.rect.w, sw.rect.h).stroke({
+              width: 2,
+              color: 0x64748b,
+              alpha: 0.55,
+            });
+          }
         }
       }
 
@@ -363,7 +404,7 @@ export class MapRenderer {
       }
     }
 
-    // Draw semi-transparent covered shopping arcades & canopies
+    // Draw semi-transparent covered shopping arcades & angled polyArcades (e.g. Dia-gai 3-branch)
     if (theme?.arcades) {
       const ag = this.arcadeOverlay;
       for (const ac of theme.arcades) {
@@ -371,7 +412,6 @@ export class MapRenderer {
         ag.rect(x, y, w, h).fill({ color: ac.roofColor, alpha: 0.13 });
         ag.rect(x, y, w, h).stroke({ width: 2.5, color: ac.ribColor, alpha: 0.52 });
         if (h >= w) {
-          // Vertical N-S covered arcade
           ag.moveTo(x + w / 2, y)
             .lineTo(x + w / 2, y + h)
             .stroke({ width: 2, color: ac.ribColor, alpha: 0.42 });
@@ -381,7 +421,6 @@ export class MapRenderer {
               .stroke({ width: 1.5, color: ac.ribColor, alpha: 0.34 });
           }
         } else {
-          // Horizontal E-W covered arcade
           ag.moveTo(x, y + h / 2)
             .lineTo(x + w, y + h / 2)
             .stroke({ width: 2, color: ac.ribColor, alpha: 0.42 });
@@ -408,6 +447,76 @@ export class MapRenderer {
           if (h > w * 1.8) {
             t.rotation = -Math.PI / 2;
           }
+          this.container.addChild(t);
+        }
+      }
+    }
+
+    if (theme?.polyArcades) {
+      const ag = this.arcadeOverlay;
+      for (const ac of theme.polyArcades) {
+        if (ac.points.length < 6) continue;
+        ag.poly(ac.points).fill({ color: ac.roofColor, alpha: 0.14 });
+        ag.poly(ac.points).stroke({ width: 2.5, color: ac.ribColor, alpha: 0.56 });
+
+        let cx = 0;
+        let cy = 0;
+        const vCount = ac.points.length / 2;
+        for (let i = 0; i < ac.points.length; i += 2) {
+          cx += ac.points[i];
+          cy += ac.points[i + 1];
+        }
+        cx /= vCount;
+        cy /= vCount;
+
+        const ux = Math.cos(ac.axisAngle);
+        const uy = Math.sin(ac.axisAngle);
+        const nx = -uy;
+        const ny = ux;
+        let minP = Infinity;
+        let maxP = -Infinity;
+        let minN = Infinity;
+        let maxN = -Infinity;
+        for (let i = 0; i < ac.points.length; i += 2) {
+          const dx = ac.points[i] - cx;
+          const dy = ac.points[i + 1] - cy;
+          const dp = dx * ux + dy * uy;
+          const dn = dx * nx + dy * ny;
+          if (dp < minP) minP = dp;
+          if (dp > maxP) maxP = dp;
+          if (dn < minN) minN = dn;
+          if (dn > maxN) maxN = dn;
+        }
+        const halfW = Math.max(20, (maxN - minN) * 0.48);
+        ag.moveTo(cx + ux * minP, cy + uy * minP)
+          .lineTo(cx + ux * maxP, cy + uy * maxP)
+          .stroke({ width: 2, color: ac.ribColor, alpha: 0.44 });
+        for (let d = minP + 26; d < maxP - 18; d += 52) {
+          const rx = cx + ux * d;
+          const ry = cy + uy * d;
+          ag.moveTo(rx - nx * halfW, ry - ny * halfW)
+            .lineTo(rx + nx * halfW, ry + ny * halfW)
+            .stroke({ width: 1.5, color: ac.ribColor, alpha: 0.34 });
+        }
+
+        if (ac.label) {
+          const t = new Text({
+            text: ac.label,
+            style: {
+              fontFamily: '"Chakra Petch", "Noto Sans JP", sans-serif',
+              fontSize: 15,
+              fontWeight: '700',
+              fill: ac.ribColor,
+              letterSpacing: 2.5,
+            },
+          });
+          t.alpha = 0.6;
+          t.anchor.set(0.5);
+          t.position.set(cx, cy);
+          let rot = ac.axisAngle;
+          if (rot > Math.PI / 2) rot -= Math.PI;
+          if (rot < -Math.PI / 2) rot += Math.PI;
+          t.rotation = rot;
           this.container.addChild(t);
         }
       }
@@ -467,7 +576,6 @@ export class MapRenderer {
         .lineTo(lm.x + 36, lm.y + 12)
         .stroke({ width: 1.5, color: 0xfbbf24, alpha: 0.8 });
     } else if (lm.kind === 'catenary_arch') {
-      // Steel-teal former Keio railway overhead catenary frame
       g.rect(lm.x - 6, lm.y - r, 12, r * 2).fill({ color: 0x334155 });
       g.rect(lm.x - 6, lm.y - r, 12, r * 2).stroke({ width: 1.8, color: 0x2ec4b6 });
       g.rect(lm.x - 10, lm.y - r - 6, 20, 12).fill({ color: 0x2ec4b6, alpha: 0.8 });
@@ -481,7 +589,6 @@ export class MapRenderer {
     } else if (lm.kind === 'godzilla') {
       g.circle(lm.x, lm.y, r).fill({ color: 0x181c22 });
       g.circle(lm.x, lm.y, r).stroke({ width: 2.5, color: 0x38bdf8, alpha: 0.75 });
-      // Jagged dorsal crest
       g.poly([
         lm.x - 18,
         lm.y - 6,
@@ -494,7 +601,6 @@ export class MapRenderer {
         lm.x + 22,
         lm.y - 2,
       ]).fill({ color: 0x38bdf8, alpha: 0.7 });
-      // Glowing eyes peering south onto Cinecity Square
       g.circle(lm.x - 10, lm.y + 10, 4).fill({ color: 0xff4d4d });
       g.circle(lm.x + 10, lm.y + 10, 4).fill({ color: 0xff4d4d });
     }
@@ -535,58 +641,127 @@ export class MapRenderer {
   }
 
   private drawObstacle(g: Graphics, o: MapObstacle): void {
+    const hasPoly = Boolean(o.poly && o.poly.length >= 6);
     if (o.kind === 'building' || o.kind === 'red_brick' || o.kind === 'shrine') {
-      // Ground ambient-occlusion foundation footprint (extruded walls & roof drawn by Building25DRenderer)
-      g.rect(o.x - 6, o.y - 6, o.w + 12, o.h + 12).fill({ color: 0x04070c, alpha: 0.36 });
-      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x0f151e });
-      g.rect(o.x, o.y, o.w, o.h).stroke({
-        width: 2.2,
-        color: o.kind === 'red_brick' ? 0xd97706 : o.kind === 'shrine' ? 0xef4444 : 0x475569,
-        alpha: 0.72,
-      });
-      // Glowing street-side vending machine tucked along south curb of select buildings
-      if (o.kind === 'building' && o.w >= 180 && ((Math.round(o.x + o.y) / 10) | 0) % 3 === 0) {
-        const vx = o.x + Math.min(o.w - 38, 42);
-        const vy = o.y + o.h;
-        g.rect(vx, vy, 22, 9).fill({ color: 0x1e293b });
-        g.rect(vx + 2, vy + 2, 8, 5).fill({ color: 0xe0f2fe, alpha: 0.92 });
-        g.rect(vx + 12, vy + 2, 8, 5).fill({ color: 0xf87171, alpha: 0.9 });
+      const rim = o.kind === 'red_brick' ? 0xd97706 : o.kind === 'shrine' ? 0xef4444 : 0x475569;
+      if (hasPoly && o.poly) {
+        const aoPts = o.poly.map((v, idx) => (idx % 2 === 0 ? v + 3 : v + 4));
+        g.poly(aoPts).fill({ color: 0x04070c, alpha: 0.36 });
+        g.poly(o.poly).fill({ color: 0x0f151e });
+        g.poly(o.poly).stroke({ width: 2.2, color: rim, alpha: 0.72 });
+      } else {
+        // Ground ambient-occlusion foundation footprint (extruded walls & roof drawn by Building25DRenderer)
+        g.rect(o.x - 6, o.y - 6, o.w + 12, o.h + 12).fill({ color: 0x04070c, alpha: 0.36 });
+        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x0f151e });
+        g.rect(o.x, o.y, o.w, o.h).stroke({ width: 2.2, color: rim, alpha: 0.72 });
+        if (o.kind === 'building' && o.w >= 180 && ((Math.round(o.x + o.y) / 10) | 0) % 3 === 0) {
+          const vx = o.x + Math.min(o.w - 38, 42);
+          const vy = o.y + o.h;
+          g.rect(vx, vy, 22, 9).fill({ color: 0x1e293b });
+          g.rect(vx + 2, vy + 2, 8, 5).fill({ color: 0xe0f2fe, alpha: 0.92 });
+          g.rect(vx + 12, vy + 2, 8, 5).fill({ color: 0xf87171, alpha: 0.9 });
+        }
       }
     } else if (o.kind === 'water') {
-      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x092233 });
-      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3.4, color: 0x475569 });
-      g.rect(o.x + 6, o.y + 6, Math.max(0, o.w - 12), Math.max(0, o.h - 12)).stroke({
-        width: 1.5,
-        color: 0x38bdf8,
-        alpha: 0.34,
-      });
-      for (let wy = o.y + 22; wy < o.y + o.h - 16; wy += 32) {
-        g.moveTo(o.x + 16, wy)
-          .lineTo(o.x + o.w - 16, wy)
-          .stroke({ width: 1.4, color: 0x38bdf8, alpha: 0.22 });
+      if (hasPoly && o.poly) {
+        g.poly(o.poly).fill({ color: 0x092233 });
+        g.poly(o.poly).stroke({ width: 4, color: 0x475569 });
+        g.poly(o.poly).stroke({ width: 1.6, color: 0x38bdf8, alpha: 0.38 });
+        // Subtle horizontal ripples clipped cleanly inside the organic pond polygon
+        for (let wy = o.y + 24; wy < o.y + o.h - 20; wy += 34) {
+          for (let wx = o.x + 20; wx < o.x + o.w - 60; wx += 90) {
+            if (pointInPolygon(wx + 24, wy, o.poly) && pointInPolygon(wx, wy, o.poly) && pointInPolygon(wx + 48, wy, o.poly)) {
+              g.moveTo(wx, wy)
+                .lineTo(wx + 48, wy)
+                .stroke({ width: 1.4, color: 0x38bdf8, alpha: 0.24 });
+            }
+          }
+        }
+      } else {
+        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x092233 });
+        g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3.4, color: 0x475569 });
+        g.rect(o.x + 6, o.y + 6, Math.max(0, o.w - 12), Math.max(0, o.h - 12)).stroke({
+          width: 1.5,
+          color: 0x38bdf8,
+          alpha: 0.34,
+        });
+        for (let wy = o.y + 22; wy < o.y + o.h - 16; wy += 32) {
+          g.moveTo(o.x + 16, wy)
+            .lineTo(o.x + o.w - 16, wy)
+            .stroke({ width: 1.4, color: 0x38bdf8, alpha: 0.22 });
+        }
       }
       this.addObstacleLabel(o, 0x7dd3fc);
     } else if (o.kind === 'rail_viaduct') {
-      g.rect(o.x + 8, o.y + 10, o.w, o.h).fill({ color: 0x06090e, alpha: 0.55 });
-      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x1b2029 });
-      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3, color: 0x64748b });
-      if (o.w >= o.h) {
-        for (let tx = o.x + 16; tx < o.x + o.w - 12; tx += 22) {
-          g.rect(tx, o.y + 16, 4, o.h - 32).fill({ color: 0x475569, alpha: 0.72 });
+      if (hasPoly && o.poly) {
+        const shPts = o.poly.map((v, idx) => (idx % 2 === 0 ? v + 6 : v + 8));
+        g.poly(shPts).fill({ color: 0x06090e, alpha: 0.52 });
+        g.poly(o.poly).fill({ color: 0x1b2029 });
+        g.poly(o.poly).stroke({ width: 3, color: 0x64748b });
+        const ang = o.trackAngle ?? 0;
+        const ux = Math.cos(ang);
+        const uy = Math.sin(ang);
+        const nx = -uy;
+        const ny = ux;
+        let cx = 0;
+        let cy = 0;
+        const vCount = o.poly.length / 2;
+        for (let i = 0; i < o.poly.length; i += 2) {
+          cx += o.poly[i];
+          cy += o.poly[i + 1];
         }
-        for (const frac of [0.24, 0.36, 0.64, 0.76]) {
-          g.moveTo(o.x + 6, o.y + o.h * frac)
-            .lineTo(o.x + o.w - 6, o.y + o.h * frac)
+        cx /= vCount;
+        cy /= vCount;
+        let minP = Infinity;
+        let maxP = -Infinity;
+        let minN = Infinity;
+        let maxN = -Infinity;
+        for (let i = 0; i < o.poly.length; i += 2) {
+          const dx = o.poly[i] - cx;
+          const dy = o.poly[i + 1] - cy;
+          const dp = dx * ux + dy * uy;
+          const dn = dx * nx + dy * ny;
+          if (dp < minP) minP = dp;
+          if (dp > maxP) maxP = dp;
+          if (dn < minN) minN = dn;
+          if (dn > maxN) maxN = dn;
+        }
+        const halfW = Math.max(18, (maxN - minN) * 0.44);
+        for (let d = minP + 16; d < maxP - 12; d += 22) {
+          const tx = cx + ux * d;
+          const ty = cy + uy * d;
+          g.moveTo(tx - nx * halfW, ty - ny * halfW)
+            .lineTo(tx + nx * halfW, ty + ny * halfW)
+            .stroke({ width: 4, color: 0x475569, alpha: 0.72 });
+        }
+        for (const frac of [-0.52, -0.26, 0.26, 0.52]) {
+          const off = halfW * frac;
+          g.moveTo(cx + ux * (minP + 6) + nx * off, cy + uy * (minP + 6) + ny * off)
+            .lineTo(cx + ux * (maxP - 6) + nx * off, cy + uy * (maxP - 6) + ny * off)
             .stroke({ width: 2, color: 0xcbd5e1, alpha: 0.75 });
         }
       } else {
-        for (let ty = o.y + 16; ty < o.y + o.h - 12; ty += 22) {
-          g.rect(o.x + 16, ty, o.w - 32, 4).fill({ color: 0x475569, alpha: 0.72 });
-        }
-        for (const frac of [0.24, 0.36, 0.64, 0.76]) {
-          g.moveTo(o.x + o.w * frac, o.y + 6)
-            .lineTo(o.x + o.w * frac, o.y + o.h - 6)
-            .stroke({ width: 2, color: 0xcbd5e1, alpha: 0.75 });
+        g.rect(o.x + 8, o.y + 10, o.w, o.h).fill({ color: 0x06090e, alpha: 0.55 });
+        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x1b2029 });
+        g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3, color: 0x64748b });
+        if (o.w >= o.h) {
+          for (let tx = o.x + 16; tx < o.x + o.w - 12; tx += 22) {
+            g.rect(tx, o.y + 16, 4, o.h - 32).fill({ color: 0x475569, alpha: 0.72 });
+          }
+          for (const frac of [0.24, 0.36, 0.64, 0.76]) {
+            g.moveTo(o.x + 6, o.y + o.h * frac)
+              .lineTo(o.x + o.w - 6, o.y + o.h * frac)
+              .stroke({ width: 2, color: 0xcbd5e1, alpha: 0.75 });
+          }
+        } else {
+          for (let ty = o.y + 16; ty < o.y + o.h - 12; ty += 22) {
+            g.rect(o.x + 16, ty, o.w - 32, 4).fill({ color: 0x475569, alpha: 0.72 });
+          }
+          for (const frac of [0.24, 0.36, 0.64, 0.76]) {
+            g.moveTo(o.x + o.w * frac, o.y + 6)
+              .lineTo(o.x + o.w * frac, o.y + o.h - 6)
+              .stroke({ width: 2, color: 0xcbd5e1, alpha: 0.75 });
+          }
         }
       }
       this.addObstacleLabel(o, 0xe2e8f0);
@@ -606,10 +781,10 @@ export class MapRenderer {
       g.roundRect(o.x, o.y, o.w, o.h, 6).stroke({ width: 2, color: 0x93c5fd, alpha: 0.88 });
       if (o.w > o.h) {
         g.rect(o.x + 14, o.y + 11, o.w - 28, o.h - 22).fill({ color: 0x2b4366 });
-        g.rect(o.x + 6, o.y + 8, 8, o.h - 16).fill({ color: 0x0f172a }); // windshield
-        g.rect(o.x + o.w - 8, o.y + 10, 4, 8).fill({ color: 0xfef3c7 }); // headlights
+        g.rect(o.x + 6, o.y + 8, 8, o.h - 16).fill({ color: 0x0f172a });
+        g.rect(o.x + o.w - 8, o.y + 10, 4, 8).fill({ color: 0xfef3c7 });
         g.rect(o.x + o.w - 8, o.y + o.h - 18, 4, 8).fill({ color: 0xfef3c7 });
-        g.rect(o.x + o.w * 0.45, o.y + 6, 16, o.h - 12).fill({ color: 0x0b1017 }); // roof lightbar mount
+        g.rect(o.x + o.w * 0.45, o.y + 6, 16, o.h - 12).fill({ color: 0x0b1017 });
       } else {
         g.rect(o.x + 11, o.y + 14, o.w - 22, o.h - 28).fill({ color: 0x2b4366 });
         g.rect(o.x + 8, o.y + 6, o.w - 16, 8).fill({ color: 0x0f172a });
@@ -621,8 +796,8 @@ export class MapRenderer {
       g.roundRect(o.x + 4, o.y + 5, o.w, o.h, 8).fill({ color: 0x06090e, alpha: 0.52 });
       g.roundRect(o.x, o.y, o.w, o.h, 8).fill({ color: 0x3a4657 });
       g.roundRect(o.x, o.y, o.w, o.h, 8).stroke({ width: 1.5, color: 0x7c8b9e });
-      g.roundRect(o.x + 16, o.y + 8, o.w - 32, o.h - 16, 4).fill({ color: 0x161f2b }); // cabin glass
-      g.roundRect(o.x + 28, o.y + 11, o.w - 56, o.h - 22, 3).fill({ color: 0x475569 }); // roof panel
+      g.roundRect(o.x + 16, o.y + 8, o.w - 32, o.h - 16, 4).fill({ color: 0x161f2b });
+      g.roundRect(o.x + 28, o.y + 11, o.w - 56, o.h - 22, 3).fill({ color: 0x475569 });
       g.rect(o.x + o.w - 5, o.y + 7, 4, 8).fill({ color: 0xfef08a, alpha: 0.78 });
       g.rect(o.x + o.w - 5, o.y + o.h - 15, 4, 8).fill({ color: 0xfef08a, alpha: 0.78 });
       g.rect(o.x + 1, o.y + 8, 3, 7).fill({ color: 0xef4444, alpha: 0.85 });
@@ -641,6 +816,19 @@ export class MapRenderer {
 
   private addObstacleLabel(o: MapObstacle, color: number): void {
     if (!o.label) return;
+    let lx = o.x + o.w / 2;
+    let ly = o.y + o.h / 2;
+    if (o.poly && o.poly.length >= 6) {
+      let sx = 0;
+      let sy = 0;
+      const vCount = o.poly.length / 2;
+      for (let i = 0; i < o.poly.length; i += 2) {
+        sx += o.poly[i];
+        sy += o.poly[i + 1];
+      }
+      lx = sx / vCount;
+      ly = sy / vCount;
+    }
     const t = new Text({
       text: o.label,
       style: {
@@ -652,7 +840,7 @@ export class MapRenderer {
       },
     });
     t.anchor.set(0.5);
-    t.position.set(o.x + o.w / 2, o.y + o.h / 2);
+    t.position.set(lx, ly);
     this.container.addChild(t);
   }
 

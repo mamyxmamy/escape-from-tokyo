@@ -11,22 +11,21 @@ import {
   expandShinjukuOpenWorld,
   expandTokyoOpenWorld,
 } from './maps/openWorldCentralExpansions';
+import { buildKichijojiOpenWorldMap } from './maps/kichijojiMap';
 import {
   expandChofuOpenWorld,
   expandHachiojiOpenWorld,
-  expandKichijojiOpenWorld,
 } from './maps/openWorldWestExpansions';
 import {
   buildChofuMap,
   buildHachiojiMap,
-  buildKichijojiMap,
 } from './maps/westTokyoMaps';
 
 export {
   buildChofuMap,
   buildGinzaMap,
   buildHachiojiMap,
-  buildKichijojiMap,
+  buildKichijojiOpenWorldMap as buildKichijojiMap,
   buildShibuyaMap,
   buildTokyoStationMap,
 };
@@ -40,7 +39,7 @@ export function buildMapForArea(areaId: string): KabukichoMapData {
     case 'ginza':
       return expandGinzaOpenWorld(translateCoreMapToOpenWorld(buildGinzaMap()));
     case 'kichijoji':
-      return expandKichijojiOpenWorld(translateCoreMapToOpenWorld(buildKichijojiMap()));
+      return buildKichijojiOpenWorldMap();
     case 'chofu':
       return expandChofuOpenWorld(translateCoreMapToOpenWorld(buildChofuMap()));
     case 'hachioji':

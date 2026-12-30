@@ -7,7 +7,7 @@ import {
 } from '../shared/constants';
 import type { Vec2, WeaponComputedStats } from '../shared/types';
 import type { BuffSystem } from './BuffSystem';
-import { resolveCircleRect, type KabukichoMapData } from './KabukichoMap';
+import { resolveCircleObstacle, type KabukichoMapData } from './KabukichoMap';
 
 export interface PlayerState {
   pos: Vec2;
@@ -107,9 +107,9 @@ export class PlayerController {
     s.pos.x += moveX * speed * dt;
     s.pos.y += moveY * speed * dt;
 
-    // Collide with walls & obstacles
+    // Collide with walls & obstacles (rect or polygon)
     for (const o of map.obstacles) {
-      resolveCircleRect(s.pos, s.radius, o);
+      resolveCircleObstacle(s.pos, s.radius, o);
     }
     s.pos.x = Math.max(s.radius + 48, Math.min(map.width - s.radius - 48, s.pos.x));
     s.pos.y = Math.max(s.radius + 48, Math.min(map.height - s.radius - 48, s.pos.y));

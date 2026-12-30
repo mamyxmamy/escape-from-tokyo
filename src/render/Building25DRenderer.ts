@@ -66,8 +66,20 @@ export class Building25DRenderer {
       }
 
       const seed = hashCoord(o.x, o.y);
-      const bCx = o.x + o.w / 2;
-      const bCy = o.y + o.h / 2;
+      const hasPoly = Boolean(o.poly && o.poly.length >= 6);
+      let bCx = o.x + o.w / 2;
+      let bCy = o.y + o.h / 2;
+      if (hasPoly && o.poly) {
+        let sx = 0;
+        let sy = 0;
+        const vCount = o.poly.length / 2;
+        for (let i = 0; i < o.poly.length; i += 2) {
+          sx += o.poly[i];
+          sy += o.poly[i + 1];
+        }
+        bCx = sx / vCount;
+        bCy = sy / vCount;
+      }
 
       const hFactor =
         o.kind === 'shrine'
@@ -84,17 +96,138 @@ export class Building25DRenderer {
 
       if (o.kind === 'cylinder_tower') {
         this.drawCylinder25D(wg, rg, dg, o, ox, oy, time);
+      } else if (hasPoly && o.poly) {
+        this.drawPolyBuilding25D(wg, rg, dg, o, o.poly, bCx, bCy, ox, oy, seed, time);
       } else {
         this.drawRectBuilding25D(wg, rg, dg, o, rx, ry, ox, oy, seed, time);
       }
 
       if (o.label && labelIdx < 28) {
-        this.assignLabel(labelIdx++, o.label, rx + o.w / 2, ry + o.h / 2, o.kind);
+        this.assignLabel(labelIdx++, o.label, bCx + ox, bCy + oy, o.kind);
       }
     }
 
     for (let i = labelIdx; i < this.labelPool.length; i++) {
       this.labelPool[i].visible = false;
+    }
+  }
+
+  private drawPolyBuilding25D(
+    wg: Graphics,
+    rg: Graphics,
+    dg: Graphics,
+    o: MapObstacle,
+    poly: number[],
+    cx: number,
+    cy: number,
+    ox: number,
+    oy: number,
+    seed: number,
+    time: number
+  ): void {
+    const isBrick = o.kind === 'red_brick';
+    const isShrine = o.kind === 'shrine';
+
+    const wallColA = isBrick ? 0x5c2320 : isShrine ? 0x3b1919 : 0x1e2836;
+    const wallColB = isBrick ? 0x451a19 : isShrine ? 0x2d1313 : 0x161f2b;
+    const wallRim = isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x475569;
+
+    // 1. Extrude CW polygon edges whose outward normal faces opposite the roof shift
+    const n = poly.length;
+    for (let i = 0; i < n; i += 2) {
+      const ni = (i + 2) % n;
+      const ax = poly[i];
+      const ay = poly[i + 1];
+      const bx = poly[ni];
+      const by = poly[ni + 1];
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+      // CW outward normal is (dy / len, -dx / len); visible side when dot(n, shift) < 0
+      const dotShift = (dy * ox - dx * oy) / len;
+      if (dotShift < -0.5) {
+        const isVert = Math.abs(dy) > Math.abs(dx);
+        const col = isVert ? wallColA : wallColB;
+        wg.poly([ax, ay, bx, by, bx + ox, by + oy, ax + ox, ay + oy]).fill({ color: col });
+        wg.poly([ax, ay, bx, by, bx + ox, by + oy, ax + ox, ay + oy]).stroke({
+          width: 1.2,
+          color: wallRim,
+          alpha: 0.65,
+        });
+        this.drawFacadeWindows(
+          dg,
+          ax,
+          ay,
+          ax + ox,
+          ay + oy,
+          bx,
+          by,
+          bx + ox,
+          by + oy,
+          len,
+          seed + i * 0.07,
+          isVert,
+          o.kind
+        );
+      }
+    }
+
+    // 2. Shifted rooftop polygon & inward-inset parapet deck
+    const shifted: number[] = [];
+    const innerDeck: number[] = [];
+    const rcx = cx + ox;
+    const rcy = cy + oy;
+    const inset = 0.82;
+    for (let i = 0; i < n; i += 2) {
+      const sx = poly[i] + ox;
+      const sy = poly[i + 1] + oy;
+      shifted.push(sx, sy);
+      innerDeck.push(rcx + (sx - rcx) * inset, rcy + (sy - rcy) * inset);
+    }
+
+    const roofBase = isBrick ? 0x4c1d1f : isShrine ? 0x2a1414 : 0x1a222f;
+    const roofInner = isBrick ? 0x2c3645 : isShrine ? 0x471d1d : 0x232f40;
+    const roofRim = isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x64748b;
+
+    rg.poly(shifted).fill({ color: roofBase });
+    rg.poly(shifted).stroke({ width: isBrick || isShrine ? 3.2 : 2.5, color: roofRim });
+
+    if (o.w > 54 && o.h > 54) {
+      rg.poly(innerDeck).fill({ color: roofInner });
+      rg.poly(innerDeck).stroke({
+        width: 1.2,
+        color: isBrick ? 0xfde68a : isShrine ? 0xfbbf24 : 0x475569,
+        alpha: 0.55,
+      });
+    }
+
+    if (isShrine) {
+      rg.moveTo(rcx - Math.min(o.w, o.h) * 0.34, rcy)
+        .lineTo(rcx + Math.min(o.w, o.h) * 0.34, rcy)
+        .stroke({ width: 4.5, color: 0xfbbf24, alpha: 0.92 });
+    } else if (o.w >= 130 && o.h >= 110) {
+      const fx = rcx + Math.min(o.w, 120) * 0.22;
+      const fy = rcy - Math.min(o.h, 120) * 0.2;
+      dg.rect(fx - 12, fy - 12, 24, 24).fill({ color: 0x334155 });
+      dg.rect(fx - 12, fy - 12, 24, 24).stroke({ width: 1.1, color: 0x64748b });
+      dg.circle(fx, fy, 8.5).fill({ color: 0x0b1017 });
+      const fanA = time * (2.6 + seed * 1.4) + seed * 6;
+      for (let b = 0; b < 3; b++) {
+        const a = fanA + (b * Math.PI * 2) / 3;
+        dg.moveTo(fx, fy)
+          .lineTo(fx + Math.cos(a) * 7.2, fy + Math.sin(a) * 7.2)
+          .stroke({ width: 2, color: 0x94a3b8 });
+      }
+    }
+
+    if (o.w * o.h > 100000 && !isShrine) {
+      const blink = Math.sin(time * 3.2 + seed * 20) > 0.35;
+      dg.circle(rcx, rcy + 14, blink ? 7.5 : 3).fill({
+        color: 0xef4444,
+        alpha: blink ? 0.36 : 0.25,
+      });
+      dg.circle(rcx, rcy + 14, 2.8).fill({ color: blink ? 0xff4d4d : 0x7f1d1d });
     }
   }
 

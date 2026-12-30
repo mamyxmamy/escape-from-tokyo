@@ -24,6 +24,8 @@ import type {
 } from '../shared/types';
 import { BuffSystem } from './BuffSystem';
 import {
+  closestObstacleNormal,
+  pointInObstacle,
   pointInRect,
   type ActiveExtractionPoint,
   type KabukichoMapData,
@@ -1051,24 +1053,31 @@ export class RaidWorld {
         continue;
       }
 
-      // Hit map obstacle (bullets fly over water; ricochet reflection if available!)
+      // Hit map obstacle (bullets fly over water; ricochet reflection across polygon or rect normal!)
       let hitWall = false;
       for (const o of this.map.obstacles) {
         if (o.kind === 'water') continue;
-        if (pointInRect({ x: b.x, y: b.y }, o)) {
+        if (pointInObstacle({ x: b.x, y: b.y }, o)) {
           this.spawnSparks(b.x, b.y, b.bouncesLeft > 0 ? 0x38bdf8 : 0xfbbf24, 4);
           this.spawnSmoke(b.x, b.y, 1, 0x94a3b8, 3.8, 18, 0.35, 0.16);
           if (b.bouncesLeft > 0) {
             b.bouncesLeft -= 1;
-            const prevInX = b.prevX >= o.x && b.prevX <= o.x + o.w;
-            const prevInY = b.prevY >= o.y && b.prevY <= o.y + o.h;
-            if (prevInX && !prevInY) {
-              b.vy = -b.vy;
-            } else if (prevInY && !prevInX) {
-              b.vx = -b.vx;
+            if (o.poly && o.poly.length >= 6) {
+              const n = closestObstacleNormal({ x: b.prevX, y: b.prevY }, o);
+              const dot = b.vx * n.x + b.vy * n.y;
+              b.vx -= 2 * dot * n.x;
+              b.vy -= 2 * dot * n.y;
             } else {
-              b.vx = -b.vx;
-              b.vy = -b.vy;
+              const prevInX = b.prevX >= o.x && b.prevX <= o.x + o.w;
+              const prevInY = b.prevY >= o.y && b.prevY <= o.y + o.h;
+              if (prevInX && !prevInY) {
+                b.vy = -b.vy;
+              } else if (prevInY && !prevInX) {
+                b.vx = -b.vx;
+              } else {
+                b.vx = -b.vx;
+                b.vy = -b.vy;
+              }
             }
             b.x = b.prevX;
             b.y = b.prevY;
@@ -1218,7 +1227,7 @@ export class RaidWorld {
       let detonate = g.fuse <= 0;
       if (!detonate) {
         for (const o of this.map.obstacles) {
-          if (pointInRect({ x: g.x, y: g.y }, o)) {
+          if (pointInObstacle({ x: g.x, y: g.y }, o)) {
             detonate = true;
             break;
           }

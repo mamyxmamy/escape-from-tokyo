@@ -1,6 +1,6 @@
 import { WORLD_HEIGHT, WORLD_WIDTH, ZOMBIE_STATS } from '../shared/constants';
 import type { Vec2, ZombieType } from '../shared/types';
-import { resolveCircleRect, type KabukichoMapData, type ZombieSpawn } from './KabukichoMap';
+import { resolveCircleObstacle, type KabukichoMapData, type ZombieSpawn } from './KabukichoMap';
 import { isPointInTacticalLight } from './RaycastVisibility';
 
 export interface ZombieEntity {
@@ -145,7 +145,7 @@ export class ZombieSystem {
             ) {
               continue;
             }
-            resolveCircleRect(z.pos, z.radius + 4, o);
+            resolveCircleObstacle(z.pos, z.radius + 4, o);
           }
         }
       }
@@ -383,7 +383,7 @@ export class ZombieSystem {
         ) {
           continue;
         }
-        resolveCircleRect(z.pos, zr, o);
+        resolveCircleObstacle(z.pos, zr, o);
       }
 
       // Attack player on contact

@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import type { KabukichoMapData } from '../game/KabukichoMap';
+import { pointInObstacle, pointInPolygon, type KabukichoMapData } from '../game/KabukichoMap';
 import type { RaidWorld } from '../game/RaidWorld';
 
 interface Puddle {
@@ -89,10 +89,22 @@ export class AtmosphereRenderer {
       const ry = 14 + rng() * 24;
 
       let blocked = false;
-      for (const o of map.obstacles) {
-        if (x + rx > o.x - 10 && x - rx < o.x + o.w + 10 && y + ry > o.y - 10 && y - ry < o.y + o.h + 10) {
-          blocked = true;
-          break;
+      if (map.visualTheme?.parks) {
+        for (const pk of map.visualTheme.parks) {
+          if (pointInPolygon(x, y, pk.points)) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+      if (!blocked) {
+        for (const o of map.obstacles) {
+          if (x + rx > o.x - 10 && x - rx < o.x + o.w + 10 && y + ry > o.y - 10 && y - ry < o.y + o.h + 10) {
+            if (!o.poly || pointInObstacle({ x, y }, o)) {
+              blocked = true;
+              break;
+            }
+          }
         }
       }
       if (!blocked) {
