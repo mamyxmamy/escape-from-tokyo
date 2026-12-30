@@ -1,5 +1,6 @@
 import { soundManager } from '../audio/SoundManager';
 import {
+  ACTIVE_EXTRACTION_COUNT,
   EXPLORATION_DURATION_SEC,
   EXTRACTION_DURATION_SEC,
   EXTRACTION_RADIUS,
@@ -21,7 +22,11 @@ import type {
   WeaponComputedStats,
 } from '../shared/types';
 import { BuffSystem } from './BuffSystem';
-import { pointInRect, type KabukichoMapData } from './KabukichoMap';
+import {
+  pointInRect,
+  type ActiveExtractionPoint,
+  type KabukichoMapData,
+} from './KabukichoMap';
 import { buildMapForArea } from './TokyoMaps';
 import { LootSystem } from './LootSystem';
 import { PlayerController } from './PlayerController';
@@ -114,10 +119,15 @@ export class RaidWorld {
   phase: RaidPhase = 'exploration';
   elapsedSec = 0;
   phaseTimerSec = EXPLORATION_DURATION_SEC;
-  extractionPoint: Vec2 | null = null;
+  extractionPoints: ActiveExtractionPoint[] = [];
   extractionRadius = EXTRACTION_RADIUS;
+  discoveredZones = new Set<string>();
   fultonTimer = 0;
   fultonLaunchOrigin: Vec2 = { x: 0, y: 0 };
+
+  get extractionPoint(): ActiveExtractionPoint | null {
+    return this.getNearestExtractionPoint();
+  }
 
   bullets: BulletEntity[] = [];
   grenades: GrenadeEntity[] = [];
@@ -155,14 +165,54 @@ export class RaidWorld {
     this.zombies.loadSpawns(this.map.zombieSpawns);
     this.loot.loadSpawns(this.map.crateSpawns);
 
+    this.checkZoneDiscovery(true);
+
     this.cameraPos = { x: this.player.state.pos.x, y: this.player.state.pos.y };
     this.showAnnouncement(
       loadoutStats.safetyPocketCapacity > 0
-        ? `${area.shortName} 封鎖区域に降下。物資箱を破壊し脱出に備えろ。`
+        ? `${area.shortName} 広域封鎖区（8K）に降下。物資箱を破壊し脱出に備えろ。`
         : '⚠ 安全ベスト未装着！死亡時は全ロストします。慎重に脱出せよ。',
       loadoutStats.safetyPocketCapacity > 0 ? 'normal' : 'warning',
       5.0
     );
+  }
+
+  getNearestExtractionPoint(): ActiveExtractionPoint | null {
+    if (this.extractionPoints.length === 0) return null;
+    const p = this.player.state.pos;
+    let best = this.extractionPoints[0];
+    let bestDist = Math.hypot(best.x - p.x, best.y - p.y);
+    for (let i = 1; i < this.extractionPoints.length; i++) {
+      const ep = this.extractionPoints[i];
+      const d = Math.hypot(ep.x - p.x, ep.y - p.y);
+      if (d < bestDist) {
+        best = ep;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  private checkZoneDiscovery(initial = false): void {
+    const p = this.player.state.pos;
+    for (const z of this.map.zones) {
+      if (pointInRect(p, z.rect)) {
+        if (!this.discoveredZones.has(z.id)) {
+          this.discoveredZones.add(z.id);
+          if (!initial) {
+            this.floatingTexts.push({
+              text: `NEW AREA: ${z.name} [${this.discoveredZones.size}/${this.map.zones.length}]`,
+              x: p.x,
+              y: p.y - 44,
+              color: '#7dd3fc',
+              age: 0,
+              maxAge: 2.3,
+            });
+          }
+        }
+        return;
+      }
+    }
   }
 
   setPausedForBag(paused: boolean): void {
@@ -270,8 +320,18 @@ export class RaidWorld {
   devSkipToExtraction(): void {
     if (this.phase === 'exploration') {
       this.startExtractionPhase();
-    } else if (this.extractionPoint) {
-      this.showAnnouncement('回収フェーズ進行中：緑の回収サークルへ向かってください', 'extract', 3);
+    } else if (this.extractionPoints.length > 0) {
+      const nearest = this.getNearestExtractionPoint();
+      if (nearest) {
+        const d = Math.round(
+          Math.hypot(nearest.x - this.player.state.pos.x, nearest.y - this.player.state.pos.y) / 26
+        );
+        this.showAnnouncement(
+          `回収進行中：最寄り ${nearest.code}（${nearest.name} / 約${d}m）`,
+          'extract',
+          3.2
+        );
+      }
     }
   }
 
@@ -375,18 +435,78 @@ export class RaidWorld {
     this.phase = 'extraction';
     this.phaseTimerSec = EXTRACTION_DURATION_SEC;
 
-    // Pick a candidate far from the player
     const p = this.player.state.pos;
-    const sorted = [...this.map.extractionCandidates].sort(
-      (a, b) => Math.hypot(b.x - p.x, b.y - p.y) - Math.hypot(a.x - p.x, a.y - p.y)
-    );
-    this.extractionPoint = { ...sorted[0] };
-    this.zombies.triggerExtractionAlert(p);
+    const all = this.map.extractionCandidates.map((c, idx) => ({
+      x: c.x,
+      y: c.y,
+      name: c.name ?? `回収地点 ${idx + 1}`,
+      dist: Math.hypot(c.x - p.x, c.y - p.y),
+      angle: Math.atan2(c.y - p.y, c.x - p.x),
+    }));
+
+    const desired = Math.min(ACTIVE_EXTRACTION_COUNT, all.length);
+    const eligible = all.filter((c) => c.dist >= 1500);
+    const pool =
+      eligible.length >= desired
+        ? [...eligible]
+        : [...all].sort((a, b) => b.dist - a.dist);
+
+    const chosen: typeof pool = [];
+
+    if (pool.length > 0) {
+      // 1st point: prefer a reachable close-mid range route (1600..4500px) so player always has tactical choice
+      const midRange = pool
+        .filter((c) => c.dist >= 1600 && c.dist <= 4500)
+        .sort((a, b) => a.dist - b.dist);
+      const first = midRange[0] ?? [...pool].sort((a, b) => a.dist - b.dist)[0];
+      chosen.push(first);
+      const idx = pool.indexOf(first);
+      if (idx >= 0) pool.splice(idx, 1);
+    }
+
+    // 2nd & 3rd points: maximize spatial distance + angular separation from already chosen points
+    while (chosen.length < desired && pool.length > 0) {
+      let bestIdx = 0;
+      let bestScore = -1;
+      for (let i = 0; i < pool.length; i++) {
+        const cand = pool[i];
+        let minDist = Infinity;
+        let minAng = Math.PI;
+        for (const ch of chosen) {
+          const d = Math.hypot(cand.x - ch.x, cand.y - ch.y);
+          if (d < minDist) minDist = d;
+          let diff = Math.abs(cand.angle - ch.angle);
+          if (diff > Math.PI) diff = Math.PI * 2 - diff;
+          if (diff < minAng) minAng = diff;
+        }
+        const score = minDist + minAng * 950;
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+      chosen.push(pool.splice(bestIdx, 1)[0]);
+    }
+
+    chosen.sort((a, b) => a.dist - b.dist);
+    const letters = ['A', 'B', 'C', 'D', 'E'];
+    this.extractionPoints = chosen.map((c, i) => {
+      const id = letters[i] ?? String(i + 1);
+      return {
+        id,
+        code: `EX-${id}`,
+        name: c.name,
+        x: c.x,
+        y: c.y,
+      };
+    });
+
+    this.zombies.triggerExtractionAlert(p, this.map);
     soundManager.playExtractionAlert();
     this.showAnnouncement(
-      '回収ポイントが定義されました。90秒以内に回収ポイントへ向かってください',
+      '回収ポイントが3箇所（EX-A / EX-B / EX-C）開放！120秒以内にいずれかの回収円へ到達せよ',
       'extract',
-      6.0
+      6.5
     );
   }
 
@@ -476,12 +596,13 @@ export class RaidWorld {
     } else if (this.phase === 'extraction') {
       this.phaseTimerSec -= dt;
       if (this.phaseTimerSec <= 0) {
-        const inside =
-          this.extractionPoint &&
-          Math.hypot(
-            this.player.state.pos.x - this.extractionPoint.x,
-            this.player.state.pos.y - this.extractionPoint.y
-          ) <= this.extractionRadius;
+        const inside = this.extractionPoints.some(
+          (ep) =>
+            Math.hypot(
+              this.player.state.pos.x - ep.x,
+              this.player.state.pos.y - ep.y
+            ) <= this.extractionRadius
+        );
         if (inside && !this.player.state.downed) {
           this.finalizeRaid('extracted');
         } else {
@@ -502,6 +623,7 @@ export class RaidWorld {
       this.map,
       this.buffs
     );
+    this.checkZoneDiscovery(false);
 
     // Tactical reload completion shockwave burst
     if (moveRes.reloadCompleted && this.buffs.hasReloadBurst() && !this.player.state.downed) {
@@ -605,13 +727,17 @@ export class RaidWorld {
         }
       }
 
-      // Check immediate extraction when living solo player enters green zone
-      if (this.extractionPoint) {
-        const distToEx = Math.hypot(
-          this.player.state.pos.x - this.extractionPoint.x,
-          this.player.state.pos.y - this.extractionPoint.y
+      // Check immediate extraction when living solo player enters any green zone
+      if (this.extractionPoints.length > 0) {
+        const reached = this.extractionPoints.some(
+          (ep) =>
+            Math.hypot(
+              this.player.state.pos.x - ep.x,
+              this.player.state.pos.y - ep.y
+            ) <=
+            this.extractionRadius - 12
         );
-        if (distToEx <= this.extractionRadius - 12) {
+        if (reached) {
           this.finalizeRaid('extracted');
           return;
         }

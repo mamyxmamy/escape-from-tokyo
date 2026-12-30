@@ -1,4 +1,3 @@
-import { WORLD_HEIGHT, WORLD_WIDTH } from '../../shared/constants';
 import type {
   CrateSpawn,
   KabukichoMapData,
@@ -8,6 +7,8 @@ import type {
   ZombieSpawn,
 } from '../KabukichoMap';
 import {
+  CORE_MAP_HEIGHT,
+  CORE_MAP_WIDTH,
   addCrate,
   addZombie,
   createMapBuilder,
@@ -171,8 +172,8 @@ export function buildShibuyaMap(): KabukichoMapData {
   addZombie(zombieSpawns, 920, 2980, 'runner');
 
   return sanitizeMapSpawns({
-    width: WORLD_WIDTH,
-    height: WORLD_HEIGHT,
+    width: CORE_MAP_WIDTH,
+    height: CORE_MAP_HEIGHT,
     playerSpawn: { x: 3640, y: 1980 },
     neonArch: { x: 1320, y: 1520, w: 300, h: 28, label: '渋谷センター街' },
     zones,
@@ -198,7 +199,7 @@ export function buildShibuyaMap(): KabukichoMapData {
         // Koen-dori north from Scramble/QFRONT
         { rect: { x: 1820, y: 620, w: 220, h: 1220 }, color: 0x282636, dashedAxis: 'v', dashColor: 0x38bdf8 },
         // R246 Aoyama-dori / Tamagawa-dori south edge
-        { rect: { x: 48, y: 2820, w: WORLD_WIDTH - 96, h: 280 }, color: 0x262936, dashedAxis: 'h', dashColor: 0xfde68a },
+        { rect: { x: 48, y: 2820, w: CORE_MAP_WIDTH - 96, h: 280 }, color: 0x262936, dashedAxis: 'h', dashColor: 0xfde68a },
         // Meiji-dori east of JR viaduct
         { rect: { x: 2560, y: 100, w: 260, h: 3800 }, color: 0x272a38, dashedAxis: 'v', dashColor: 0x34d399 },
         // Nonbei Yokocho narrow lane
@@ -390,8 +391,8 @@ export function buildTokyoStationMap(): KabukichoMapData {
   addZombie(zombieSpawns, 2720, 3260, 'walker');
 
   return sanitizeMapSpawns({
-    width: WORLD_WIDTH,
-    height: WORLD_HEIGHT,
+    width: CORE_MAP_WIDTH,
+    height: CORE_MAP_HEIGHT,
     playerSpawn: { x: 560, y: 2000 },
     neonArch: { x: 2450, y: 1840, w: 260, h: 28, label: '東京駅 八重洲口' },
     zones,
@@ -617,8 +618,8 @@ export function buildGinzaMap(): KabukichoMapData {
   addZombie(zombieSpawns, 1260, 3360, 'shrieker');
 
   return sanitizeMapSpawns({
-    width: WORLD_WIDTH,
-    height: WORLD_HEIGHT,
+    width: CORE_MAP_WIDTH,
+    height: CORE_MAP_HEIGHT,
     playerSpawn: { x: 780, y: 540 },
     neonArch: { x: 1760, y: 1240, w: 400, h: 28, label: '銀座四丁目・中央通り' },
     zones,
@@ -642,9 +643,9 @@ export function buildGinzaMap(): KabukichoMapData {
         // Chuo-dori Grand Pedestrian Paradise (Hoko-ten)
         { rect: { x: 1720, y: 120, w: 480, h: 3760 }, color: 0x35312b, dashedAxis: 'v', dashColor: 0xfef08a },
         // Harumi-dori (Yurakucho -> Sukiyabashi -> 4-Chome -> Kabukiza -> Tsukiji)
-        { rect: { x: 48, y: 1220, w: WORLD_WIDTH - 96, h: 400 }, color: 0x2e2b29, dashedAxis: 'h', dashColor: 0xe2e8f0 },
+        { rect: { x: 48, y: 1220, w: CORE_MAP_WIDTH - 96, h: 400 }, color: 0x2e2b29, dashedAxis: 'h', dashColor: 0xe2e8f0 },
         // Miyuki-dori
-        { rect: { x: 48, y: 2000, w: WORLD_WIDTH - 96, h: 240 }, color: 0x292726 },
+        { rect: { x: 48, y: 2000, w: CORE_MAP_WIDTH - 96, h: 240 }, color: 0x292726 },
         // Showa-dori east boulevard (wide multi-lane)
         { rect: { x: 2780, y: 120, w: 300, h: 3760 }, color: 0x262930, dashedAxis: 'v', dashColor: 0x94a3b8 },
         // Namiki-dori / Konparu-dori west grid
@@ -654,7 +655,7 @@ export function buildGinzaMap(): KabukichoMapData {
         // Azuma-dori pass-through inside GINZA SIX!
         { rect: { x: 2420, y: 2000, w: 200, h: 1040 }, color: 0x3b352c },
         // South corridor toward Shimbashi / Hakuhinkan
-        { rect: { x: 48, y: 3160, w: WORLD_WIDTH - 96, h: 220 }, color: 0x282729 },
+        { rect: { x: 48, y: 3160, w: CORE_MAP_WIDTH - 96, h: 220 }, color: 0x282729 },
       ],
       plazas: [
         { rect: { x: 1720, y: 1220, w: 480, h: 400 }, color: 0x3c3428, gridColor: 0xfde047, gridStep: 42 },

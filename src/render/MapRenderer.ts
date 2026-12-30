@@ -3,6 +3,7 @@ import type { KabukichoMapData, MapLandmark, MapObstacle } from '../game/Kabukic
 
 export class MapRenderer {
   readonly container = new Container();
+  private groundLayer = new Graphics();
   private staticLayer = new Graphics();
   private backdropContainer = new Container();
   private arcadeOverlay = new Graphics();
@@ -12,6 +13,7 @@ export class MapRenderer {
   private destroyed = false;
 
   constructor(private readonly map: KabukichoMapData) {
+    this.container.addChild(this.groundLayer);
     this.container.addChild(this.backdropContainer);
     this.container.addChild(this.staticLayer);
     this.container.addChild(this.landmarkLayer);
@@ -20,8 +22,10 @@ export class MapRenderer {
 
     this.drawStaticMap();
 
-    if (!map.visualTheme) {
-      this.loadKabukichoBackdrop();
+    if (map.backdrop) {
+      this.loadBackdrop(map.backdrop.url, map.backdrop.rect, map.backdrop.alpha ?? 0.88);
+    } else if (!map.visualTheme) {
+      this.loadBackdrop('./assets/kabukicho_bg.webp', { x: 0, y: 0, w: map.width, h: map.height }, 0.88);
     }
 
     const glowCol = map.visualTheme?.archGlowColor ?? 0xff2222;
@@ -46,16 +50,20 @@ export class MapRenderer {
     this.container.addChild(this.archText);
   }
 
-  private loadKabukichoBackdrop(): void {
-    Assets.load('./assets/kabukicho_bg.webp')
+  private loadBackdrop(
+    url: string,
+    rect: { x: number; y: number; w: number; h: number },
+    alpha: number
+  ): void {
+    Assets.load(url)
       .then((tex) => {
         if (this.destroyed || !tex) return;
         const sprite = new Sprite(tex);
-        sprite.x = 0;
-        sprite.y = 0;
-        sprite.width = this.map.width;
-        sprite.height = this.map.height;
-        sprite.alpha = 0.88;
+        sprite.x = rect.x;
+        sprite.y = rect.y;
+        sprite.width = rect.w;
+        sprite.height = rect.h;
+        sprite.alpha = alpha;
         this.backdropContainer.addChild(sprite);
       })
       .catch(() => {
@@ -66,16 +74,48 @@ export class MapRenderer {
   private drawStaticMap(): void {
     const g = this.staticLayer;
     const theme = this.map.visualTheme;
+    const baseCol = theme?.baseColor ?? 0x242d39;
 
-    g.rect(0, 0, this.map.width, this.map.height).fill({
-      color: theme?.baseColor ?? 0x242d39,
-      alpha: theme ? 1 : 0.24,
-    });
+    // Base ground always sits behind backdropContainer
+    this.groundLayer.rect(0, 0, this.map.width, this.map.height).fill({ color: baseCol, alpha: 1 });
+
+    // Skip opaque fill over coreCutoutRect so kabukicho_bg.webp remains visible inside central 4K
+    const cutout = theme?.coreCutoutRect;
+    if (cutout) {
+      if (cutout.y > 0) {
+        g.rect(0, 0, this.map.width, cutout.y).fill({ color: baseCol, alpha: 1 });
+      }
+      if (cutout.y + cutout.h < this.map.height) {
+        g.rect(0, cutout.y + cutout.h, this.map.width, this.map.height - (cutout.y + cutout.h)).fill({
+          color: baseCol,
+          alpha: 1,
+        });
+      }
+      if (cutout.x > 0) {
+        g.rect(0, cutout.y, cutout.x, cutout.h).fill({ color: baseCol, alpha: 1 });
+      }
+      if (cutout.x + cutout.w < this.map.width) {
+        g.rect(cutout.x + cutout.w, cutout.y, this.map.width - (cutout.x + cutout.w), cutout.h).fill({
+          color: baseCol,
+          alpha: 1,
+        });
+      }
+    } else if (!theme) {
+      g.rect(0, 0, this.map.width, this.map.height).fill({ color: baseCol, alpha: 0.24 });
+    }
 
     for (const z of this.map.zones) {
+      const overlapsCutout =
+        cutout &&
+        !(
+          z.rect.x + z.rect.w <= cutout.x ||
+          z.rect.x >= cutout.x + cutout.w ||
+          z.rect.y + z.rect.h <= cutout.y ||
+          z.rect.y >= cutout.y + cutout.h
+        );
       g.rect(z.rect.x, z.rect.y, z.rect.w, z.rect.h).fill({
         color: z.tint,
-        alpha: theme ? 0.78 : 0.22,
+        alpha: !theme || overlapsCutout ? 0.22 : 0.78,
       });
     }
 

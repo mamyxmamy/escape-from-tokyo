@@ -47,6 +47,10 @@ export class RaidScene {
     );
 
     this.boundKeyPick = (e: KeyboardEvent) => {
+      if ((e.code === 'KeyM' || e.key.toLowerCase() === 'm') && !e.repeat) {
+        this.hud.toggleMinimapMode();
+        return;
+      }
       if (!this.world.isTimeFrozen()) return;
       const choices = this.world.buffs.getPendingChoices();
       if (!choices) return;

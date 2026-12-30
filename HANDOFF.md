@@ -7,27 +7,28 @@
 ---
 
 ## 今の状態
-Phase 1 MVP ＋ **ランダムパーツ特性（個体値・リロール）** ＋ **実地Googleマップ準拠・全7駅個別マップ（新宿・渋谷・東京駅・銀座・吉祥寺・調布・八王子）** ＋ **歌舞伎町実地準拠トップダウン背景 WebP** ＋ **キャラクター本実装** が完了し、GitHub Pages へ公開済み。
+Phase 1 MVP ＋ **ランダムパーツ特性（個体値・リロール）** ＋ **全7駅 `8000×8000` オープンワールド拡張** ＋ **同時3箇所回収ポイント（`EX-A / EX-B / EX-C`）＆楕円方向コンパス＆2モードミニマップ** ＋ **歌舞伎町実地準拠トップダウン背景 WebP** ＋ **キャラクター本実装** が完了し、GitHub Pages へ公開済み。
 - **テストプレイ公開 URL（GitHub Pages）**: `https://mamyxmamy.github.io/escape-from-tokyo/`（更新コマンド: `npm run deploy:pages`）
 - **今回反映した全改修**:
-  1. **渋谷・東京駅・銀座の3駅追加＆全7駅の実地Googleマップ準拠レイアウト刷新**（`src/game/maps/mapUtils.ts` / `westTokyoMaps.ts` / `centralTokyoMaps.ts` / `TokyoMaps.ts` / `KabukichoMap.ts` / `areas.ts` / `docs/GDD.md`）
-     - APIキー必須の本家 Google Maps JS API は埋め込まず（`AGENTS.md` 禁止事項遵守）、各 `4000×4000` の 2D マップ上で実在の街路網・鉄道高架・濠橋・アーケード・斜向通り・地元ランドマークを完全個別設計
-     - **新宿・歌舞伎町**: 靖国通り・ドンキ角（行列コーン）・一番街・東宝ビル（ゴジラヘッド）・トー横広場・さくら通り・ゴールデン街・四季の路・バッティングセンター前・大久保公園
-     - **渋谷駅**: 宮益坂上スポーン→ヒカリエ→JR山手線高架ガード→X字斜め横断の5叉路スクランブル交差点・ハチ公像・QFRONT・円筒SHIBUYA 109分岐（道玄坂／百軒店・文化村通り）・センター街＆スペイン坂→PARCO・のんべい横丁・MIYASHITA PARK・モヤイ像
-     - **東京駅**: 皇居外苑濠橋＆和田倉噴水公園→行幸通り（銀杏並木）・新丸／丸ビル・OAZO／KITTE→3棟丸の内赤レンガ駅舎（南北ドーム）＆新幹線軌道ガード→八重洲グランルーフ・ヤエチカ封鎖・ミッドタウン八重洲
-     - **銀座**: 有楽町マリオン＆赤レンガ高架下／コリドー街→西銀座チャンスセンター行列・東急プラザ・ソニーパーク→四丁目交差点（和光時計塔・三越ライオン像・三愛円筒塔）→中央通りホコ天パラソル→あづま通り抜けGINZA SIX→歌舞伎座・築地場外市場口
-     - **吉祥寺駅**: 北口ロータリー・はな子像・ハモニカ横丁・サトウ丸メンチ行列＆小ざさ・サンロード／ダイヤ街アーケード・コピス・レンガ館・中道通り・ヨドバシ裏・JR高架ガード・いせや総本店・七井橋・井の頭池・弁財天鳥居
-     - **調布駅**: 鬼太郎ひろば・旧架線柱「てつみち」・トリエC/B/A館・PARCO・西友・調布百店街・旧甲州街道・天神通り妖怪像（ねずみ男／ねこ娘／一反木綿）・国道20号・布多天神社鳥居
-     - **八王子駅**: サザンスカイタワー南口・JR貨物ヤード・マルベリーブリッジ・北口放射状斜向通り（西放射線ユーロード／桑並木通り／東放射線アイロード）・三崎町・京王八王子駅（約400m東離れ再現）
-     - 全マップに `sanitizeMapSpawns` を適用し、スポーン・箱・ゾンビ・脱出候補の障害物重なりをゼロ化
-  2. **新建築・ランドマーク描画＆実地形ミニマップ**（`src/render/MapRenderer.ts` / `src/ui/MinimapView.ts` / `src/game/RaidWorld.ts` / `src/ui/RaidHud.ts`）
-     - `ObstacleKind` に `water`（弾貫通・移動不可）/ `rail_viaduct`（複線レール自動描画）/ `red_brick`（赤レンガ・ドーム）/ `cylinder_tower` / `shrine` を追加
-     - `LandmarkKind` 8種（`statue` / `clock_tower` / `torii` / `parasol` / `queue_cones` / `catenary_arch` / `fountain` / `godzilla`）、斜向道路 `polyRoads`、斜めゼブラ横断歩道 `lineCrosswalks`、半透明アーケード屋根 `arcades` を実装
-     - ミニマップが各駅の実道路・水辺・アーケード・斜向通り・高架・アーク色を反映し、駅ごとに一目で識別可能に
-  3. **東京マップ選択UI改善（7解放チップ＆11ピン非重複）**（`src/scenes/BaseScene.ts` / `src/scenes/TokyoMapScene.ts` / `src/shared/areas.ts` / `src/styles/tokyo-map.css`）
-     - 拠点 `PLAY` タブを `7 ZONES OPEN` 表示へ更新、クイック選択チップを7駅分へ拡張
-     - 初期ズームを `11`（中心 `[35.678, 139.685]`）に変更し、広域ズーム時の非選択ピンをコンパクト表記化＋11方位オフセット＋選択ピン `z-index` 最前面化で全ラベルの重なりを解消
-  4. **PWA キャッシュ更新**（`public/sw.js` → `eft-tokyo-v7`）
+  1. **全7駅マップ `8000×8000` オープンワールド拡張（4倍面積）**（`src/shared/constants.ts` / `src/game/KabukichoMap.ts` / `src/game/maps/mapUtils.ts` / `openWorldCentralExpansions.ts` / `openWorldWestExpansions.ts` / `centralTokyoMaps.ts` / `westTokyoMaps.ts` / `TokyoMaps.ts`）
+     - 実寸スケール（`PLAYER_RADIUS = 12`、`~26px ≈ 1m`）を保ったまま、既存の `4000×4000` 駅コア（`2000..6000`）の周囲4方向を実在周辺市街地・河川橋・延長高架・物資箱・ゾンビ群（上限110体へ増強）でシームレスに拡張
+     - **新宿**: 職安通り・新大久保コリアンタウン・イケメン通り・西武新宿・新宿大ガード・思い出横丁・小滝橋通り・アルタ前・新宿通りホコ天・伊勢丹三丁目・花園神社・明治通り（中央コアの `kabukicho_bg.webp` も `coreCutoutRect` 透過合成で維持）
+     - **渋谷**: タワレコ・ファイヤー通り・代々木公園・奥渋（神山町）・神泉駅・渋谷川（並木橋・稲荷橋）・新南口・青山通り・金王八幡宮・キャットストリート
+     - **東京駅**: 皇居外苑・二重橋・楠木正成像・日本橋川4橋（鎌倉/常盤/一石/日本橋）・常盤橋公園・日本橋三越・高島屋・兜町東証円筒ホール・東京国際フォーラム
+     - **銀座**: 日比谷ゴジラ広場・帝国ホテル・日比谷公園大噴水/心字池・有楽町交通会館・京橋・築地本願寺・場外市場迷路・勝鬨橋西詰（隅田川）・新橋SL広場・烏森神社・汐留
+     - **吉祥寺**: 武蔵野八幡宮・成蹊大学ケヤキ参道＆正門時計塔・井の頭自然文化園・玉川上水（万助橋/むらさき橋）・三鷹の森ジブリ美術館前・井の頭公園駅
+     - **調布**: ゲゲゲの森・電気通信大学（UEC）・プロペラ通り/西調布・角川大映スタジオ（大魔神像）・多摩川原橋・布田・野川緑道
+     - **八王子**: 浅川3橋（萩原橋/浅川大橋/大和田橋）・甲州街道追分・八幡八雲神社・子安神社・旧八王子機関区転車台・R16万町・明神町産技研
+  2. **複数同時回収ポイント（`EX-A / EX-B / EX-C`）＆進行テンポ調整**（`src/game/RaidWorld.ts` / `src/game/ZombieSystem.ts` / `src/shared/constants.ts`）
+     - 探索 **`240秒（4:00）`** → 回収 **`120秒（2:00）`**、回収円半径 `190px`
+     - 各駅 **10箇所の名前付きランドマーク候補** から方角・距離を分散して **3箇所を同時開放**（いずれかの円に到達すれば即脱出成功）
+     - ゾーン初侵入時の **新エリア発見表示（`NEW AREA: ... [X/Y]`）** と左HUDの探索進捗表示を実装
+     - `ZombieSystem`: 回収時アラート範囲を `2800px` へ適正化・増援上限 `110`・障害物押し出し＆AABB高速判定・遠距離非警戒分離スキップ
+  3. **描画カリング・楕円コンパス・事前ベイク2モードミニマップ**（`src/render/MapRenderer.ts` / `EntityRenderer.ts` / `LightingRenderer.ts` / `src/ui/MinimapView.ts` / `RaidHud.ts` / `RaidScene.ts`）
+     - `EntityRenderer` / `LightingRenderer` に画面外カリングを追加し `8000×8000` でも軽量60fpsを維持
+     - 画面内楕円コンパスウェイポイント（最寄りは地点名＋`m` 距離付きで強調、周囲HUDパネル非重複）
+     - `MinimapView`: `440×440` オフスクリーン事前ベイクにより **`周辺 ×2.2` スクロールレーダー ↔ `全域 8K` オーバービュー** をタップ／`M`キーで即切替（回収フェーズ突入時に `全域 8K` へ自動切替、画面外 `EX` は縁シェブロン表示）
+  4. **PWA キャッシュ更新**（`public/sw.js` → `eft-tokyo-v8`）＆ `src/shared/areas.ts` / `docs/GDD.md` 同期
 
 ## 決まったこと
 - 配信・技術構成: TypeScript + Vite + PixiJS v8（PWA対応）、Leaflet + キーレス OpenStreetMap（ダーク戦術フィルター）＋ オフライン高精度ベクター東京近郊マップフォールバック。将来 Cloudflare Workers / Durable Objects / D1、Capacitor Google Play (AAB)。
@@ -36,12 +37,12 @@ Phase 1 MVP ＋ **ランダムパーツ特性（個体値・リロール）** �
 - 100MB超の大容量素材は Git に入れず Google Drive 管理（`DRIVE-ARCHIVE.md`）。
 
 ## 未決定
-- 残り6駅（渋谷・東京駅・銀座・吉祥寺・調布・八王子）の専用トップダウン背景画像の追加生成タイミング（現在は各駅固有ベクター建築・アーケード・斜向道路・ランドマークで差別化済み）。
+- 残り6駅（渋谷・東京駅・銀座・吉祥寺・調布・八王子）の専用トップダウン背景画像の追加生成タイミング。
 - 残りロック中の4エリア（上野・秋葉原・市ヶ谷・豊洲）のタスク解放条件。
 - Phase 3 Cloudflare Workers / DO のリージョン選定および WebSocket 同期ティックレート。
 
 ## 次の作業
-1. （ユーザー確認）`https://mamyxmamy.github.io/escape-from-tokyo/` を開き、全7駅マップの違い（特に渋谷スクランブルX横断・東京駅皇居濠と赤レンガ・銀座4丁目とホコ天パラソル・吉祥寺サンロード＆井の頭池・調布てつみち・八王子ユーロード放射）とピン選択操作を確認（再読み込みで `eft-tokyo-v7` 反映）。
+1. （ユーザー確認）`https://mamyxmamy.github.io/escape-from-tokyo/` を再読み込み（`eft-tokyo-v8`）し、8K広域マップ探索・新エリア発見表示・同時3箇所回収（`EX-A / EX-B / EX-C`）・楕円コンパス・ミニマップ切替（タップ／`M`キー）を体験確認。
 2. Phase 2: ドラクエ3風導入質問診断（出自パッシブ5種）、残り4エリア（上野・秋葉原・市ヶ谷・豊洲）のタスク解放ロジック。
 3. Phase 3: Cloudflare Workers / Durable Objects / D1 マルチ対応、Phase 4: Capacitor AAB 化。
 
@@ -52,9 +53,9 @@ Phase 1 MVP ＋ **ランダムパーツ特性（個体値・リロール）** �
 ## Geminiアプリ貼付用の現在地要約
 ```text
 【ESCAPE FROM TOKYO 現在地要約】
-・状態: 実地Googleマップ準拠・全7駅個別マップ(新宿/渋谷/東京/銀座/吉祥寺/調布/八王子)実装＆QA完了・待機中（直近更新: Antigravity）
-・テストプレイURL: https://mamyxmamy.github.io/escape-from-tokyo/ （GitHub Pages / PWA sw v7 / npm run deploy:pages）
-・今回完了した改修: 渋谷・東京・銀座追加(全7駅解放+4駅ロック)、実地街路・斜向通り(スクランブルX字/ユーロード放射)・濠橋・赤レンガ駅舎・アーケード・地元ランドマーク8種・新建築種5種を各マップ個別構築＆マップモジュール分割(maps/mapUtils・westTokyoMaps・centralTokyoMaps)、実地形反映ミニマップ、東京マップzoom11コンパクト11ピン非重複化、Ginza北西ゾーン判定修正、sw v7更新
-・検証済み: tsc+vite build エラー0（812 modules）、ブラウザQA(1280x720)でBaseScene・GUNSMITHリロールUI・東京マップ11ピン非重複・6駅レイド(吉祥寺/渋谷/東京/銀座/調布/八王子)＆銀座HUDゾーン名・JSエラー0を確認
+・状態: 全7駅8000×8000オープンワールド拡張＆同時3箇所回収(EX-A/B/C)＆2モードミニマップ実装・QA完了・待機中（直近更新: Antigravity）
+・テストプレイURL: https://mamyxmamy.github.io/escape-from-tokyo/ （GitHub Pages / PWA sw v8 / npm run deploy:pages）
+・今回完了した改修: 全7駅を4000×4000→8000×8000(4倍面積)へ拡張し周辺実在街区・河川橋・延長高架・箱/ゾンビ群(増援上限110)を追加、kabukicho_bg.webp中央切り抜き合成、探索240s/回収120s/各駅10候補から3箇所分散開放(EX-A/B/C)、ゾーン初発見通知、画面外カリング、楕円方向コンパス、440×440事前ベイク2モードミニマップ(周辺×2.2↔全域8K/回収時自動切替/Mキー)実装、sw v8更新
+・検証済み: tsc+vite build エラー0（814 modules）、ブラウザQA(1280x720)で新宿/銀座/渋谷8Kマップ移動・ゾーン発見(2/11)・回収3箇所・全域/周辺ミニマップ切替・ウェイポイント非重複・JSエラー0を確認
 ・未実装（Phase 2以降）: 残り6駅の専用背景WebP化、出自診断、残り4エリア解放、Cloudflare Workers/DO/D1マルチ通信、Capacitor AAB化
 ```

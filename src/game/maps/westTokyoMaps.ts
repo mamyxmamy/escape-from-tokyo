@@ -1,4 +1,3 @@
-import { WORLD_HEIGHT, WORLD_WIDTH } from '../../shared/constants';
 import type {
   CrateSpawn,
   KabukichoMapData,
@@ -8,6 +7,8 @@ import type {
   ZombieSpawn,
 } from '../KabukichoMap';
 import {
+  CORE_MAP_HEIGHT,
+  CORE_MAP_WIDTH,
   addCrate,
   addZombie,
   createMapBuilder,
@@ -190,8 +191,8 @@ export function buildKichijojiMap(): KabukichoMapData {
   addZombie(zombieSpawns, 2600, 2940, 'riot');
 
   return sanitizeMapSpawns({
-    width: WORLD_WIDTH,
-    height: WORLD_HEIGHT,
+    width: CORE_MAP_WIDTH,
+    height: CORE_MAP_HEIGHT,
     playerSpawn: { x: 2000, y: 1860 },
     neonArch: { x: 2040, y: 1680, w: 320, h: 28, label: 'サンロード商店街' },
     zones,
@@ -213,7 +214,7 @@ export function buildKichijojiMap(): KabukichoMapData {
       archGlowColor: 0x34d399,
       roads: [
         // Itsukaichi-kaido north rim
-        { rect: { x: 48, y: 140, w: WORLD_WIDTH - 96, h: 160 }, color: 0x2b3642, dashedAxis: 'h', dashColor: 0xe2e8f0 },
+        { rect: { x: 48, y: 140, w: CORE_MAP_WIDTH - 96, h: 160 }, color: 0x2b3642, dashedAxis: 'h', dashColor: 0xe2e8f0 },
         // Sunroad Arcade floor
         { rect: { x: 2040, y: 300, w: 320, h: 1400 }, color: 0x293b39, dashedAxis: 'v', dashColor: 0x6ee7b7 },
         // Dia-gai East-West shopping spine
@@ -221,13 +222,13 @@ export function buildKichijojiMap(): KabukichoMapData {
         // Nakamichi-dori
         { rect: { x: 100, y: 1160, w: 1080, h: 160 }, color: 0x2c353d, dashedAxis: 'h', dashColor: 0xfde68a },
         // Park Road / Inokashira-dori south of viaduct
-        { rect: { x: 48, y: 2270, w: WORLD_WIDTH - 96, h: 170 }, color: 0x2a3540, dashedAxis: 'h', dashColor: 0xfbbf24 },
+        { rect: { x: 48, y: 2270, w: CORE_MAP_WIDTH - 96, h: 170 }, color: 0x2a3540, dashedAxis: 'h', dashColor: 0xfbbf24 },
         // Nanaibashi-dori -> Nanaibashi Bridge
         { rect: { x: 1330, y: 2270, w: 300, h: 1420 }, color: 0x42382f },
         // East Park Wood Bridge
         { rect: { x: 3120, y: 2740, w: 240, h: 950 }, color: 0x42382f },
         // South shore promenade
-        { rect: { x: 48, y: 3560, w: WORLD_WIDTH - 96, h: 392 }, color: 0x1e352a },
+        { rect: { x: 48, y: 3560, w: CORE_MAP_WIDTH - 96, h: 392 }, color: 0x1e352a },
       ],
       plazas: [
         { rect: { x: 1500, y: 1680, w: 1100, h: 380 }, color: 0x2b3e3d, gridColor: 0x6ee7b7, gridStep: 48 },
@@ -404,8 +405,8 @@ export function buildChofuMap(): KabukichoMapData {
   addZombie(zombieSpawns, 680, 1080, 'walker');
 
   return sanitizeMapSpawns({
-    width: WORLD_WIDTH,
-    height: WORLD_HEIGHT,
+    width: CORE_MAP_WIDTH,
+    height: CORE_MAP_HEIGHT,
     playerSpawn: { x: 520, y: 2460 },
     neonArch: { x: 1780, y: 980, w: 460, h: 28, label: '天神通り商店街（妖怪ロード）' },
     zones,
@@ -427,18 +428,18 @@ export function buildChofuMap(): KabukichoMapData {
       archGlowColor: 0xa78bfa,
       roads: [
         // Tetsumichi underground Keio trackway park (E-W spine!)
-        { rect: { x: 48, y: 2260, w: WORLD_WIDTH - 96, h: 380 }, color: 0x2a3142, dashedAxis: 'h', dashColor: 0x818cf8 },
+        { rect: { x: 48, y: 2260, w: CORE_MAP_WIDTH - 96, h: 380 }, color: 0x2a3142, dashedAxis: 'h', dashColor: 0x818cf8 },
         // Old Koshu-kaido
-        { rect: { x: 48, y: 1020, w: WORLD_WIDTH - 96, h: 220 }, color: 0x2c3340, dashedAxis: 'h', dashColor: 0xfde68a },
+        { rect: { x: 48, y: 1020, w: CORE_MAP_WIDTH - 96, h: 220 }, color: 0x2c3340, dashedAxis: 'h', dashColor: 0xfde68a },
         // R20 Koshu-kaido north
-        { rect: { x: 48, y: 370, w: WORLD_WIDTH - 96, h: 170 }, color: 0x29303d, dashedAxis: 'h', dashColor: 0xe2e8f0 },
+        { rect: { x: 48, y: 370, w: CORE_MAP_WIDTH - 96, h: 170 }, color: 0x29303d, dashedAxis: 'h', dashColor: 0xe2e8f0 },
         // Tenjin-dori vertical yokai road
         { rect: { x: 1780, y: 330, w: 480, h: 700 }, color: 0x33273d, dashedAxis: 'v', dashColor: 0xc084fc },
         // Station North Avenue between Trie C/B/A & PARCO/Seiyu
         { rect: { x: 1580, y: 1240, w: 200, h: 1020 }, color: 0x2e3746 },
         { rect: { x: 2160, y: 1240, w: 240, h: 740 }, color: 0x2e3746 },
         // Shinagawa-dori south
-        { rect: { x: 48, y: 3040, w: WORLD_WIDTH - 96, h: 220 }, color: 0x27313c, dashedAxis: 'h', dashColor: 0x94a3b8 },
+        { rect: { x: 48, y: 3040, w: CORE_MAP_WIDTH - 96, h: 220 }, color: 0x27313c, dashedAxis: 'h', dashColor: 0x94a3b8 },
       ],
       plazas: [
         { rect: { x: 220, y: 2290, w: 500, h: 320 }, color: 0x2f2b4a, gridColor: 0xa5b4fc, gridStep: 42 },
@@ -609,8 +610,8 @@ export function buildHachiojiMap(): KabukichoMapData {
   addZombie(zombieSpawns, 2560, 700, 'runner');
 
   return sanitizeMapSpawns({
-    width: WORLD_WIDTH,
-    height: WORLD_HEIGHT,
+    width: CORE_MAP_WIDTH,
+    height: CORE_MAP_HEIGHT,
     playerSpawn: { x: 2000, y: 3620 },
     neonArch: { x: 1120, y: 1580, w: 340, h: 28, label: '西放射線ユーロード' },
     zones,
@@ -639,9 +640,9 @@ export function buildHachiojiMap(): KabukichoMapData {
         // Center Kuwana-miki avenue
         { rect: { x: 1890, y: 480, w: 220, h: 1940 }, color: 0x332e29, dashedAxis: 'v', dashColor: 0xfbbf24 },
         // North R20 Koshu-kaido
-        { rect: { x: 48, y: 500, w: WORLD_WIDTH - 96, h: 180 }, color: 0x2b2929, dashedAxis: 'h', dashColor: 0xe2e8f0 },
+        { rect: { x: 48, y: 500, w: CORE_MAP_WIDTH - 96, h: 180 }, color: 0x2b2929, dashedAxis: 'h', dashColor: 0xe2e8f0 },
         // Cross alley along north edge of rail yard
-        { rect: { x: 48, y: 2240, w: WORLD_WIDTH - 96, h: 280 }, color: 0x2d2b2a },
+        { rect: { x: 48, y: 2240, w: CORE_MAP_WIDTH - 96, h: 280 }, color: 0x2d2b2a },
         // Keio-Hachioji front plaza
         { rect: { x: 3240, y: 500, w: 580, h: 580 }, color: 0x2b3442 },
       ],

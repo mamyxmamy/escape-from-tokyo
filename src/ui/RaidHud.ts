@@ -110,7 +110,7 @@ export class RaidHud {
             <div class="hud-reload-track" id="hud-reload-track">
               <div class="hud-reload-fill" id="hud-reload-fill"></div>
             </div>
-            <div class="hud-zone-line" id="hud-zone-line">${world.getCurrentZoneName()}</div>
+            <div class="hud-zone-line" id="hud-zone-line">${world.getCurrentZoneName()} · 探索 ${world.discoveredZones.size}/${world.map.zones.length}</div>
           </div>
 
           <button id="hud-vest-status" class="hud-vest-badge" data-interactive="true" data-ui-block="true" type="button" title="タップでバッグ・安全ポケット管理を開く"></button>
@@ -302,6 +302,10 @@ export class RaidHud {
     });
   }
 
+  toggleMinimapMode(): void {
+    this.minimap.toggleMode();
+  }
+
   updatePuniconVisuals(move: StickVisualState, aim: StickVisualState): void {
     this.applyPuniconVisual(move, this.movePuniconEl, this.moveKnobEl, this.moveStemEl, this.moveRestEl);
     this.applyPuniconVisual(aim, this.aimPuniconEl, this.aimKnobEl, this.aimStemEl, this.aimRestEl);
@@ -389,7 +393,7 @@ export class RaidHud {
       }
     }
 
-    this.zoneEl.textContent = world.getCurrentZoneName();
+    this.zoneEl.textContent = `${world.getCurrentZoneName()} · 探索 ${world.discoveredZones.size}/${world.map.zones.length}`;
     this.subBadgeEl.textContent = String(p.subAmmo);
     this.bagBadgeEl.textContent = String(world.loot.getAllUnidentifiedCount());
     this.bagSubLabelEl.textContent = `20+${cap}`;
@@ -421,7 +425,7 @@ export class RaidHud {
       this.timerPhaseEl.textContent = '出血ダウン';
       this.timerClockEl.textContent = `${p.bleedoutTimer.toFixed(1)}s`;
     } else if (world.phase === 'extraction') {
-      this.timerPhaseEl.textContent = '回収カウント';
+      this.timerPhaseEl.textContent = `回収 (${world.extractionPoints.length}箇所)`;
       this.timerClockEl.textContent = this.formatClock(world.phaseTimerSec);
     } else {
       this.timerPhaseEl.textContent = world.isTimeFrozen() ? '時間停止' : '探索フェーズ';

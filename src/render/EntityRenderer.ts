@@ -14,8 +14,14 @@ export class EntityRenderer {
     const g = this.g;
     g.clear();
 
+    const camX = world.cameraPos.x;
+    const camY = world.cameraPos.y;
+    const cullX = 920;
+    const cullY = 620;
+
     // Brass shell casings on ground
     for (const c of world.casings) {
+      if (Math.abs(c.x - camX) > cullX || Math.abs(c.y - camY) > cullY) continue;
       const alpha = Math.max(0, 1 - c.age / c.maxAge);
       g.rect(c.x - 2, c.y - 1, 4, 2).fill({ color: 0xfacc15, alpha });
     }
@@ -23,6 +29,7 @@ export class EntityRenderer {
     // Real-scale crates (wood 24px / military 28px / syringe 24px)
     for (const c of world.loot.crates) {
       if (c.broken) continue;
+      if (Math.abs(c.x - camX) > cullX || Math.abs(c.y - camY) > cullY) continue;
       const hs = c.size / 2;
       if (c.kind === 'wood') {
         g.rect(c.x - hs + 2, c.y - hs + 2, c.size, c.size).fill({ color: 0x05070a, alpha: 0.45 });
@@ -51,6 +58,7 @@ export class EntityRenderer {
     // Zombies (articulated top-down silhouettes)
     const shriekerMax = world.buffs.getShriekerExposureThreshold();
     for (const z of world.zombies.zombies) {
+      if (Math.abs(z.pos.x - camX) > cullX || Math.abs(z.pos.y - camY) > cullY) continue;
       const st = ZOMBIE_STATS[z.type];
       const baseColor = z.hitFlash > 0 ? 0xffffff : st.color;
       const fx = Math.cos(z.facing);

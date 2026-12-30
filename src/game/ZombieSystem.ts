@@ -105,24 +105,49 @@ export class ZombieSystem {
     }
   }
 
-  triggerExtractionAlert(playerPos: Vec2): void {
+  triggerExtractionAlert(playerPos: Vec2, map?: KabukichoMapData): void {
     for (const z of this.zombies) {
-      z.alerted = true;
-      z.alertTarget = { x: playerPos.x, y: playerPos.y };
-      z.alertTimer = 99;
+      if (Math.hypot(z.pos.x - playerPos.x, z.pos.y - playerPos.y) <= 2800) {
+        z.alerted = true;
+        z.alertTarget = { x: playerPos.x, y: playerPos.y };
+        z.alertTimer = 99;
+      }
     }
-    this.spawnReinforcementsAround(playerPos, 5, 640);
+    this.spawnReinforcementsAround(playerPos, 6, 680, map);
   }
 
-  spawnReinforcementsAround(center: Vec2, count: number, ringRadius: number): void {
-    if (this.zombies.length >= 68) return;
+  spawnReinforcementsAround(
+    center: Vec2,
+    count: number,
+    ringRadius: number,
+    map?: KabukichoMapData
+  ): void {
+    if (this.zombies.length >= 110) return;
     for (let i = 0; i < count; i++) {
+      if (this.zombies.length >= 110) break;
       const a = Math.random() * Math.PI * 2;
       const dist = ringRadius + Math.random() * 140;
-      const x = Math.max(100, Math.min(WORLD_WIDTH - 100, center.x + Math.cos(a) * dist));
-      const y = Math.max(100, Math.min(WORLD_HEIGHT - 100, center.y + Math.sin(a) * dist));
+      const pos = {
+        x: Math.max(100, Math.min(WORLD_WIDTH - 100, center.x + Math.cos(a) * dist)),
+        y: Math.max(100, Math.min(WORLD_HEIGHT - 100, center.y + Math.sin(a) * dist)),
+      };
       const type: ZombieType = Math.random() < 0.38 ? 'runner' : 'walker';
-      const z = this.createZombie(type, x, y, true);
+      const z = this.createZombie(type, pos.x, pos.y, true);
+      if (map) {
+        for (let pass = 0; pass < 2; pass++) {
+          for (const o of map.obstacles) {
+            if (
+              z.pos.x + z.radius < o.x ||
+              z.pos.x - z.radius > o.x + o.w ||
+              z.pos.y + z.radius < o.y ||
+              z.pos.y - z.radius > o.y + o.h
+            ) {
+              continue;
+            }
+            resolveCircleRect(z.pos, z.radius + 4, o);
+          }
+        }
+      }
       z.alertTarget = { x: center.x, y: center.y };
       z.alertTimer = 14;
       this.zombies.push(z);
@@ -218,7 +243,7 @@ export class ZombieSystem {
       this.extractionRushTimer += dt;
       if (this.extractionRushTimer >= 11.5) {
         this.extractionRushTimer = 0;
-        this.spawnReinforcementsAround(playerPos, 3, 680);
+        this.spawnReinforcementsAround(playerPos, 3, 680, map);
       }
     }
 
@@ -252,9 +277,10 @@ export class ZombieSystem {
       const dy = playerPos.y - z.pos.y;
       const distToPlayer = Math.hypot(dx, dy);
 
-      // Flashlight detection & Shrieker buildup
+      // Flashlight detection & Shrieker buildup (skip raycast when well outside range)
       const inLight =
         !playerDowned &&
+        distToPlayer <= lightRange + 40 &&
         isPointInTacticalLight(
           z.pos,
           playerPos,
@@ -277,7 +303,7 @@ export class ZombieSystem {
             z.screamRingTimer = 0.85;
             events.shriekerScreamed.push({ x: z.pos.x, y: z.pos.y });
             this.notifyNoise(z.pos.x, z.pos.y, 1050);
-            this.spawnReinforcementsAround(z.pos, 3, 320);
+            this.spawnReinforcementsAround(z.pos, 3, 320, map);
           }
         }
       } else if (z.type === 'shrieker') {
@@ -327,23 +353,34 @@ export class ZombieSystem {
       z.pos.x += vx * dt;
       z.pos.y += vy * dt;
 
-      // Soft separation between zombies
-      for (const other of this.zombies) {
-        if (other === z) continue;
-        const sx = z.pos.x - other.pos.x;
-        const sy = z.pos.y - other.pos.y;
-        const sd = Math.hypot(sx, sy);
-        const minDist = z.radius + other.radius - 2;
-        if (sd > 0.01 && sd < minDist) {
-          const push = (minDist - sd) * 0.5;
-          z.pos.x += (sx / sd) * push;
-          z.pos.y += (sy / sd) * push;
+      // Soft separation between zombies (skip distant unalerted entities for 8K perf)
+      if (z.alerted || distToPlayer <= 2000) {
+        for (const other of this.zombies) {
+          if (other === z) continue;
+          const sx = z.pos.x - other.pos.x;
+          const sy = z.pos.y - other.pos.y;
+          const sd = Math.hypot(sx, sy);
+          const minDist = z.radius + other.radius - 2;
+          if (sd > 0.01 && sd < minDist) {
+            const push = (minDist - sd) * 0.5;
+            z.pos.x += (sx / sd) * push;
+            z.pos.y += (sy / sd) * push;
+          }
         }
       }
 
-      // Resolve map obstacles
+      // Resolve map obstacles with fast AABB pre-check
+      const zr = z.radius;
       for (const o of map.obstacles) {
-        resolveCircleRect(z.pos, z.radius, o);
+        if (
+          z.pos.x + zr < o.x ||
+          z.pos.x - zr > o.x + o.w ||
+          z.pos.y + zr < o.y ||
+          z.pos.y - zr > o.y + o.h
+        ) {
+          continue;
+        }
+        resolveCircleRect(z.pos, zr, o);
       }
 
       // Attack player on contact

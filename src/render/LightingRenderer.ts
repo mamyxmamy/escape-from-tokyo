@@ -16,7 +16,10 @@ export class LightingRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private overFx = new Graphics();
+  private screenWaypoints = new Graphics();
   private floatingTextNodes: Text[] = [];
+  private waypointLabelNodes: Text[] = [];
+  private extractWorldLabelNodes: Text[] = [];
 
   constructor(viewW: number, viewH: number) {
     this.viewW = viewW;
@@ -38,6 +41,7 @@ export class LightingRenderer {
     this.darknessSprite.alpha = 1;
 
     this.overLightContainer.addChild(this.overFx);
+    this.overLightContainer.addChild(this.screenWaypoints);
   }
 
   resize(viewW: number, viewH: number): void {
@@ -182,10 +186,19 @@ export class LightingRenderer {
       ctx.fill();
     }
 
-    // 6. Extraction zone beacon cutout
-    if (world.extractionPoint) {
-      const exX = toLightX(world.extractionPoint.x);
-      const exY = toLightY(world.extractionPoint.y);
+    // 6. Extraction zone beacon cutouts (all active EX-A / EX-B / EX-C)
+    const exPad = world.extractionRadius + 150;
+    for (const ep of world.extractionPoints) {
+      if (
+        ep.x + exPad < camLeft ||
+        ep.x - exPad > camRight ||
+        ep.y + exPad < camTop ||
+        ep.y - exPad > camBottom
+      ) {
+        continue;
+      }
+      const exX = toLightX(ep.x);
+      const exY = toLightY(ep.y);
       const exR = (world.extractionRadius + 130) * LIGHT_SCALE;
       const exg = ctx.createRadialGradient(exX, exY, 16, exX, exY, exR);
       exg.addColorStop(0, 'rgba(255,255,255,0.92)');
@@ -196,8 +209,11 @@ export class LightingRenderer {
       ctx.fill();
     }
 
-    // 7. Soft pinpoint glow around drops
+    // 7. Soft pinpoint glow around visible drops
     for (const d of world.loot.drops) {
+      if (d.x + 80 < camLeft || d.x - 80 > camRight || d.y + 80 < camTop || d.y - 80 > camBottom) {
+        continue;
+      }
       const dx = toLightX(d.x);
       const dy = toLightY(d.y);
       const dr = 68 * LIGHT_SCALE;
@@ -238,17 +254,30 @@ export class LightingRenderer {
       fx.circle(sl.x, sl.y, sl.radius * 0.65).fill({ color: sl.color, alpha: 0.055 });
     }
 
-    // Subtle warm red tint on Ichiban-gai neon arch
-    const archFlicker = Math.sin(time * 8.2) > -0.78 ? 0.16 : 0.06;
-    fx.circle(
-      world.map.neonArch.x + world.map.neonArch.w / 2,
-      world.map.neonArch.y + 13,
-      240
-    ).fill({ color: 0xef4444, alpha: archFlicker });
+    // Subtle neon glow around station arch (culled when off-screen)
+    const archCx = world.map.neonArch.x + world.map.neonArch.w / 2;
+    const archCy = world.map.neonArch.y + 13;
+    if (
+      archCx + 260 >= camLeft &&
+      archCx - 260 <= camRight &&
+      archCy + 260 >= camTop &&
+      archCy - 260 <= camBottom
+    ) {
+      const archGlow = world.map.visualTheme?.archGlowColor ?? 0xef4444;
+      const archFlicker = Math.sin(time * 8.2) > -0.78 ? 0.16 : 0.06;
+      fx.circle(archCx, archCy, 240).fill({ color: archGlow, alpha: archFlicker });
+    }
 
-    // Extraction Zone pulsing phosphor green circle
-    if (world.extractionPoint) {
-      const ep = world.extractionPoint;
+    // Extraction Zones: pulsing phosphor green circles (culled when off-screen)
+    for (const ep of world.extractionPoints) {
+      if (
+        ep.x + exPad < camLeft ||
+        ep.x - exPad > camRight ||
+        ep.y + exPad < camTop ||
+        ep.y - exPad > camBottom
+      ) {
+        continue;
+      }
       const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
       fx.circle(ep.x, ep.y, world.extractionRadius).fill({
         color: 0x10b981,
@@ -269,7 +298,7 @@ export class LightingRenderer {
     // High-tier detector crate ring highlight
     if (world.detectedCrateId) {
       const dc = world.loot.crates.find((c) => c.id === world.detectedCrateId && !c.broken);
-      if (dc) {
+      if (dc && dc.x + 50 >= camLeft && dc.x - 50 <= camRight && dc.y + 50 >= camTop && dc.y - 50 <= camBottom) {
         const dp = 0.5 + 0.5 * Math.sin(time * 6);
         fx.circle(dc.x, dc.y, 26 + dp * 12).stroke({ width: 2.5, color: 0xf59e0b, alpha: 0.9 });
       }
@@ -287,8 +316,11 @@ export class LightingRenderer {
       });
     }
 
-    // 5-tier unidentified loot auras, green-cross medkits, enhancement syringes
+    // 5-tier unidentified loot auras, green-cross medkits, enhancement syringes (culled)
     for (const d of world.loot.drops) {
+      if (d.x + 40 < camLeft || d.x - 40 > camRight || d.y + 40 < camTop || d.y - 40 > camBottom) {
+        continue;
+      }
       const pulse = 0.75 + 0.25 * Math.sin(d.pulsePhase);
       if (d.kind === 'medkit') {
         fx.circle(d.x, d.y, 15 * pulse).fill({ color: 0x10b981, alpha: 0.3 });
@@ -318,7 +350,133 @@ export class LightingRenderer {
       fx.circle(ping.x, ping.y, 7).fill({ color: meta.hex, alpha });
     }
 
+    this.syncExtractionLabelsAndWaypoints(world, camLeft, camTop, time);
     this.syncFloatingTexts(world, camLeft, camTop);
+  }
+
+  private syncExtractionLabelsAndWaypoints(
+    world: RaidWorld,
+    camLeft: number,
+    camTop: number,
+    time: number
+  ): void {
+    const wg = this.screenWaypoints;
+    wg.clear();
+
+    const eps = world.extractionPoints;
+    const p = world.player.state.pos;
+    const nearest = world.getNearestExtractionPoint();
+    const camRight = camLeft + this.viewW;
+    const camBottom = camTop + this.viewH;
+
+    // 1. In-world EX-A // name labels
+    while (this.extractWorldLabelNodes.length < eps.length) {
+      const node = new Text({
+        text: '',
+        style: {
+          fontFamily: '"Chakra Petch", "Noto Sans JP", sans-serif',
+          fontSize: 13,
+          fontWeight: '700',
+          fill: 0x6ee7b7,
+          stroke: { color: 0x04120d, width: 3 },
+          letterSpacing: 1,
+        },
+      });
+      node.anchor.set(0.5);
+      this.extractWorldLabelNodes.push(node);
+      this.overLightContainer.addChild(node);
+    }
+
+    for (let i = 0; i < this.extractWorldLabelNodes.length; i++) {
+      const node = this.extractWorldLabelNodes[i];
+      const ep = eps[i];
+      if (!ep || ep.x < camLeft - 120 || ep.x > camRight + 120 || ep.y < camTop - 120 || ep.y > camBottom + 120) {
+        node.visible = false;
+        continue;
+      }
+      node.visible = true;
+      node.text = `${ep.code} // ${ep.name}`;
+      node.position.set(ep.x - camLeft, ep.y - camTop - 22);
+    }
+
+    // 2. Elliptical screen-space compass waypoints during extraction phase
+    while (this.waypointLabelNodes.length < eps.length) {
+      const node = new Text({
+        text: '',
+        style: {
+          fontFamily: '"Chakra Petch", "Noto Sans JP", sans-serif',
+          fontSize: 11,
+          fontWeight: '700',
+          fill: 0xa7f3d0,
+          stroke: { color: 0x05090f, width: 3 },
+        },
+      });
+      node.anchor.set(0.5);
+      this.waypointLabelNodes.push(node);
+      this.overLightContainer.addChild(node);
+    }
+
+    const showWaypoints = world.phase === 'extraction' && eps.length > 0;
+    const cx = this.viewW / 2;
+    const cy = this.viewH / 2;
+    const rx = Math.min(340, this.viewW * 0.28);
+    const ry = Math.min(195, this.viewH * 0.28);
+
+    for (let i = 0; i < this.waypointLabelNodes.length; i++) {
+      const node = this.waypointLabelNodes[i];
+      const ep = eps[i];
+      if (!showWaypoints || !ep) {
+        node.visible = false;
+        continue;
+      }
+      const dist = Math.hypot(ep.x - p.x, ep.y - p.y);
+      const onScreen =
+        ep.x >= camLeft + 100 &&
+        ep.x <= camRight - 100 &&
+        ep.y >= camTop + 80 &&
+        ep.y <= camBottom - 80;
+      if (dist <= 380 && onScreen) {
+        node.visible = false;
+        continue;
+      }
+
+      const angle = Math.atan2(ep.y - p.y, ep.x - p.x);
+      const wx = cx + Math.cos(angle) * rx;
+      const wy = cy + Math.sin(angle) * ry;
+      const isNearest = nearest?.id === ep.id;
+      const pulse = isNearest ? 0.8 + 0.2 * Math.sin(time * 7) : 0.72;
+      const col = isNearest ? 0x34d399 : 0x6ee7b7;
+
+      // Chevron pointing outward toward extraction
+      const tipX = wx + Math.cos(angle) * (isNearest ? 16 : 13);
+      const tipY = wy + Math.sin(angle) * (isNearest ? 16 : 13);
+      const backA = angle + Math.PI * 0.78;
+      const backB = angle - Math.PI * 0.78;
+      const sideR = isNearest ? 10 : 8;
+      wg.poly([
+        tipX,
+        tipY,
+        wx + Math.cos(backA) * sideR,
+        wy + Math.sin(backA) * sideR,
+        wx + Math.cos(backB) * sideR,
+        wy + Math.sin(backB) * sideR,
+      ]).fill({ color: col, alpha: pulse });
+      wg.circle(wx, wy, isNearest ? 8 : 6).stroke({
+        width: isNearest ? 2 : 1.4,
+        color: 0x05090f,
+        alpha: 0.85,
+      });
+
+      const meters = Math.round(dist / 26);
+      const shortName = ep.name.split('・')[0].slice(0, 10);
+      node.visible = true;
+      node.text = isNearest ? `${ep.code} ${shortName} ${meters}m` : `${ep.code} ${meters}m`;
+      node.style.fill = isNearest ? 0xd1fae5 : 0xa7f3d0;
+      node.style.fontSize = isNearest ? 12 : 10.5;
+      // Nudge label clearly inward from chevron so it never crosses the arrow tip
+      node.position.set(wx - Math.cos(angle) * 44, wy - Math.sin(angle) * 28);
+      node.alpha = isNearest ? 0.98 : 0.84;
+    }
   }
 
   private syncFloatingTexts(world: RaidWorld, camLeft: number, camTop: number): void {

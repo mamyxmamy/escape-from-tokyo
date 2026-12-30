@@ -1,5 +1,7 @@
-import { WORLD_HEIGHT, WORLD_WIDTH, ZOMBIE_STATS } from '../shared/constants';
+import { ZOMBIE_STATS } from '../shared/constants';
 import type { ItemTier, Rect, Vec2, ZombieType } from '../shared/types';
+
+const CORE_SIZE = 4000;
 
 export type ObstacleKind =
   | 'building'
@@ -68,10 +70,21 @@ export interface ZombieSpawn {
   type: ZombieType;
 }
 
+export interface ExtractionCandidate extends Vec2 {
+  name?: string;
+}
+
+export interface ActiveExtractionPoint extends Vec2 {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export interface MapVisualTheme {
   baseColor: number;
   archColor: number;
   archGlowColor: number;
+  coreCutoutRect?: Rect;
   roads: { rect: Rect; color: number; dashedAxis?: 'h' | 'v'; dashColor?: number }[];
   polyRoads?: {
     points: number[];
@@ -95,9 +108,10 @@ export interface KabukichoMapData {
   streetLights: StreetLight[];
   crateSpawns: CrateSpawn[];
   zombieSpawns: ZombieSpawn[];
-  extractionCandidates: Vec2[];
+  extractionCandidates: ExtractionCandidate[];
   visualTheme?: MapVisualTheme;
   landmarks?: MapLandmark[];
+  backdrop?: { url: string; rect: Rect; alpha?: number };
 }
 
 export function buildKabukichoMap(): KabukichoMapData {
@@ -116,12 +130,12 @@ export function buildKabukichoMap(): KabukichoMapData {
     obstacles.push({ id: `obs_${obsId++}`, x, y, w, h, kind, blocksLight, label });
   };
 
-  // Perimeter quarantine walls
+  // Perimeter quarantine walls (removed cleanly when translated into 8000x8000 open world)
   const t = 48;
-  add(0, 0, WORLD_WIDTH, t, 'wall', true);
-  add(0, WORLD_HEIGHT - t, WORLD_WIDTH, t, 'wall', true);
-  add(0, 0, t, WORLD_HEIGHT, 'wall', true);
-  add(WORLD_WIDTH - t, 0, t, WORLD_HEIGHT, 'wall', true);
+  add(0, 0, CORE_SIZE, t, 'wall', true);
+  add(0, CORE_SIZE - t, CORE_SIZE, t, 'wall', true);
+  add(0, 0, t, CORE_SIZE, 'wall', true);
+  add(CORE_SIZE - t, 0, t, CORE_SIZE, 'wall', true);
 
   // =========================================================================
   // 1. SOUTH: Yasukuni-dori (y: 3260..3950) & Kabukicho Ichiban-gai Gate
@@ -422,7 +436,7 @@ export function buildKabukichoMap(): KabukichoMapData {
       id: 'yasukuni',
       name: '靖国通り・一番街ゲート',
       en: 'YASUKUNI-DORI / ICHIBAN-GAI',
-      rect: { x: 48, y: 3220, w: WORLD_WIDTH - 96, h: 732 },
+      rect: { x: 48, y: 3220, w: CORE_SIZE - 96, h: 732 },
       tint: 0x2a2427,
     },
     {
@@ -443,7 +457,7 @@ export function buildKabukichoMap(): KabukichoMapData {
       id: 'okubo',
       name: 'ホテル街・大久保公園封鎖区',
       en: 'HOTEL DISTRICT / OKUBO PARK',
-      rect: { x: 48, y: 48, w: WORLD_WIDTH - 96, h: 1400 },
+      rect: { x: 48, y: 48, w: CORE_SIZE - 96, h: 1400 },
       tint: 0x1f2d29,
     },
   ];
@@ -454,8 +468,8 @@ export function buildKabukichoMap(): KabukichoMapData {
   ];
 
   return {
-    width: WORLD_WIDTH,
-    height: WORLD_HEIGHT,
+    width: CORE_SIZE,
+    height: CORE_SIZE,
     playerSpawn: { x: 2000, y: 3680 },
     neonArch: { x: 1830, y: 3290, w: 340, h: 26, label: '歌舞伎町一番街' },
     zones,

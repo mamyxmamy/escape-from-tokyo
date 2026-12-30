@@ -1,14 +1,15 @@
 import type { ItemTier, LootCategory, ZombieType } from './types';
 
-export const WORLD_WIDTH = 4000;
-export const WORLD_HEIGHT = 4000;
+export const WORLD_WIDTH = 8000;
+export const WORLD_HEIGHT = 8000;
 
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 720;
 
-export const EXPLORATION_DURATION_SEC = 180;
-export const EXTRACTION_DURATION_SEC = 90;
-export const EXTRACTION_RADIUS = 175;
+export const EXPLORATION_DURATION_SEC = 240;
+export const EXTRACTION_DURATION_SEC = 120;
+export const EXTRACTION_RADIUS = 190;
+export const ACTIVE_EXTRACTION_COUNT = 3;
 export const DOWNED_BLEEDOUT_SEC = 10;
 export const FULTON_LAUNCH_DURATION_SEC = 2.6;
 export const BUFF_SELECT_DURATION_SEC = 5.0;
