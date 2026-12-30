@@ -155,11 +155,11 @@
 .map-sector-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  font-size: 11px;
+  gap: 5px;
+  padding: 5px 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   border-radius: 3px;
   background: rgba(10, 14, 20, 0.92);
   border: 1px solid rgba(148, 163, 184, 0.42);
@@ -276,44 +276,91 @@
   font-family: var(--font-mono);
 }
 
-/* Careful non-overlapping anchor offsets for all 6 Greater Tokyo pins */
+.tokyo-pin-name-compact {
+  display: none;
+}
+
+.is-zoom-overview .tokyo-pin:not(.is-selected) .tokyo-pin-name-full,
+.is-zoom-overview .tokyo-pin:not(.is-selected) .tokyo-pin-badge {
+  display: none;
+}
+
+.is-zoom-overview .tokyo-pin:not(.is-selected) .tokyo-pin-name-compact {
+  display: inline;
+}
+
+.is-zoom-overview .tokyo-pin:not(.is-selected) .tokyo-pin-label {
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+/* Disjoint radial anchor offsets for all 11 Greater Tokyo pins at zoom 11 */
 .tokyo-pin--shinjuku .tokyo-pin-label {
-  bottom: 36px;
+  bottom: 8px;
   left: auto;
-  right: 8px;
+  right: 22px;
   transform: none;
 }
 
 .tokyo-pin--ichigaya .tokyo-pin-label {
-  bottom: -24px;
+  bottom: 28px;
   left: 50%;
   transform: translateX(-50%);
 }
 
 .tokyo-pin--ueno .tokyo-pin-label {
-  bottom: 34px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 24px;
+  left: 6px;
+  transform: none;
 }
 
 .tokyo-pin--akihabara .tokyo-pin-label {
+  bottom: 4px;
+  left: 22px;
+  transform: none;
+}
+
+.tokyo-pin--tokyo .tokyo-pin-label {
   bottom: 2px;
-  left: 24px;
+  left: 22px;
+  transform: none;
+}
+
+.tokyo-pin--ginza .tokyo-pin-label {
+  bottom: -18px;
+  left: 20px;
   transform: none;
 }
 
 .tokyo-pin--shibuya .tokyo-pin-label {
-  bottom: 2px;
+  bottom: -2px;
   left: auto;
-  right: 22px;
+  right: 20px;
   transform: none;
 }
 
 .tokyo-pin--toyosu .tokyo-pin-label {
-  bottom: 2px;
-  left: auto;
-  right: 22px;
+  bottom: -16px;
+  left: 16px;
   transform: none;
+}
+
+.tokyo-pin--kichijoji .tokyo-pin-label {
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tokyo-pin--chofu .tokyo-pin-label {
+  bottom: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tokyo-pin--hachioji .tokyo-pin-label {
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .tokyo-pin.is-unlocked .tokyo-pin-label {

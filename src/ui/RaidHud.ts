@@ -110,7 +110,7 @@ export class RaidHud {
             <div class="hud-reload-track" id="hud-reload-track">
               <div class="hud-reload-fill" id="hud-reload-fill"></div>
             </div>
-            <div class="hud-zone-line" id="hud-zone-line">靖国通り・一番街ゲート</div>
+            <div class="hud-zone-line" id="hud-zone-line">${world.getCurrentZoneName()}</div>
           </div>
 
           <button id="hud-vest-status" class="hud-vest-badge" data-interactive="true" data-ui-block="true" type="button" title="タップでバッグ・安全ポケット管理を開く"></button>

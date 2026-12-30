@@ -1,10 +1,12 @@
 import { Assets, Container, Graphics, Sprite, Text } from 'pixi.js';
-import type { KabukichoMapData, MapObstacle } from '../game/KabukichoMap';
+import type { KabukichoMapData, MapLandmark, MapObstacle } from '../game/KabukichoMap';
 
 export class MapRenderer {
   readonly container = new Container();
   private staticLayer = new Graphics();
   private backdropContainer = new Container();
+  private arcadeOverlay = new Graphics();
+  private landmarkLayer = new Graphics();
   private neonGlow = new Graphics();
   private archText: Text;
   private destroyed = false;
@@ -12,6 +14,8 @@ export class MapRenderer {
   constructor(private readonly map: KabukichoMapData) {
     this.container.addChild(this.backdropContainer);
     this.container.addChild(this.staticLayer);
+    this.container.addChild(this.landmarkLayer);
+    this.container.addChild(this.arcadeOverlay);
     this.container.addChild(this.neonGlow);
 
     this.drawStaticMap();
@@ -20,24 +24,25 @@ export class MapRenderer {
       this.loadKabukichoBackdrop();
     }
 
+    const glowCol = map.visualTheme?.archGlowColor ?? 0xff2222;
     this.archText = new Text({
       text: map.neonArch.label,
       style: {
         fontFamily: '"Noto Sans JP", sans-serif',
-        fontSize: 22,
+        fontSize: 20,
         fontWeight: '900',
         fill: 0xfff1f2,
-        letterSpacing: 6,
+        letterSpacing: 4,
         dropShadow: {
           alpha: 0.9,
           blur: 10,
-          color: 0xff2222,
+          color: glowCol,
           distance: 0,
         },
       },
     });
     this.archText.anchor.set(0.5);
-    this.archText.position.set(map.neonArch.x + map.neonArch.w / 2, map.neonArch.y + 13);
+    this.archText.position.set(map.neonArch.x + map.neonArch.w / 2, map.neonArch.y + map.neonArch.h / 2);
     this.container.addChild(this.archText);
   }
 
@@ -62,13 +67,11 @@ export class MapRenderer {
     const g = this.staticLayer;
     const theme = this.map.visualTheme;
 
-    // Brighter wet concrete base asphalt for strong mobile legibility
     g.rect(0, 0, this.map.width, this.map.height).fill({
       color: theme?.baseColor ?? 0x242d39,
       alpha: theme ? 1 : 0.24,
     });
 
-    // Sector ambient floor tints
     for (const z of this.map.zones) {
       g.rect(z.rect.x, z.rect.y, z.rect.w, z.rect.h).fill({
         color: z.tint,
@@ -77,6 +80,7 @@ export class MapRenderer {
     }
 
     if (theme) {
+      // Standard rectangular roads
       for (const road of theme.roads) {
         g.rect(road.rect.x, road.rect.y, road.rect.w, road.rect.h).fill({ color: road.color });
         const dashCol = road.dashColor ?? 0xe2e8f0;
@@ -93,24 +97,82 @@ export class MapRenderer {
         }
       }
 
+      // Diagonal / polygonal radial roads (Shibuya, Hachioji fan roads, etc.)
+      if (theme.polyRoads) {
+        for (const pr of theme.polyRoads) {
+          g.poly(pr.points).fill({ color: pr.color });
+          if (pr.centerLine) {
+            const { x1, y1, x2, y2, color } = pr.centerLine;
+            const total = Math.hypot(x2 - x1, y2 - y1);
+            if (total > 10) {
+              const ux = (x2 - x1) / total;
+              const uy = (y2 - y1) / total;
+              for (let d = 30; d < total - 30; d += 84) {
+                const segEnd = Math.min(total - 20, d + 40);
+                g.moveTo(x1 + ux * d, y1 + uy * d)
+                  .lineTo(x1 + ux * segEnd, y1 + uy * segEnd)
+                  .stroke({ width: 6, color, alpha: 0.38 });
+              }
+            }
+          }
+        }
+      }
+
+      // Paved plazas
       for (const plaza of theme.plazas) {
         g.rect(plaza.rect.x, plaza.rect.y, plaza.rect.w, plaza.rect.h).fill({ color: plaza.color });
         const step = plaza.gridStep ?? 54;
         const gridCol = plaza.gridColor ?? 0x64748b;
         for (let x = plaza.rect.x; x <= plaza.rect.x + plaza.rect.w; x += step) {
-          g.moveTo(x, plaza.rect.y).lineTo(x, plaza.rect.y + plaza.rect.h).stroke({ width: 1, color: gridCol, alpha: 0.18 });
+          g.moveTo(x, plaza.rect.y)
+            .lineTo(x, plaza.rect.y + plaza.rect.h)
+            .stroke({ width: 1, color: gridCol, alpha: 0.18 });
         }
         for (let y = plaza.rect.y; y <= plaza.rect.y + plaza.rect.h; y += step) {
-          g.moveTo(plaza.rect.x, y).lineTo(plaza.rect.x + plaza.rect.w, y).stroke({ width: 1, color: gridCol, alpha: 0.18 });
+          g.moveTo(plaza.rect.x, y)
+            .lineTo(plaza.rect.x + plaza.rect.w, y)
+            .stroke({ width: 1, color: gridCol, alpha: 0.18 });
         }
       }
 
+      // Axis-aligned crosswalks
       for (const cw of theme.crosswalks) {
         for (let i = 0; i < cw.count; i++) {
           if (cw.vertical) {
-            g.rect(cw.x, cw.y + i * 28, 54, 16).fill({ color: 0xf1f5f9, alpha: 0.42 });
+            g.rect(cw.x, cw.y + i * 28, 54, 16).fill({ color: 0xf1f5f9, alpha: 0.44 });
           } else {
-            g.rect(cw.x + i * 28, cw.y, 16, 54).fill({ color: 0xf1f5f9, alpha: 0.42 });
+            g.rect(cw.x + i * 28, cw.y, 16, 54).fill({ color: 0xf1f5f9, alpha: 0.44 });
+          }
+        }
+      }
+
+      // Arbitrary angled zebra crosswalks (Shibuya Scramble X-crosswalks, U-Road fan)
+      if (theme.lineCrosswalks) {
+        for (const lc of theme.lineCrosswalks) {
+          const dx = lc.x2 - lc.x1;
+          const dy = lc.y2 - lc.y1;
+          const len = Math.hypot(dx, dy);
+          if (len < 12) continue;
+          const ux = dx / len;
+          const uy = dy / len;
+          const px = -uy * (lc.width / 2);
+          const py = ux * (lc.width / 2);
+          const stripeThick = 14;
+          for (let d = 8; d < len - stripeThick; d += 28) {
+            const sx = lc.x1 + ux * d;
+            const sy = lc.y1 + uy * d;
+            const ex = sx + ux * stripeThick;
+            const ey = sy + uy * stripeThick;
+            g.poly([
+              sx - px,
+              sy - py,
+              sx + px,
+              sy + py,
+              ex + px,
+              ey + py,
+              ex - px,
+              ey - py,
+            ]).fill({ color: 0xf8fafc, alpha: 0.48 });
           }
         }
       }
@@ -121,7 +183,7 @@ export class MapRenderer {
       }
 
       for (const lbl of theme.labels) {
-        this.addFloorLabel(lbl.text, lbl.x, lbl.y, lbl.color);
+        this.addFloorLabel(lbl.text, lbl.x, lbl.y, lbl.color, lbl.size ?? 18);
       }
     } else {
       // Subtle road/plaza guide overlays aligned with real-world kabukicho_bg.webp
@@ -165,28 +227,192 @@ export class MapRenderer {
 
       this.addFloorLabel('靖国通り — YASUKUNI-DORI', 2000, 3860, 0xcbd5e1);
       this.addFloorLabel('シネシティ広場', 2000, 2380, 0xfde68a);
+      this.addFloorLabel('トー横広場', 1430, 1900, 0xfda4af, 13);
+      this.addFloorLabel('さくら通り', 2650, 2720, 0xf9a8d4, 13);
+      this.addFloorLabel('四季の路', 2740, 3230, 0x86efac, 12);
       this.addFloorLabel('ゴールデン街', 3360, 2360, 0xfdba74);
+      this.addFloorLabel('バッティングセンター前', 2740, 1200, 0x7dd3fc, 12);
       this.addFloorLabel('大久保公園 封鎖区', 2000, 1020, 0x6ee7b7);
     }
 
-    // Draw obstacles (buildings, walls, vehicles, riot vans, barricades)
+    // Draw obstacles (buildings, walls, vehicles, water, rail viaducts, red brick, cylinder towers, shrines)
     for (const o of this.map.obstacles) {
       this.drawObstacle(g, o);
     }
+
+    // Draw local insider landmarks on ground/rooftop edges
+    if (this.map.landmarks) {
+      for (const lm of this.map.landmarks) {
+        this.drawLandmark(this.landmarkLayer, lm);
+      }
+    }
+
+    // Draw semi-transparent covered shopping arcades & canopies
+    if (theme?.arcades) {
+      const ag = this.arcadeOverlay;
+      for (const ac of theme.arcades) {
+        const { x, y, w, h } = ac.rect;
+        ag.rect(x, y, w, h).fill({ color: ac.roofColor, alpha: 0.13 });
+        ag.rect(x, y, w, h).stroke({ width: 2.5, color: ac.ribColor, alpha: 0.52 });
+        if (h >= w) {
+          // Vertical N-S covered arcade
+          ag.moveTo(x + w / 2, y)
+            .lineTo(x + w / 2, y + h)
+            .stroke({ width: 2, color: ac.ribColor, alpha: 0.42 });
+          for (let ry = y + 24; ry < y + h; ry += 52) {
+            ag.moveTo(x, ry)
+              .lineTo(x + w, ry)
+              .stroke({ width: 1.5, color: ac.ribColor, alpha: 0.34 });
+          }
+        } else {
+          // Horizontal E-W covered arcade
+          ag.moveTo(x, y + h / 2)
+            .lineTo(x + w, y + h / 2)
+            .stroke({ width: 2, color: ac.ribColor, alpha: 0.42 });
+          for (let rx = x + 24; rx < x + w; rx += 52) {
+            ag.moveTo(rx, y)
+              .lineTo(rx, y + h)
+              .stroke({ width: 1.5, color: ac.ribColor, alpha: 0.34 });
+          }
+        }
+        if (ac.label) {
+          const t = new Text({
+            text: ac.label,
+            style: {
+              fontFamily: '"Chakra Petch", "Noto Sans JP", sans-serif',
+              fontSize: 16,
+              fontWeight: '700',
+              fill: ac.ribColor,
+              letterSpacing: 3,
+            },
+          });
+          t.alpha = 0.56;
+          t.anchor.set(0.5);
+          t.position.set(x + w / 2, y + h / 2);
+          if (h > w * 1.8) {
+            t.rotation = -Math.PI / 2;
+          }
+          this.container.addChild(t);
+        }
+      }
+    }
   }
 
-  private addFloorLabel(text: string, x: number, y: number, color: number): void {
+  private drawLandmark(g: Graphics, lm: MapLandmark): void {
+    const r = lm.radius;
+    const col = lm.color ?? 0xfbbf24;
+
+    if (lm.kind === 'statue') {
+      g.circle(lm.x, lm.y, r).fill({ color: 0x334155, alpha: 0.85 });
+      g.circle(lm.x, lm.y, r).stroke({ width: 2, color: 0x94a3b8 });
+      g.circle(lm.x, lm.y, r * 0.48).fill({ color: col });
+      g.circle(lm.x, lm.y, r * 0.22).fill({ color: 0xfef3c7 });
+    } else if (lm.kind === 'clock_tower') {
+      g.circle(lm.x, lm.y, r).fill({ color: 0x1e293b });
+      g.circle(lm.x, lm.y, r).stroke({ width: 3.5, color: 0xfbbf24 });
+      g.circle(lm.x, lm.y, r * 0.72).fill({ color: 0xf8fafc, alpha: 0.9 });
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        g.moveTo(lm.x + Math.cos(a) * r * 0.56, lm.y + Math.sin(a) * r * 0.56)
+          .lineTo(lm.x + Math.cos(a) * r * 0.68, lm.y + Math.sin(a) * r * 0.68)
+          .stroke({ width: 1.5, color: 0x0f172a });
+      }
+      g.moveTo(lm.x, lm.y)
+        .lineTo(lm.x, lm.y - r * 0.45)
+        .stroke({ width: 2.2, color: 0x0f172a });
+      g.moveTo(lm.x, lm.y)
+        .lineTo(lm.x + r * 0.34, lm.y + r * 0.14)
+        .stroke({ width: 2, color: 0xb91c1c });
+    } else if (lm.kind === 'torii') {
+      g.rect(lm.x - r, lm.y - 6, r * 2, 12).fill({ color: 0xef4444 });
+      g.rect(lm.x - r - 8, lm.y - 11, r * 2 + 16, 6).fill({ color: 0x991b1b });
+      g.circle(lm.x - r * 0.68, lm.y, 7).fill({ color: 0xfca5a5 });
+      g.circle(lm.x + r * 0.68, lm.y, 7).fill({ color: 0xfca5a5 });
+    } else if (lm.kind === 'parasol') {
+      g.circle(lm.x + 4, lm.y + 5, r).fill({ color: 0x06090e, alpha: 0.42 });
+      g.circle(lm.x, lm.y, r).fill({ color: 0xf1f5f9, alpha: 0.85 });
+      g.circle(lm.x, lm.y, r).stroke({ width: 2, color: col });
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        g.moveTo(lm.x, lm.y)
+          .lineTo(lm.x + Math.cos(a) * r, lm.y + Math.sin(a) * r)
+          .stroke({ width: 1.2, color: 0x94a3b8 });
+      }
+      g.circle(lm.x, lm.y, 4).fill({ color: col });
+    } else if (lm.kind === 'queue_cones') {
+      for (let i = -2; i <= 2; i++) {
+        g.circle(lm.x + i * 18, lm.y - 12, 4.5).fill({ color: 0xff541c });
+        g.circle(lm.x + i * 18, lm.y + 12, 4.5).fill({ color: 0xff541c });
+      }
+      g.moveTo(lm.x - 36, lm.y - 12)
+        .lineTo(lm.x + 36, lm.y - 12)
+        .stroke({ width: 1.5, color: 0xfbbf24, alpha: 0.8 });
+      g.moveTo(lm.x - 36, lm.y + 12)
+        .lineTo(lm.x + 36, lm.y + 12)
+        .stroke({ width: 1.5, color: 0xfbbf24, alpha: 0.8 });
+    } else if (lm.kind === 'catenary_arch') {
+      // Steel-teal former Keio railway overhead catenary frame
+      g.rect(lm.x - 6, lm.y - r, 12, r * 2).fill({ color: 0x334155 });
+      g.rect(lm.x - 6, lm.y - r, 12, r * 2).stroke({ width: 1.8, color: 0x2ec4b6 });
+      g.rect(lm.x - 10, lm.y - r - 6, 20, 12).fill({ color: 0x2ec4b6, alpha: 0.8 });
+      g.rect(lm.x - 10, lm.y + r - 6, 20, 12).fill({ color: 0x2ec4b6, alpha: 0.8 });
+    } else if (lm.kind === 'fountain') {
+      g.circle(lm.x, lm.y, r).fill({ color: 0x0c4a6e, alpha: 0.85 });
+      g.circle(lm.x, lm.y, r).stroke({ width: 3, color: 0x94a3b8 });
+      g.circle(lm.x, lm.y, r * 0.65).stroke({ width: 1.8, color: 0x7dd3fc, alpha: 0.72 });
+      g.circle(lm.x, lm.y, r * 0.34).stroke({ width: 1.8, color: 0xe0f2fe, alpha: 0.85 });
+      g.circle(lm.x, lm.y, 6).fill({ color: 0xffffff, alpha: 0.9 });
+    } else if (lm.kind === 'godzilla') {
+      g.circle(lm.x, lm.y, r).fill({ color: 0x181c22 });
+      g.circle(lm.x, lm.y, r).stroke({ width: 2.5, color: 0x38bdf8, alpha: 0.75 });
+      // Jagged dorsal crest
+      g.poly([
+        lm.x - 18,
+        lm.y - 6,
+        lm.x - 6,
+        lm.y - 26,
+        lm.x + 6,
+        lm.y - 8,
+        lm.x + 18,
+        lm.y - 22,
+        lm.x + 22,
+        lm.y - 2,
+      ]).fill({ color: 0x38bdf8, alpha: 0.7 });
+      // Glowing eyes peering south onto Cinecity Square
+      g.circle(lm.x - 10, lm.y + 10, 4).fill({ color: 0xff4d4d });
+      g.circle(lm.x + 10, lm.y + 10, 4).fill({ color: 0xff4d4d });
+    }
+
+    if (lm.label) {
+      const t = new Text({
+        text: lm.label,
+        style: {
+          fontFamily: '"Noto Sans JP", sans-serif',
+          fontSize: 12,
+          fontWeight: '700',
+          fill: col,
+          letterSpacing: 1.5,
+        },
+      });
+      t.alpha = 0.64;
+      t.anchor.set(0.5);
+      t.position.set(lm.x, lm.y + r + 14);
+      this.container.addChild(t);
+    }
+  }
+
+  private addFloorLabel(text: string, x: number, y: number, color: number, size = 18): void {
     const lbl = new Text({
       text,
       style: {
         fontFamily: '"Noto Sans JP", sans-serif',
-        fontSize: 18,
+        fontSize: size,
         fontWeight: '700',
         fill: color,
         letterSpacing: 3,
       },
     });
-    lbl.alpha = 0.34;
+    lbl.alpha = 0.36;
     lbl.anchor.set(0.5);
     lbl.position.set(x, y);
     this.container.addChild(lbl);
@@ -194,9 +420,7 @@ export class MapRenderer {
 
   private drawObstacle(g: Graphics, o: MapObstacle): void {
     if (o.kind === 'building') {
-      // Ground shadow
       g.rect(o.x + 10, o.y + 12, o.w, o.h).fill({ color: 0x090c12, alpha: 0.48 });
-      // Crisp high-contrast building roof & concrete walls
       g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x18202c });
       g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3.5, color: 0x64748b });
       if (o.w > 56 && o.h > 56) {
@@ -208,21 +432,88 @@ export class MapRenderer {
         });
         g.rect(o.x + 26, o.y + 26, 28, 22).fill({ color: 0x334155 });
       }
-      if (o.label) {
-        const t = new Text({
-          text: o.label,
-          style: {
-            fontFamily: '"Noto Sans JP", sans-serif',
-            fontSize: 14,
-            fontWeight: '700',
-            fill: 0x94a3b8,
-            letterSpacing: 2,
-          },
-        });
-        t.anchor.set(0.5);
-        t.position.set(o.x + o.w / 2, o.y + o.h / 2);
-        this.container.addChild(t);
+      this.addObstacleLabel(o, 0x94a3b8);
+    } else if (o.kind === 'water') {
+      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x0b2638 });
+      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3.2, color: 0x475569 });
+      g.rect(o.x + 6, o.y + 6, Math.max(0, o.w - 12), Math.max(0, o.h - 12)).stroke({
+        width: 1.4,
+        color: 0x38bdf8,
+        alpha: 0.28,
+      });
+      for (let wy = o.y + 26; wy < o.y + o.h - 18; wy += 36) {
+        g.moveTo(o.x + 18, wy)
+          .lineTo(o.x + o.w - 18, wy)
+          .stroke({ width: 1.2, color: 0x38bdf8, alpha: 0.16 });
       }
+      this.addObstacleLabel(o, 0x7dd3fc);
+    } else if (o.kind === 'rail_viaduct') {
+      g.rect(o.x + 8, o.y + 10, o.w, o.h).fill({ color: 0x06090e, alpha: 0.55 });
+      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x1b2029 });
+      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3, color: 0x64748b });
+      if (o.w >= o.h) {
+        // E-W tracks
+        for (let tx = o.x + 16; tx < o.x + o.w - 12; tx += 22) {
+          g.rect(tx, o.y + 16, 4, o.h - 32).fill({ color: 0x475569, alpha: 0.72 });
+        }
+        for (const frac of [0.24, 0.36, 0.64, 0.76]) {
+          g.moveTo(o.x + 6, o.y + o.h * frac)
+            .lineTo(o.x + o.w - 6, o.y + o.h * frac)
+            .stroke({ width: 2, color: 0xcbd5e1, alpha: 0.75 });
+        }
+      } else {
+        // N-S tracks
+        for (let ty = o.y + 16; ty < o.y + o.h - 12; ty += 22) {
+          g.rect(o.x + 16, ty, o.w - 32, 4).fill({ color: 0x475569, alpha: 0.72 });
+        }
+        for (const frac of [0.24, 0.36, 0.64, 0.76]) {
+          g.moveTo(o.x + o.w * frac, o.y + 6)
+            .lineTo(o.x + o.w * frac, o.y + o.h - 6)
+            .stroke({ width: 2, color: 0xcbd5e1, alpha: 0.75 });
+        }
+      }
+      this.addObstacleLabel(o, 0xe2e8f0);
+    } else if (o.kind === 'red_brick') {
+      g.rect(o.x + 10, o.y + 12, o.w, o.h).fill({ color: 0x090c12, alpha: 0.52 });
+      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x4c1d1f });
+      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 4, color: 0xd97706 });
+      if (o.w > 64 && o.h > 64) {
+        g.rect(o.x + 14, o.y + 14, o.w - 28, o.h - 28).fill({ color: 0x293241 });
+        g.rect(o.x + 14, o.y + 14, o.w - 28, o.h - 28).stroke({
+          width: 2,
+          color: 0xfde68a,
+          alpha: 0.5,
+        });
+        const domeR = Math.min(o.w, o.h) * 0.28;
+        g.circle(o.x + o.w / 2, o.y + o.h / 2, domeR).stroke({
+          width: 2.2,
+          color: 0xd97706,
+          alpha: 0.78,
+        });
+      }
+      this.addObstacleLabel(o, 0xfde68a);
+    } else if (o.kind === 'cylinder_tower') {
+      const cx = o.x + o.w / 2;
+      const cy = o.y + o.h / 2;
+      const rad = Math.min(o.w, o.h) / 2;
+      g.circle(cx + 8, cy + 10, rad).fill({ color: 0x06090e, alpha: 0.55 });
+      g.circle(cx, cy, rad).fill({ color: 0x1e293b });
+      g.circle(cx, cy, rad).stroke({ width: 4, color: 0xf43f5e, alpha: 0.9 });
+      g.circle(cx, cy, rad * 0.74).fill({ color: 0x2a374a });
+      g.circle(cx, cy, rad * 0.74).stroke({ width: 2, color: 0x38bdf8, alpha: 0.8 });
+      g.circle(cx, cy, rad * 0.36).stroke({ width: 1.5, color: 0xfde047, alpha: 0.65 });
+      this.addObstacleLabel(o, 0xfef3c7);
+    } else if (o.kind === 'shrine') {
+      g.rect(o.x + 10, o.y + 12, o.w, o.h).fill({ color: 0x06090e, alpha: 0.55 });
+      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x2a1414 });
+      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 4, color: 0xef4444 });
+      g.rect(o.x + 14, o.y + 14, Math.max(0, o.w - 28), Math.max(0, o.h - 28)).fill({
+        color: 0x3f1d1d,
+      });
+      g.moveTo(o.x + 18, o.y + o.h / 2)
+        .lineTo(o.x + o.w - 18, o.y + o.h / 2)
+        .stroke({ width: 4, color: 0xfbbf24, alpha: 0.9 });
+      this.addObstacleLabel(o, 0xfde68a);
     } else if (o.kind === 'wall') {
       g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x141b26 });
       g.rect(o.x, o.y, o.w, o.h).stroke({ width: 2.5, color: 0x64748b });
@@ -254,6 +545,23 @@ export class MapRenderer {
       g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x4f1717 });
       g.rect(o.x, o.y, o.w, o.h).stroke({ width: 2.5, color: 0xf87171 });
     }
+  }
+
+  private addObstacleLabel(o: MapObstacle, color: number): void {
+    if (!o.label) return;
+    const t = new Text({
+      text: o.label,
+      style: {
+        fontFamily: '"Noto Sans JP", sans-serif',
+        fontSize: 13,
+        fontWeight: '700',
+        fill: color,
+        letterSpacing: 1.5,
+      },
+    });
+    t.anchor.set(0.5);
+    t.position.set(o.x + o.w / 2, o.y + o.h / 2);
+    this.container.addChild(t);
   }
 
   update(time: number): void {

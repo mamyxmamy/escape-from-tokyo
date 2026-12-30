@@ -7,7 +7,31 @@ export type ObstacleKind =
   | 'car'
   | 'riot_van'
   | 'barricade'
-  | 'gate_pillar';
+  | 'gate_pillar'
+  | 'water'
+  | 'rail_viaduct'
+  | 'red_brick'
+  | 'cylinder_tower'
+  | 'shrine';
+
+export type LandmarkKind =
+  | 'statue'
+  | 'clock_tower'
+  | 'torii'
+  | 'parasol'
+  | 'queue_cones'
+  | 'catenary_arch'
+  | 'fountain'
+  | 'godzilla';
+
+export interface MapLandmark {
+  x: number;
+  y: number;
+  radius: number;
+  kind: LandmarkKind;
+  label?: string;
+  color?: number;
+}
 
 export interface MapObstacle extends Rect {
   id: string;
@@ -49,9 +73,16 @@ export interface MapVisualTheme {
   archColor: number;
   archGlowColor: number;
   roads: { rect: Rect; color: number; dashedAxis?: 'h' | 'v'; dashColor?: number }[];
+  polyRoads?: {
+    points: number[];
+    color: number;
+    centerLine?: { x1: number; y1: number; x2: number; y2: number; color: number };
+  }[];
   plazas: { rect: Rect; color: number; gridColor?: number; gridStep?: number }[];
   crosswalks: { x: number; y: number; count: number; vertical?: boolean }[];
-  labels: { text: string; x: number; y: number; color: number }[];
+  lineCrosswalks?: { x1: number; y1: number; x2: number; y2: number; width: number }[];
+  arcades?: { rect: Rect; roofColor: number; ribColor: number; label?: string }[];
+  labels: { text: string; x: number; y: number; color: number; size?: number }[];
 }
 
 export interface KabukichoMapData {
@@ -66,6 +97,7 @@ export interface KabukichoMapData {
   zombieSpawns: ZombieSpawn[];
   extractionCandidates: Vec2[];
   visualTheme?: MapVisualTheme;
+  landmarks?: MapLandmark[];
 }
 
 export function buildKabukichoMap(): KabukichoMapData {
@@ -113,7 +145,7 @@ export function buildKabukichoMap(): KabukichoMapData {
   add(940, 3150, 845, 170, 'building', true, '靖国通り西街区');
   add(1790, 3272, 38, 52, 'gate_pillar', true);
   add(2172, 3272, 38, 52, 'gate_pillar', true);
-  add(2215, 3150, 445, 170, 'building', true, '一番街東');
+  add(2215, 3150, 445, 170, 'building', true, 'ドンキ角・一番街東');
   add(2860, 3140, 1020, 180, 'building', true, '靖国沿いビル');
 
   // =========================================================================
@@ -140,7 +172,7 @@ export function buildKabukichoMap(): KabukichoMapData {
   add(2460, 2180, 110, 22, 'barricade', false);
 
   // Cinema complex north edge of plaza (leaving 320px central avenue north to Okubo Park!)
-  add(1300, 1300, 540, 160, 'building', true, 'TOHOシネマズ跡');
+  add(1300, 1300, 540, 160, 'building', true, '東宝ビル（ゴジラヘッド）');
   add(2160, 1300, 520, 160, 'building', true, '封鎖シネマ');
 
   // =========================================================================
@@ -416,6 +448,11 @@ export function buildKabukichoMap(): KabukichoMapData {
     },
   ];
 
+  const landmarks: MapLandmark[] = [
+    { x: 1570, y: 1450, radius: 34, kind: 'godzilla', label: 'GODZILLA HEAD', color: 0x38bdf8 },
+    { x: 2435, y: 3110, radius: 14, kind: 'queue_cones', label: 'ドンキ前', color: 0xfbbf24 },
+  ];
+
   return {
     width: WORLD_WIDTH,
     height: WORLD_HEIGHT,
@@ -427,6 +464,7 @@ export function buildKabukichoMap(): KabukichoMapData {
     crateSpawns,
     zombieSpawns,
     extractionCandidates,
+    landmarks,
   };
 }
 

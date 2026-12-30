@@ -182,7 +182,7 @@ export class RaidWorld {
     for (const z of this.map.zones) {
       if (pointInRect(p, z.rect)) return z.name;
     }
-    return '歌舞伎町封鎖区域';
+    return `${this.area.shortName} 封鎖区域`;
   }
 
   sendRadioPing(type: RadioPingType): void {
@@ -783,9 +783,10 @@ export class RaidWorld {
         continue;
       }
 
-      // Hit map obstacle (ricochet reflection if available!)
+      // Hit map obstacle (bullets fly over water; ricochet reflection if available!)
       let hitWall = false;
       for (const o of this.map.obstacles) {
+        if (o.kind === 'water') continue;
         if (pointInRect({ x: b.x, y: b.y }, o)) {
           this.spawnSparks(b.x, b.y, b.bouncesLeft > 0 ? 0x38bdf8 : 0xfbbf24, 4);
           if (b.bouncesLeft > 0) {

@@ -389,10 +389,10 @@ export class BaseScene {
           <section class="ar-panel">
             <div class="ar-panel-head">
               <span class="ar-panel-kicker">ACTIVE SECTORS</span>
-              <span class="ar-panel-meta">4 ZONES OPEN</span>
+              <span class="ar-panel-meta">7 ZONES OPEN</span>
             </div>
             <div class="play-sector-body">
-              <div class="play-sector-name">新宿・吉祥寺・調布・八王子</div>
+              <div class="play-sector-name" style="font-size:13px">新宿・渋谷・東京・銀座・吉祥寺・調布・八王子</div>
               <div class="play-sector-meta">
                 <span>THREAT: TIER II–III</span>
                 <span>LIGHT: ${st.lightRange}m</span>

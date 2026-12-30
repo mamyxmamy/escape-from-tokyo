@@ -53,26 +53,60 @@ export class MinimapView {
     ctx.fillStyle = '#0b1118';
     ctx.fillRect(0, 0, W, H);
 
-    // District subtle background
-    ctx.fillStyle = 'rgba(255,255,255,0.03)';
-    ctx.fillRect(44 * sx, 2340 * sy, (world.map.width - 88) * sx, 360 * sy);
-    ctx.fillRect(940 * sx, 1080 * sy, 920 * sx, 560 * sy);
-
-    // Map obstacles
-    for (const o of world.map.obstacles) {
-      if (o.kind === 'building' || o.kind === 'wall') {
-        ctx.fillStyle = '#2c394a';
-      } else if (o.kind === 'riot_van') {
-        ctx.fillStyle = '#3b82f6';
-      } else {
-        ctx.fillStyle = '#475569';
+    // Dynamic roads, plazas, diagonal avenues & covered arcades
+    const theme = world.map.visualTheme;
+    if (theme) {
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.13)';
+      for (const p of theme.plazas) {
+        ctx.fillRect(p.rect.x * sx, p.rect.y * sy, p.rect.w * sx, p.rect.h * sy);
       }
+      for (const r of theme.roads) {
+        ctx.fillRect(r.rect.x * sx, r.rect.y * sy, r.rect.w * sx, r.rect.h * sy);
+      }
+      if (theme.polyRoads) {
+        for (const pr of theme.polyRoads) {
+          if (pr.points.length < 6) continue;
+          ctx.beginPath();
+          ctx.moveTo(pr.points[0] * sx, pr.points[1] * sy);
+          for (let i = 2; i < pr.points.length; i += 2) {
+            ctx.lineTo(pr.points[i] * sx, pr.points[i + 1] * sy);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      if (theme.arcades) {
+        ctx.fillStyle = 'rgba(45, 212, 191, 0.22)';
+        for (const ac of theme.arcades) {
+          ctx.fillRect(ac.rect.x * sx, ac.rect.y * sy, ac.rect.w * sx, ac.rect.h * sy);
+        }
+      }
+    }
+
+    // Map obstacles colored by architectural kind
+    for (const o of world.map.obstacles) {
+      if (o.kind === 'cylinder_tower') {
+        ctx.fillStyle = '#475569';
+        const rad = Math.max(2, (Math.min(o.w, o.h) / 2) * sx);
+        ctx.beginPath();
+        ctx.arc((o.x + o.w / 2) * sx, (o.y + o.h / 2) * sy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      if (o.kind === 'water') ctx.fillStyle = '#0c4a6e';
+      else if (o.kind === 'rail_viaduct') ctx.fillStyle = '#525260';
+      else if (o.kind === 'red_brick' || o.kind === 'shrine') ctx.fillStyle = '#7f1d1d';
+      else if (o.kind === 'riot_van') ctx.fillStyle = '#3b82f6';
+      else if (o.kind === 'building' || o.kind === 'wall') ctx.fillStyle = '#2c394a';
+      else ctx.fillStyle = '#475569';
       ctx.fillRect(o.x * sx, o.y * sy, Math.max(1.5, o.w * sx), Math.max(1.5, o.h * sy));
     }
 
-    // Ichiban-gai arch red hint
+    // Station neon arch indicator in theme color
     const a = world.map.neonArch;
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+    ctx.fillStyle = theme
+      ? `#${theme.archGlowColor.toString(16).padStart(6, '0')}`
+      : 'rgba(239, 68, 68, 0.85)';
     ctx.fillRect(a.x * sx, a.y * sy, a.w * sx, Math.max(2, a.h * sy));
 
     // Detected High-Tier Crate (1 crate only from detector buff / DEV)

@@ -168,8 +168,14 @@ export class TokyoMapScene {
 
     this.darkTiles.addTo(map);
 
-    // Add all 6 real-world area pins
+    // Add all 11 real-world area pins
     this.buildAreaPins(map);
+
+    const syncZoomClass = () => {
+      container.classList.toggle('is-zoom-overview', map.getZoom() <= 11);
+    };
+    map.on('zoomend', syncZoomClass);
+    syncZoomClass();
 
     // Ensure accurate size inside scaled container
     setTimeout(() => map.invalidateSize(), 120);
@@ -285,8 +291,10 @@ export class TokyoMapScene {
 
   private buildAreaPins(map: L.Map): void {
     for (const area of TOKYO_AREAS) {
+      const isSelected = area.id === this.selectedArea.id;
       const marker = L.marker([area.lat, area.lng], {
-        icon: this.createPinIcon(area, area.id === this.selectedArea.id),
+        icon: this.createPinIcon(area, isSelected),
+        zIndexOffset: isSelected ? 1000 : area.unlocked ? 200 : 0,
       }).addTo(map);
 
       marker.on('click', () => {
@@ -307,12 +315,17 @@ export class TokyoMapScene {
     ]
       .filter(Boolean)
       .join(' ');
+    const compactName = area.shortName.split('・')[0].replace(/駅$/, '');
     const badge = area.unlocked ? '● ACTIVE' : '🔒';
     return L.divIcon({
       className: 'tokyo-pin-wrapper',
       html: `
         <div class="${classes}" id="pin-${area.id}" data-area-id="${area.id}">
-          <div class="tokyo-pin-label">${area.shortName} <span class="tokyo-pin-badge">${badge}</span></div>
+          <div class="tokyo-pin-label">
+            <span class="tokyo-pin-name-full">${area.shortName}</span>
+            <span class="tokyo-pin-name-compact">${compactName}</span>
+            <span class="tokyo-pin-badge">${badge}</span>
+          </div>
           ${area.unlocked ? '<div class="tokyo-pin-pulse"></div>' : ''}
           <div class="tokyo-pin-head"></div>
         </div>
@@ -326,7 +339,9 @@ export class TokyoMapScene {
     this.selectedArea = area;
     for (const a of TOKYO_AREAS) {
       const m = this.markers.get(a.id);
-      m?.setIcon(this.createPinIcon(a, a.id === area.id));
+      const isSelected = a.id === area.id;
+      m?.setIcon(this.createPinIcon(a, isSelected));
+      m?.setZIndexOffset(isSelected ? 1000 : a.unlocked ? 200 : 0);
     }
     this.element.querySelectorAll<HTMLButtonElement>('[data-quick-area]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.quickArea === area.id);

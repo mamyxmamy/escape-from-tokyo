@@ -1,7 +1,7 @@
 import type { AreaDefinition } from './types';
 
-export const TOKYO_MAP_CENTER: [number, number] = [35.676, 139.56];
-export const TOKYO_MAP_DEFAULT_ZOOM = 10;
+export const TOKYO_MAP_CENTER: [number, number] = [35.678, 139.685];
+export const TOKYO_MAP_DEFAULT_ZOOM = 11;
 
 export const TOKYO_AREAS: AreaDefinition[] = [
   {
@@ -18,45 +18,93 @@ export const TOKYO_AREAS: AreaDefinition[] = [
     dropTendency: '軍用マズル / マガジン / 強化シリンジ（ゴールデン街）',
     unlockCondition: '初期解放済み',
     description:
-      '靖国通りの放置車両バリケードから、一番街ネオン・シネシティ広場・ゴールデン街迷宮・北側ホテル街まで封鎖された最前線区域。',
+      '靖国通り・ドンキ角から一番街ネオン、ゴジラヘッド見下ろすシネシティ（トー横）、さくら通り、ゴールデン街迷宮・四季の路、大久保公園までを封鎖した最前線区域。',
+  },
+  {
+    id: 'shibuya',
+    name: '渋谷（スクランブル・センター街）',
+    shortName: '渋谷駅',
+    subtitle: 'SHIBUYA / SCRAMBLE & CENTER-GAI',
+    lat: 35.6595,
+    lng: 139.7005,
+    unlocked: true,
+    dangerTier: 3,
+    dangerLabel: 'TIER III — 高危険',
+    expectedLoot: '緑〜金（戦術武器パーツ・高ロール期待）',
+    dropTendency: 'サブウェポン弾薬 / 軍用マズル / 109・PARCO軍用箱',
+    unlockCondition: '初期解放済み',
+    description:
+      '宮益坂上・ヒカリエからJRガード下を抜け、X字スクランブル交差点・ハチ公像・109分岐（道玄坂／文化村通り）・センター街・スペイン坂・のんべい横丁・MIYASHITA PARKが交錯する5叉路戦場。',
+  },
+  {
+    id: 'tokyo',
+    name: '東京駅（丸の内赤レンガ・八重洲）',
+    shortName: '東京駅',
+    subtitle: 'TOKYO STA. / MARUNOUCHI & YAESU',
+    lat: 35.6812,
+    lng: 139.7671,
+    unlocked: true,
+    dangerTier: 3,
+    dangerLabel: 'TIER III — 高危険',
+    expectedLoot: '緑〜金（軍用・特務パーツ高確率）',
+    dropTendency: '徹甲マズル / 高倍率サイト / 皇居外苑・和田倉軍用箱',
+    unlockCondition: '初期解放済み',
+    description:
+      '皇居外苑・和田倉噴水公園と濠橋から行幸通りを東へ。新丸ビル／丸ビル・丸の内赤レンガ駅舎（南北ドーム）・KITTE・新幹線軌道ガードを越えて八重洲グランルーフ／ミッドタウンへ貫く重厚マップ。',
+  },
+  {
+    id: 'ginza',
+    name: '銀座（四丁目・数寄屋橋・歌舞伎座）',
+    shortName: '銀座',
+    subtitle: 'GINZA / 4-CHOME & KABUKIZA',
+    lat: 35.6712,
+    lng: 139.765,
+    unlocked: true,
+    dangerTier: 3,
+    dangerLabel: 'TIER III — 高危険',
+    expectedLoot: '緑〜金（高換金・高個体値パーツ）',
+    dropTendency: '高価値特性パーツ / 光学ライト / GINZA SIX・歌舞伎座物資',
+    unlockCondition: '初期解放済み',
+    description:
+      '有楽町赤レンガ高架下・コリドー街と西銀座チャンスセンター行列から、和光時計塔・三越ライオン像・三愛円筒塔が睨む四丁目交差点、ホコ天パラソルの中央通り、あづま通り抜けのGINZA SIX、歌舞伎座へ至る碁盤目マップ。',
   },
   {
     id: 'kichijoji',
-    name: '吉祥寺駅・サンロード周辺',
+    name: '吉祥寺駅（サンロード・井の頭公園）',
     shortName: '吉祥寺駅',
-    subtitle: 'KICHIJOJI / SUNROAD & HARMONICA',
+    subtitle: 'KICHIJOJI / SUNROAD & INOKASHIRA',
     lat: 35.7031,
     lng: 139.5798,
     unlocked: true,
     dangerTier: 2,
     dangerLabel: 'TIER II — 危険',
     expectedLoot: '白〜紫（高個体値パーツ・回復物資）',
-    dropTendency: 'タクティカルライト / マガジン / ハモニカ横丁軍用箱',
+    dropTendency: 'タクティカルライト / マガジン / ハモニカ・井の頭弁財天箱',
     unlockCondition: '初期解放済み',
     description:
-      '井の頭公園口から駅ロータリー、ハモニカ横丁の狭路とサンロード商店街アーケードへ広がる中距離・奇襲エリア。',
+      'JR高架を挟む南北立体構造。北口はハモニカ横丁、丸メンチ行列のサトウ＆ダイヤ街、サンロード商店街アーケード、コピス・中道通り・ヨドバシ裏。南はいせや総本店から七井橋で井の頭池・弁財天へ渡る地元直結マップ。',
   },
   {
     id: 'chofu',
-    name: '調布駅・天神通り周辺',
+    name: '調布駅（てつみち・天神通り・布多天神）',
     shortName: '調布駅',
-    subtitle: 'CHOFU / TRIE & TENJIN-DORI',
+    subtitle: 'CHOFU / TETSUMICHI & TENJIN-DORI',
     lat: 35.6519,
     lng: 139.5441,
     unlocked: true,
-    dangerTier: 3,
-    dangerLabel: 'TIER III — 高危険',
+    dangerTier: 2,
+    dangerLabel: 'TIER II — 危険',
     expectedLoot: '緑〜金（光学サイト・精密パーツ）',
-    dropTendency: '精密サイト / 連射パーツ / トリエ京王軍用コンテナ',
+    dropTendency: '精密サイト / 連射パーツ / トリエ京王・布多天神箱',
     unlockCondition: '初期解放済み',
     description:
-      '旧甲州街道から調布駅前広場・トリエ京王商業棟・布多天神社参道・天神通りまでを網羅した広射線エリア。',
+      '地下化跡「てつみち」の鬼太郎ひろば・旧架線柱モニュメントを西から東へ進み、トリエA/B/C館・PARCO・西友・昭和レトロな調布百店街へ。旧甲州街道を越え、妖怪モニュメント並ぶ天神通りから布多天神社を目指す。',
   },
   {
     id: 'hachioji',
-    name: '八王子駅・ユーロード周辺',
+    name: '八王子駅（マルベリー・ユーロード）',
     shortName: '八王子駅',
-    subtitle: 'HACHIOJI / U-ROAD & FREIGHT YARD',
+    subtitle: 'HACHIOJI / MULBERRY & U-ROAD',
     lat: 35.6556,
     lng: 139.3389,
     unlocked: true,
@@ -66,7 +114,7 @@ export const TOKYO_AREAS: AreaDefinition[] = [
     dropTendency: '旧貨物ヤード軍用箱密集 / 徹甲マズル / サブ弾薬',
     unlockCondition: '初期解放済み',
     description:
-      '南口ロータリーから北口デッキ・西放射線ユーロード・旧貨物ヤードまで広がる大型封鎖区。エリート巡回あり。',
+      'サザンスカイタワー前南口からJR中央・横浜・八高線ヤードをマルベリーブリッジで渡り、北口から放射状に伸びる「西放射線ユーロード」と「東放射線アイロード」、三崎町、少し離れた京王八王子駅まで再現。',
   },
   {
     id: 'ueno',
@@ -99,22 +147,6 @@ export const TOKYO_AREAS: AreaDefinition[] = [
     unlockCondition: 'タスク達成で解放（Phase 2）',
     description:
       '電気街の路地と雑居ビル群。シュリーカーが多数潜み、高出力光学パーツと電子設計図の残存率が高い。',
-  },
-  {
-    id: 'shibuya',
-    name: '渋谷・スクランブル周辺',
-    shortName: '渋谷・スクランブル',
-    subtitle: 'SHIBUYA / SCRAMBLE DISTRICT',
-    lat: 35.6595,
-    lng: 139.7005,
-    unlocked: false,
-    dangerTier: 3,
-    dangerLabel: 'TIER III — 高危険',
-    expectedLoot: '緑〜金（戦術武器パーツ）',
-    dropTendency: 'サブウェポン弾薬 / 軍用マズル / 強化シリンジ',
-    unlockCondition: 'タスク達成で解放（Phase 2）',
-    description:
-      '巨大な崩壊スクランブル交差点を囲む高層ビル群。遮蔽物の少ない中央横断が最大の難所。',
   },
   {
     id: 'ichigaya',
@@ -383,9 +415,9 @@ export const TOKYO_VECTOR_GEOGRAPHY = {
 
   districtLabels: [
     { name: '池袋', lat: 35.7295, lng: 139.7109 },
-    { name: '東京駅', lat: 35.6812, lng: 139.7671 },
     { name: '皇居', lat: 35.6852, lng: 139.7528 },
-    { name: '銀座', lat: 35.6719, lng: 139.7650 },
+    { name: '日本橋', lat: 35.6841, lng: 139.7745 },
+    { name: '日比谷', lat: 35.6745, lng: 139.7585 },
     { name: '品川', lat: 35.6285, lng: 139.7388 },
     { name: '六本木', lat: 35.6628, lng: 139.7314 },
     { name: '浅草', lat: 35.7148, lng: 139.7967 },
