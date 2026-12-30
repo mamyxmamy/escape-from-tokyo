@@ -14,7 +14,10 @@ export type ObstacleKind =
   | 'rail_viaduct'
   | 'red_brick'
   | 'cylinder_tower'
-  | 'shrine';
+  | 'shrine'
+  | 'counter'
+  | 'pillar'
+  | 'bus';
 
 export type LandmarkKind =
   | 'statue'
@@ -44,6 +47,12 @@ export interface MapObstacle extends Rect {
   poly?: number[];
   /** Optional rail axis angle in radians (screen space) for angled rail_viaduct tracks. */
   trackAngle?: number;
+  /** Multiplies 2.5D parallax height (e.g. 0.45 nagaya stall, 1.0 mid-rise, 1.5 flagship). */
+  heightScale?: number;
+  wallColor?: number;
+  roofColor?: number;
+  /** Accent neon/awning strip color on shopfront or bus livery stripe. */
+  signColor?: number;
 }
 
 export interface MapZone {
@@ -104,6 +113,73 @@ export interface PolyArcadeShape {
   label?: string;
 }
 
+export interface InteriorZoneShape {
+  id?: string;
+  rect: Rect;
+  floorColor: number;
+  tileColor: number;
+  tileStep?: number;
+  accentColor?: number;
+  label?: string;
+  entrances?: Rect[];
+  escalatorRect?: Rect;
+}
+
+export interface RoadMarkingShape {
+  kind: 'stop_line' | 'dashed_line' | 'bus_box';
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width?: number;
+  color?: number;
+  label?: string;
+}
+
+export interface LanternStringShape {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color?: number;
+  count?: number;
+}
+
+export interface BikeRowShape {
+  x: number;
+  y: number;
+  len: number;
+  vertical?: boolean;
+}
+
+export interface StairFlightShape {
+  rect: Rect;
+  steps?: number;
+  horizontal?: boolean;
+  color?: number;
+}
+
+export interface SwanBoatShape {
+  x: number;
+  y: number;
+  angle: number;
+}
+
+export interface MapRaidConfig {
+  pixelsPerMeter?: number;
+  explorationDurationSec?: number;
+  extractionDurationSec?: number;
+  extractionRadius?: number;
+  minExtractionDist?: number;
+  midExtractionMaxDist?: number;
+  moveSpeedMultiplier?: number;
+  zombieSpeedMultiplier?: number;
+  lightRangeMultiplier?: number;
+  personalHaloRadius?: number;
+  bulletRangeMultiplier?: number;
+  radarWindowWorld?: number;
+}
+
 export interface MapVisualTheme {
   baseColor: number;
   archColor: number;
@@ -118,10 +194,17 @@ export interface MapVisualTheme {
     centerLine?: { x1: number; y1: number; x2: number; y2: number; color: number };
   }[];
   plazas: { rect: Rect; color: number; gridColor?: number; gridStep?: number }[];
+  interiors?: InteriorZoneShape[];
+  roadMarkings?: RoadMarkingShape[];
   crosswalks: { x: number; y: number; count: number; vertical?: boolean }[];
   lineCrosswalks?: { x1: number; y1: number; x2: number; y2: number; width: number }[];
   arcades?: { rect: Rect; roofColor: number; ribColor: number; label?: string }[];
   polyArcades?: PolyArcadeShape[];
+  lanternStrings?: LanternStringShape[];
+  streetTrees?: { x: number; y: number; r: number }[];
+  bikeRows?: BikeRowShape[];
+  stairs?: StairFlightShape[];
+  swanBoats?: SwanBoatShape[];
   labels: { text: string; x: number; y: number; color: number; size?: number }[];
 }
 
@@ -139,6 +222,7 @@ export interface KabukichoMapData {
   visualTheme?: MapVisualTheme;
   landmarks?: MapLandmark[];
   backdrop?: { url: string; rect: Rect; alpha?: number };
+  raidConfig?: MapRaidConfig;
 }
 
 export function buildKabukichoMap(): KabukichoMapData {

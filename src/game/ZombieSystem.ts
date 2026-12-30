@@ -128,9 +128,11 @@ export class ZombieSystem {
       if (this.zombies.length >= 110) break;
       const a = Math.random() * Math.PI * 2;
       const dist = ringRadius + Math.random() * 140;
+      const mw = map?.width ?? WORLD_WIDTH;
+      const mh = map?.height ?? WORLD_HEIGHT;
       const pos = {
-        x: Math.max(100, Math.min(WORLD_WIDTH - 100, center.x + Math.cos(a) * dist)),
-        y: Math.max(100, Math.min(WORLD_HEIGHT - 100, center.y + Math.sin(a) * dist)),
+        x: Math.max(100, Math.min(mw - 100, center.x + Math.cos(a) * dist)),
+        y: Math.max(100, Math.min(mh - 100, center.y + Math.sin(a) * dist)),
       };
       const type: ZombieType = Math.random() < 0.38 ? 'runner' : 'walker';
       const z = this.createZombie(type, pos.x, pos.y, true);
@@ -321,6 +323,7 @@ export class ZombieSystem {
 
       // Movement AI
       const chillMult = z.chillTimer > 0 ? 0.65 : 1.0;
+      const mapSpeedMult = map.raidConfig?.zombieSpeedMultiplier ?? 1.0;
       let vx = 0;
       let vy = 0;
       if (z.alerted) {
@@ -333,8 +336,8 @@ export class ZombieSystem {
         const td = Math.hypot(tx, ty);
         if (td > z.radius + 10) {
           const speedBoost = isExtractionRush ? 1.12 : 1.0;
-          vx = (tx / td) * z.speed * speedBoost * chillMult;
-          vy = (ty / td) * z.speed * speedBoost * chillMult;
+          vx = (tx / td) * z.speed * mapSpeedMult * speedBoost * chillMult;
+          vy = (ty / td) * z.speed * mapSpeedMult * speedBoost * chillMult;
           z.facing = Math.atan2(ty, tx);
         }
         if (!isExtractionRush) {
@@ -348,8 +351,8 @@ export class ZombieSystem {
           z.wanderDir = { x: Math.cos(a), y: Math.sin(a) };
           z.wanderTimer = 1.6 + Math.random() * 2.8;
         }
-        vx = z.wanderDir.x * z.speed * 0.28 * chillMult;
-        vy = z.wanderDir.y * z.speed * 0.28 * chillMult;
+        vx = z.wanderDir.x * z.speed * mapSpeedMult * 0.28 * chillMult;
+        vy = z.wanderDir.y * z.speed * mapSpeedMult * 0.28 * chillMult;
         z.facing = Math.atan2(vy, vx);
       }
 

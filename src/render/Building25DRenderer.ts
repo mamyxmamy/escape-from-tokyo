@@ -81,15 +81,18 @@ export class Building25DRenderer {
         bCy = sy / vCount;
       }
 
-      const hFactor =
+      const hs = o.heightScale ?? 1;
+      const baseH =
         o.kind === 'shrine'
           ? 0.04
           : o.kind === 'cylinder_tower'
             ? 0.088
             : 0.048 + seed * 0.04;
+      const hFactor = baseH * hs;
+      const maxOff = 42 * Math.min(1.6, Math.max(0.45, hs));
 
-      const ox = clamp((bCx - camCx) * hFactor, -42, 42);
-      const oy = clamp((bCy - camCy) * hFactor, -42, 42);
+      const ox = clamp((bCx - camCx) * hFactor, -maxOff, maxOff);
+      const oy = clamp((bCy - camCy) * hFactor, -maxOff, maxOff);
 
       const rx = o.x + ox;
       const ry = o.y + oy;
@@ -102,8 +105,9 @@ export class Building25DRenderer {
         this.drawRectBuilding25D(wg, rg, dg, o, rx, ry, ox, oy, seed, time);
       }
 
-      if (o.label && labelIdx < 28) {
-        this.assignLabel(labelIdx++, o.label, bCx + ox, bCy + oy, o.kind);
+      if (o.label && labelIdx < 44) {
+        const isCompact = Math.min(o.w, o.h) < 120;
+        this.assignLabel(labelIdx++, o.label, bCx + ox, bCy + oy, o.kind, isCompact);
       }
     }
 
@@ -128,9 +132,9 @@ export class Building25DRenderer {
     const isBrick = o.kind === 'red_brick';
     const isShrine = o.kind === 'shrine';
 
-    const wallColA = isBrick ? 0x5c2320 : isShrine ? 0x3b1919 : 0x1e2836;
-    const wallColB = isBrick ? 0x451a19 : isShrine ? 0x2d1313 : 0x161f2b;
-    const wallRim = isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x475569;
+    const wallColA = o.wallColor ?? (isBrick ? 0x5c2320 : isShrine ? 0x3b1919 : 0x1e2836);
+    const wallColB = o.wallColor ? (o.wallColor & 0xfefefe) >> 1 : isBrick ? 0x451a19 : isShrine ? 0x2d1313 : 0x161f2b;
+    const wallRim = o.signColor ?? (isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x475569);
 
     // 1. Extrude CW polygon edges whose outward normal faces opposite the roof shift
     const n = poly.length;
@@ -186,12 +190,12 @@ export class Building25DRenderer {
       innerDeck.push(rcx + (sx - rcx) * inset, rcy + (sy - rcy) * inset);
     }
 
-    const roofBase = isBrick ? 0x4c1d1f : isShrine ? 0x2a1414 : 0x1a222f;
+    const roofBase = o.roofColor ?? (isBrick ? 0x4c1d1f : isShrine ? 0x2a1414 : 0x1a222f);
     const roofInner = isBrick ? 0x2c3645 : isShrine ? 0x471d1d : 0x232f40;
-    const roofRim = isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x64748b;
+    const roofRim = o.signColor ?? (isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x64748b);
 
     rg.poly(shifted).fill({ color: roofBase });
-    rg.poly(shifted).stroke({ width: isBrick || isShrine ? 3.2 : 2.5, color: roofRim });
+    rg.poly(shifted).stroke({ width: isBrick || isShrine || o.signColor ? 3.0 : 2.5, color: roofRim });
 
     if (o.w > 54 && o.h > 54) {
       rg.poly(innerDeck).fill({ color: roofInner });
@@ -246,9 +250,9 @@ export class Building25DRenderer {
     const isBrick = o.kind === 'red_brick';
     const isShrine = o.kind === 'shrine';
 
-    const wallColSide = isBrick ? 0x5c2320 : isShrine ? 0x3b1919 : 0x1e2836;
-    const wallColVert = isBrick ? 0x451a19 : isShrine ? 0x2d1313 : 0x161f2b;
-    const wallRim = isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x475569;
+    const wallColSide = o.wallColor ?? (isBrick ? 0x5c2320 : isShrine ? 0x3b1919 : 0x1e2836);
+    const wallColVert = o.wallColor ? (o.wallColor & 0xfefefe) >> 1 : isBrick ? 0x451a19 : isShrine ? 0x2d1313 : 0x161f2b;
+    const wallRim = o.signColor ?? (isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x475569);
 
     const x1 = o.x;
     const y1 = o.y;
@@ -285,14 +289,21 @@ export class Building25DRenderer {
     }
 
     // 2. Rooftop Deck & Parapet
-    const roofBase = isBrick ? 0x4c1d1f : isShrine ? 0x2a1414 : 0x1a222f;
+    const roofBase = o.roofColor ?? (isBrick ? 0x4c1d1f : isShrine ? 0x2a1414 : 0x1a222f);
     const roofInner = isBrick ? 0x2c3645 : isShrine ? 0x471d1d : 0x232f40;
-    const roofRim = isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x64748b;
+    const roofRim = o.signColor ?? (isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x64748b);
 
     rg.rect(rx, ry, o.w, o.h).fill({ color: roofBase });
-    rg.rect(rx, ry, o.w, o.h).stroke({ width: isBrick || isShrine ? 3.2 : 2.6, color: roofRim });
+    rg.rect(rx, ry, o.w, o.h).stroke({ width: isBrick || isShrine || o.signColor ? 3.0 : 2.6, color: roofRim });
 
-    if (o.w > 54 && o.h > 54) {
+    if ((o.heightScale ?? 1) <= 0.62 && o.w >= 30 && o.h >= 30) {
+      // Corrugated tin / tiled roof ribs for Harmonica Yokocho & low nagaya stalls
+      for (let ty = ry + 10; ty < ry + o.h - 6; ty += 12) {
+        rg.moveTo(rx + 4, ty)
+          .lineTo(rx + o.w - 4, ty)
+          .stroke({ width: 1.1, color: 0x0b0f16, alpha: 0.48 });
+      }
+    } else if (o.w > 54 && o.h > 54) {
       rg.rect(rx + 12, ry + 12, o.w - 24, o.h - 24).fill({ color: roofInner });
       rg.rect(rx + 12, ry + 12, o.w - 24, o.h - 24).stroke({
         width: 1.2,
@@ -472,7 +483,8 @@ export class Building25DRenderer {
     text: string,
     x: number,
     y: number,
-    kind: MapObstacle['kind']
+    kind: MapObstacle['kind'],
+    isCompact = false
   ): void {
     while (this.labelPool.length <= idx) {
       const t = new Text({
@@ -493,6 +505,8 @@ export class Building25DRenderer {
     const node = this.labelPool[idx];
     node.visible = true;
     node.text = text;
+    node.style.fontSize = isCompact ? 10.5 : 13;
+    node.style.letterSpacing = isCompact ? 0.6 : 1.5;
     node.style.fill =
       kind === 'red_brick' || kind === 'shrine'
         ? 0xfde68a

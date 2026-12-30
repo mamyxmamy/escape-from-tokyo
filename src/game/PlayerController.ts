@@ -103,13 +103,23 @@ export class PlayerController {
 
     // Move
     const lowHp = s.hp / s.maxHp <= 0.5;
-    const speed = PLAYER_BASE_SPEED * buffs.getMoveSpeedMultiplier(lowHp);
+    const speedScale = map.raidConfig?.moveSpeedMultiplier ?? 1;
+    const speed = PLAYER_BASE_SPEED * speedScale * buffs.getMoveSpeedMultiplier(lowHp);
     s.pos.x += moveX * speed * dt;
     s.pos.y += moveY * speed * dt;
 
-    // Collide with walls & obstacles (rect or polygon)
+    // Collide with walls & obstacles (rect or polygon, with fast AABB pre-check)
+    const pr = s.radius;
     for (const o of map.obstacles) {
-      resolveCircleObstacle(s.pos, s.radius, o);
+      if (
+        s.pos.x + pr < o.x ||
+        s.pos.x - pr > o.x + o.w ||
+        s.pos.y + pr < o.y ||
+        s.pos.y - pr > o.y + o.h
+      ) {
+        continue;
+      }
+      resolveCircleObstacle(s.pos, pr, o);
     }
     s.pos.x = Math.max(s.radius + 48, Math.min(map.width - s.radius - 48, s.pos.x));
     s.pos.y = Math.max(s.radius + 48, Math.min(map.height - s.radius - 48, s.pos.y));

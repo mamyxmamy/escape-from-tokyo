@@ -75,12 +75,17 @@ export class LootSystem {
     this.cratesBroken = 0;
   }
 
-  spawnHighTierCrateNear(playerPos: Vec2, aimAngle: number): CrateEntity {
+  spawnHighTierCrateNear(
+    playerPos: Vec2,
+    aimAngle: number,
+    mapWidth = WORLD_WIDTH,
+    mapHeight = WORLD_HEIGHT
+  ): CrateEntity {
     const dist = 128;
     const crate: CrateEntity = {
       id: `crate_dev_${this.crateCounter++}`,
-      x: Math.max(100, Math.min(WORLD_WIDTH - 100, playerPos.x + Math.cos(aimAngle) * dist)),
-      y: Math.max(100, Math.min(WORLD_HEIGHT - 100, playerPos.y + Math.sin(aimAngle) * dist)),
+      x: Math.max(100, Math.min(mapWidth - 100, playerPos.x + Math.cos(aimAngle) * dist)),
+      y: Math.max(100, Math.min(mapHeight - 100, playerPos.y + Math.sin(aimAngle) * dist)),
       size: 28,
       kind: 'military',
       guaranteedMinTier: 'purple',

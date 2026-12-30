@@ -63,6 +63,10 @@ export function makeRibbonPoly(
   ]);
 }
 
+export type ObstacleStyle = Partial<
+  Pick<MapObstacle, 'heightScale' | 'wallColor' | 'roofColor' | 'signColor'>
+>;
+
 export function createMapBuilder(width = CORE_MAP_WIDTH, height = CORE_MAP_HEIGHT) {
   const obstacles: MapObstacle[] = [];
   let obsId = 1;
@@ -74,9 +78,10 @@ export function createMapBuilder(width = CORE_MAP_WIDTH, height = CORE_MAP_HEIGH
     h: number,
     kind: ObstacleKind,
     blocksLight = true,
-    label?: string
+    label?: string,
+    style?: ObstacleStyle
   ) => {
-    obstacles.push({ id: `obs_${obsId++}`, x, y, w, h, kind, blocksLight, label });
+    obstacles.push({ id: `obs_${obsId++}`, x, y, w, h, kind, blocksLight, label, ...style });
   };
 
   const addPoly = (
@@ -84,7 +89,8 @@ export function createMapBuilder(width = CORE_MAP_WIDTH, height = CORE_MAP_HEIGH
     kind: ObstacleKind,
     blocksLight = true,
     label?: string,
-    trackAngle?: number
+    trackAngle?: number,
+    style?: ObstacleStyle
   ) => {
     const poly = ensureClockwisePoly(points);
     const bounds = computePolyBounds(poly);
@@ -99,6 +105,7 @@ export function createMapBuilder(width = CORE_MAP_WIDTH, height = CORE_MAP_HEIGH
       label,
       poly,
       trackAngle,
+      ...style,
     });
   };
 
@@ -334,15 +341,17 @@ export function translateCoreMapToOpenWorld(core: KabukichoMapData): KabukichoMa
   };
 }
 
-function clampWorld(pos: Vec2, pad: number): void {
-  pos.x = Math.max(48 + pad, Math.min(WORLD_WIDTH - 48 - pad, pos.x));
-  pos.y = Math.max(48 + pad, Math.min(WORLD_HEIGHT - 48 - pad, pos.y));
+function clampWorld(pos: Vec2, pad: number, width: number, height: number): void {
+  pos.x = Math.max(48 + pad, Math.min(width - 48 - pad, pos.x));
+  pos.y = Math.max(48 + pad, Math.min(height - 48 - pad, pos.y));
 }
 
 function pushClearOfObstacles(
   pos: Vec2,
   radius: number,
-  obstacles: MapObstacle[]
+  obstacles: MapObstacle[],
+  width: number,
+  height: number
 ): void {
   for (let pass = 0; pass < 4; pass++) {
     for (const o of obstacles) {
@@ -356,7 +365,7 @@ function pushClearOfObstacles(
       }
       resolveCircleObstacle(pos, radius, o);
     }
-    clampWorld(pos, radius);
+    clampWorld(pos, radius, width, height);
   }
 }
 
@@ -365,12 +374,14 @@ function pushClearOfObstacles(
  * every obstacle rectangle or polygon (buildings, water, viaducts, shrines, towers, vehicles).
  */
 export function sanitizeMapSpawns(map: KabukichoMapData): KabukichoMapData {
-  pushClearOfObstacles(map.playerSpawn, 28, map.obstacles);
+  const w = map.width;
+  const h = map.height;
+  pushClearOfObstacles(map.playerSpawn, 28, map.obstacles, w, h);
 
   for (const c of map.crateSpawns) {
     const pos = { x: c.x, y: c.y };
     const r = Math.max(18, c.kind === 'military' ? 20 : 18);
-    pushClearOfObstacles(pos, r, map.obstacles);
+    pushClearOfObstacles(pos, r, map.obstacles, w, h);
     c.x = pos.x;
     c.y = pos.y;
   }
@@ -378,13 +389,13 @@ export function sanitizeMapSpawns(map: KabukichoMapData): KabukichoMapData {
   for (const z of map.zombieSpawns) {
     const pos = { x: z.x, y: z.y };
     const r = Math.max(24, ZOMBIE_STATS[z.type].radius + 6);
-    pushClearOfObstacles(pos, r, map.obstacles);
+    pushClearOfObstacles(pos, r, map.obstacles, w, h);
     z.x = pos.x;
     z.y = pos.y;
   }
 
   for (const ex of map.extractionCandidates) {
-    pushClearOfObstacles(ex, 36, map.obstacles);
+    pushClearOfObstacles(ex, 36, map.obstacles, w, h);
   }
 
   return map;

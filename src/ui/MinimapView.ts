@@ -6,7 +6,6 @@ import type { RadioPingType } from '../shared/types';
 type MinimapMode = 'radar' | 'full';
 
 const CANVAS_SIZE = 196;
-const STATIC_BAKED_SIZE = 440;
 const RADAR_WINDOW_WORLD = 3600;
 
 export class MinimapView {
@@ -43,8 +42,8 @@ export class MinimapView {
     this.ctx = ctx;
 
     this.staticCanvas = document.createElement('canvas');
-    this.staticCanvas.width = STATIC_BAKED_SIZE;
-    this.staticCanvas.height = STATIC_BAKED_SIZE;
+    this.staticCanvas.width = 560;
+    this.staticCanvas.height = 560;
 
     this.canvas.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -73,13 +72,21 @@ export class MinimapView {
   }
 
   private bakeStaticMap(world: RaidWorld): void {
+    const mapW = world.map.width;
+    const mapH = world.map.height;
+    const maxSide = 560;
+    const bakeW = mapW >= mapH ? maxSide : Math.max(180, Math.round((maxSide * mapW) / mapH));
+    const bakeH = mapH >= mapW ? maxSide : Math.max(180, Math.round((maxSide * mapH) / mapW));
+    this.staticCanvas.width = bakeW;
+    this.staticCanvas.height = bakeH;
+
     const sctx = this.staticCanvas.getContext('2d');
     if (!sctx) return;
 
-    const W = STATIC_BAKED_SIZE;
-    const H = STATIC_BAKED_SIZE;
-    const sx = W / world.map.width;
-    const sy = H / world.map.height;
+    const W = bakeW;
+    const H = bakeH;
+    const sx = W / mapW;
+    const sy = H / mapH;
 
     sctx.clearRect(0, 0, W, H);
     sctx.fillStyle = '#0b1118';
@@ -89,20 +96,20 @@ export class MinimapView {
     sctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
     sctx.lineWidth = 1;
     const step = 1000;
-    for (let gx = step; gx < world.map.width; gx += step) {
+    for (let gx = step; gx < mapW; gx += step) {
       sctx.beginPath();
       sctx.moveTo(gx * sx, 0);
       sctx.lineTo(gx * sx, H);
       sctx.stroke();
     }
-    for (let gy = step; gy < world.map.height; gy += step) {
+    for (let gy = step; gy < mapH; gy += step) {
       sctx.beginPath();
       sctx.moveTo(0, gy * sy);
       sctx.lineTo(W, gy * sy);
       sctx.stroke();
     }
 
-    // Dynamic parks, roads, plazas, sidewalks, diagonal avenues & covered arcades
+    // Dynamic parks, roads, plazas, sidewalks, interiors, diagonal avenues & covered arcades
     const theme = world.map.visualTheme;
     if (theme) {
       if (theme.parks) {
@@ -153,6 +160,15 @@ export class MinimapView {
           }
         }
       }
+      if (theme.interiors) {
+        for (const iz of theme.interiors) {
+          sctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+          sctx.fillRect(iz.rect.x * sx, iz.rect.y * sy, iz.rect.w * sx, iz.rect.h * sy);
+          sctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+          sctx.lineWidth = 0.8;
+          sctx.strokeRect(iz.rect.x * sx, iz.rect.y * sy, iz.rect.w * sx, iz.rect.h * sy);
+        }
+      }
       if (theme.arcades) {
         sctx.fillStyle = 'rgba(45, 212, 191, 0.24)';
         for (const ac of theme.arcades) {
@@ -188,6 +204,9 @@ export class MinimapView {
       else if (o.kind === 'rail_viaduct') sctx.fillStyle = '#64748b';
       else if (o.kind === 'red_brick' || o.kind === 'shrine') sctx.fillStyle = '#7f1d1d';
       else if (o.kind === 'riot_van') sctx.fillStyle = '#3b82f6';
+      else if (o.kind === 'bus') sctx.fillStyle = '#10b981';
+      else if (o.kind === 'counter') sctx.fillStyle = '#38bdf8';
+      else if (o.kind === 'pillar') sctx.fillStyle = '#94a3b8';
       else if (o.kind === 'building' || o.kind === 'wall') sctx.fillStyle = '#2c394a';
       else sctx.fillStyle = '#475569';
 
@@ -200,16 +219,18 @@ export class MinimapView {
         sctx.closePath();
         sctx.fill();
       } else {
-        sctx.fillRect(o.x * sx, o.y * sy, Math.max(1.5, o.w * sx), Math.max(1.5, o.h * sy));
+        sctx.fillRect(o.x * sx, o.y * sy, Math.max(1.2, o.w * sx), Math.max(1.2, o.h * sy));
       }
     }
 
-    // Highlight central station core perimeter subtly
-    sctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-    sctx.lineWidth = 1;
-    sctx.setLineDash([4, 4]);
-    sctx.strokeRect(2000 * sx, 2000 * sy, 4000 * sx, 4000 * sy);
-    sctx.setLineDash([]);
+    // Highlight central station core perimeter subtly only on legacy 8000x8000 maps
+    if (mapW === 8000 && mapH === 8000) {
+      sctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      sctx.lineWidth = 1;
+      sctx.setLineDash([4, 4]);
+      sctx.strokeRect(2000 * sx, 2000 * sy, 4000 * sx, 4000 * sy);
+      sctx.setLineDash([]);
+    }
 
     // Station neon arch marker
     const a = world.map.neonArch;
@@ -275,41 +296,51 @@ export class MinimapView {
     const H = CANVAS_SIZE;
     const p = world.player.state;
 
-    // Determine visible world window
+    // Determine visible world window (uniform scale in full mode so portrait maps never distort!)
     let viewX = 0;
     let viewY = 0;
     let viewW = world.map.width;
     let viewH = world.map.height;
+    const radarWin = world.map.raidConfig?.radarWindowWorld ?? RADAR_WINDOW_WORLD;
     if (this.mode === 'radar') {
-      viewW = Math.min(world.map.width, RADAR_WINDOW_WORLD);
-      viewH = Math.min(world.map.height, RADAR_WINDOW_WORLD);
+      viewW = Math.min(world.map.width, radarWin);
+      viewH = Math.min(world.map.height, radarWin);
       viewX = Math.max(0, Math.min(world.map.width - viewW, p.pos.x - viewW / 2));
       viewY = Math.max(0, Math.min(world.map.height - viewH, p.pos.y - viewH / 2));
     }
 
-    const sx = W / viewW;
-    const sy = H / viewH;
-    const toX = (wx: number) => (wx - viewX) * sx;
-    const toY = (wy: number) => (wy - viewY) * sy;
+    const s = this.mode === 'full' ? Math.min(W / viewW, H / viewH) : W / viewW;
+    const drawW = viewW * s;
+    const drawH = viewH * s;
+    const offX = (W - drawW) / 2;
+    const offY = (H - drawH) / 2;
+    const toX = (wx: number) => offX + (wx - viewX) * s;
+    const toY = (wy: number) => offY + (wy - viewY) * s;
 
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#0b1118';
+    ctx.fillStyle = '#070b11';
     ctx.fillRect(0, 0, W, H);
 
     // Draw pre-baked static slice (< 0.05ms per frame)
-    const bakeSx = STATIC_BAKED_SIZE / world.map.width;
-    const bakeSy = STATIC_BAKED_SIZE / world.map.height;
+    const bakeSx = this.staticCanvas.width / world.map.width;
+    const bakeSy = this.staticCanvas.height / world.map.height;
     ctx.drawImage(
       this.staticCanvas,
       viewX * bakeSx,
       viewY * bakeSy,
       viewW * bakeSx,
       viewH * bakeSy,
-      0,
-      0,
-      W,
-      H
+      offX,
+      offY,
+      drawW,
+      drawH
     );
+
+    if (this.mode === 'full') {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(offX, offY, drawW, drawH);
+    }
 
     // Detected High-Tier Crate (clamp to radar edge if off-window)
     if (world.detectedCrateId) {
@@ -344,7 +375,7 @@ export class MinimapView {
 
       if (inView) {
         const pulse = 0.5 + 0.5 * Math.sin(time * 6);
-        const rad = Math.max(isNearest ? 7.5 : 6, world.extractionRadius * sx);
+        const rad = Math.max(isNearest ? 7.5 : 6, world.extractionRadius * s);
         ctx.fillStyle = isNearest ? 'rgba(16, 185, 129, 0.48)' : 'rgba(16, 185, 129, 0.30)';
         ctx.beginPath();
         ctx.arc(ex, ey, rad, 0, Math.PI * 2);
@@ -407,7 +438,14 @@ export class MinimapView {
     ctx.stroke();
 
     // Compact mode badge at top-left corner of minimap
-    const badgeText = this.mode === 'radar' ? '周辺 ×2.2' : '全域 8K';
+    const badgeText =
+      this.mode === 'radar'
+        ? world.map.raidConfig?.pixelsPerMeter
+          ? '周辺 1:14'
+          : '周辺 ×2.2'
+        : world.map.raidConfig?.pixelsPerMeter
+          ? '全域 GIS'
+          : '全域 8K';
     ctx.fillStyle = 'rgba(7, 11, 16, 0.84)';
     ctx.fillRect(4, 4, 58, 15);
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';

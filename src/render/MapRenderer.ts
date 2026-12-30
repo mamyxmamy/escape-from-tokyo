@@ -266,6 +266,155 @@ export class MapRenderer {
         }
       }
 
+      // Stepped park/station stair flights
+      if (theme.stairs) {
+        for (const sf of theme.stairs) {
+          const { x, y, w, h } = sf.rect;
+          const col = sf.color ?? 0x4b5563;
+          const steps = sf.steps ?? 7;
+          g.rect(x, y, w, h).fill({ color: 0x222933 });
+          g.rect(x, y, w, h).stroke({ width: 1.8, color: 0x94a3b8, alpha: 0.65 });
+          if (sf.horizontal) {
+            const dx = w / steps;
+            for (let i = 1; i < steps; i++) {
+              g.moveTo(x + dx * i, y)
+                .lineTo(x + dx * i, y + h)
+                .stroke({ width: 2, color: col, alpha: 0.85 });
+            }
+          } else {
+            const dy = h / steps;
+            for (let i = 1; i < steps; i++) {
+              g.moveTo(x, y + dy * i)
+                .lineTo(x + w, y + dy * i)
+                .stroke({ width: 2, color: col, alpha: 0.85 });
+            }
+          }
+        }
+      }
+
+      // Enterable 1F flagship interior floors (tiled deck, glowing auto-door mats, escalators)
+      if (theme.interiors) {
+        for (const iz of theme.interiors) {
+          const { x, y, w, h } = iz.rect;
+          g.rect(x, y, w, h).fill({ color: iz.floorColor });
+          g.rect(x, y, w, h).stroke({ width: 2.2, color: iz.accentColor ?? 0x38bdf8, alpha: 0.5 });
+          const step = iz.tileStep ?? 44;
+          for (let tx = x + step; tx < x + w; tx += step) {
+            g.moveTo(tx, y).lineTo(tx, y + h).stroke({ width: 1, color: iz.tileColor, alpha: 0.28 });
+          }
+          for (let ty = y + step; ty < y + h; ty += step) {
+            g.moveTo(x, ty).lineTo(x + w, ty).stroke({ width: 1, color: iz.tileColor, alpha: 0.28 });
+          }
+          if (iz.entrances) {
+            for (const er of iz.entrances) {
+              g.rect(er.x, er.y, er.w, er.h).fill({
+                color: iz.accentColor ?? 0x38bdf8,
+                alpha: 0.28,
+              });
+              g.rect(er.x, er.y, er.w, er.h).stroke({
+                width: 1.5,
+                color: iz.accentColor ?? 0x7dd3fc,
+                alpha: 0.78,
+              });
+            }
+          }
+          if (iz.escalatorRect) {
+            const esc = iz.escalatorRect;
+            g.rect(esc.x, esc.y, esc.w, esc.h).fill({ color: 0x1e293b });
+            g.rect(esc.x, esc.y, esc.w, esc.h).stroke({ width: 2, color: 0x94a3b8, alpha: 0.8 });
+            const midX = esc.x + esc.w / 2;
+            g.moveTo(midX, esc.y).lineTo(midX, esc.y + esc.h).stroke({ width: 2.2, color: 0x475569 });
+            for (let sy = esc.y + 8; sy < esc.y + esc.h - 6; sy += 8) {
+              g.moveTo(esc.x + 4, sy).lineTo(midX - 3, sy).stroke({ width: 1.1, color: 0x64748b, alpha: 0.75 });
+              g.moveTo(midX + 3, sy).lineTo(esc.x + esc.w - 4, sy).stroke({ width: 1.1, color: 0x64748b, alpha: 0.75 });
+            }
+            g.circle(esc.x + esc.w * 0.25, esc.y + 10, 3).fill({ color: 0x34d399, alpha: 0.9 });
+            g.circle(esc.x + esc.w * 0.75, esc.y + esc.h - 10, 3).fill({ color: 0xfbbf24, alpha: 0.9 });
+          }
+          if (iz.label) {
+            this.addFloorLabel(iz.label, x + w / 2, y + h / 2, iz.accentColor ?? 0x7dd3fc, 14);
+          }
+        }
+      }
+
+      // Stop lines, lane dashes, and rotary transit bus bay boxes
+      if (theme.roadMarkings) {
+        for (const rm of theme.roadMarkings) {
+          const col = rm.color ?? 0xf1f5f9;
+          if (rm.kind === 'stop_line') {
+            g.moveTo(rm.x1, rm.y1).lineTo(rm.x2, rm.y2).stroke({ width: rm.width ?? 6, color: col, alpha: 0.76 });
+          } else if (rm.kind === 'dashed_line') {
+            const dx = rm.x2 - rm.x1;
+            const dy = rm.y2 - rm.y1;
+            const len = Math.hypot(dx, dy);
+            if (len > 8) {
+              const ux = dx / len;
+              const uy = dy / len;
+              for (let d = 0; d < len - 10; d += 56) {
+                const segEnd = Math.min(len, d + 28);
+                g.moveTo(rm.x1 + ux * d, rm.y1 + uy * d)
+                  .lineTo(rm.x1 + ux * segEnd, rm.y1 + uy * segEnd)
+                  .stroke({ width: rm.width ?? 3, color: col, alpha: 0.45 });
+              }
+            }
+          } else if (rm.kind === 'bus_box') {
+            const dx = rm.x2 - rm.x1;
+            const dy = rm.y2 - rm.y1;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = (-dy / len) * ((rm.width ?? 42) / 2);
+            const ny = (dx / len) * ((rm.width ?? 42) / 2);
+            const pts = [
+              rm.x1 - nx,
+              rm.y1 - ny,
+              rm.x2 - nx,
+              rm.y2 - ny,
+              rm.x2 + nx,
+              rm.y2 + ny,
+              rm.x1 + nx,
+              rm.y1 + ny,
+            ];
+            g.poly(pts).fill({ color: col, alpha: 0.14 });
+            g.poly(pts).stroke({ width: 2.2, color: col, alpha: 0.62 });
+            if (rm.label) {
+              this.addFloorLabel(rm.label, (rm.x1 + rm.x2) / 2, (rm.y1 + rm.y2) / 2, col, 12);
+            }
+          }
+        }
+      }
+
+      // Parked commuter bicycle rows along station curbs
+      if (theme.bikeRows) {
+        for (const br of theme.bikeRows) {
+          const count = Math.max(2, Math.floor(br.len / 14));
+          for (let i = 0; i < count; i++) {
+            const bx = br.vertical ? br.x : br.x + i * 14;
+            const by = br.vertical ? br.y + i * 14 : br.y;
+            if (br.vertical) {
+              g.rect(bx - 11, by - 2, 22, 4).fill({ color: 0x475569, alpha: 0.85 });
+              g.circle(bx - 8, by, 2.5).fill({ color: 0x94a3b8 });
+              g.rect(bx + 6, by - 5, 2, 10).fill({ color: 0xcbd5e1, alpha: 0.8 });
+            } else {
+              g.rect(bx - 2, by - 11, 4, 22).fill({ color: 0x475569, alpha: 0.85 });
+              g.circle(bx, by - 8, 2.5).fill({ color: 0x94a3b8 });
+              g.rect(bx - 5, by + 6, 10, 2).fill({ color: 0xcbd5e1, alpha: 0.8 });
+            }
+          }
+        }
+      }
+
+      // Kerbside street trees planted in concrete tree pits (街路樹桝)
+      if (theme.streetTrees) {
+        for (const tr of theme.streetTrees) {
+          const pit = Math.max(11, tr.r * 0.56);
+          g.rect(tr.x - pit, tr.y - pit, pit * 2, pit * 2).fill({ color: 0x1e252e });
+          g.rect(tr.x - pit, tr.y - pit, pit * 2, pit * 2).stroke({ width: 1.4, color: 0x64748b, alpha: 0.6 });
+          g.circle(tr.x + 3, tr.y + 4, tr.r).fill({ color: 0x050a08, alpha: 0.38 });
+          g.circle(tr.x, tr.y, tr.r).fill({ color: 0x183d29, alpha: 0.94 });
+          g.circle(tr.x - tr.r * 0.16, tr.y - tr.r * 0.16, tr.r * 0.68).fill({ color: 0x265c3e, alpha: 0.8 });
+          g.circle(tr.x - tr.r * 0.24, tr.y - tr.r * 0.24, tr.r * 0.28).fill({ color: 0x458b60, alpha: 0.45 });
+        }
+      }
+
       // Axis-aligned crosswalks + Japanese yellow tactile paving strips (点字ブロック)
       for (const cw of theme.crosswalks) {
         for (let i = 0; i < cw.count; i++) {
@@ -392,6 +541,18 @@ export class MapRenderer {
       this.addFloorLabel('大久保公園 封鎖区', 2000, 1020, 0x6ee7b7);
     }
 
+    // Pre-pass: water outer embankments so adjacent convex pond bays fuse seamlessly with zero internal seams
+    for (const o of this.map.obstacles) {
+      if (o.kind !== 'water') continue;
+      if (o.poly && o.poly.length >= 6) {
+        g.poly(o.poly).stroke({ width: 7, color: 0x475569 });
+        g.poly(o.poly).stroke({ width: 2.5, color: 0x38bdf8, alpha: 0.45 });
+      } else {
+        g.rect(o.x, o.y, o.w, o.h).stroke({ width: 7, color: 0x475569 });
+        g.rect(o.x, o.y, o.w, o.h).stroke({ width: 2.5, color: 0x38bdf8, alpha: 0.45 });
+      }
+    }
+
     // Draw obstacles (buildings, walls, vehicles, water, rail viaducts, red brick, cylinder towers, shrines)
     for (const o of this.map.obstacles) {
       this.drawObstacle(g, o);
@@ -401,6 +562,62 @@ export class MapRenderer {
     if (this.map.landmarks) {
       for (const lm of this.map.landmarks) {
         this.drawLandmark(this.landmarkLayer, lm);
+      }
+    }
+
+    // Top-down Swan Boats floating on Inokashira Pond
+    if (theme?.swanBoats) {
+      const lg = this.landmarkLayer;
+      for (const sb of theme.swanBoats) {
+        const c = Math.cos(sb.angle);
+        const s = Math.sin(sb.angle);
+        const px = (lx: number, ly: number) => sb.x + lx * c - ly * s;
+        const py = (lx: number, ly: number) => sb.y + lx * s + ly * c;
+        // Soft water ripple halo
+        lg.circle(sb.x, sb.y, 17).fill({ color: 0x38bdf8, alpha: 0.14 });
+        lg.circle(sb.x, sb.y, 15).stroke({ width: 1.2, color: 0x7dd3fc, alpha: 0.36 });
+        // Hull & wings (white fiberglass)
+        lg.poly([
+          px(-12, -7),
+          px(8, -8),
+          px(13, 0),
+          px(8, 8),
+          px(-12, 7),
+          px(-15, 0),
+        ]).fill({ color: 0xf1f5f9, alpha: 0.94 });
+        lg.poly([
+          px(-12, -7),
+          px(8, -8),
+          px(13, 0),
+          px(8, 8),
+          px(-12, 7),
+          px(-15, 0),
+        ]).stroke({ width: 1.2, color: 0x94a3b8 });
+        // Cockpit recess
+        lg.circle(px(-3, 0), py(-3, 0), 5.2).fill({ color: 0x1e293b, alpha: 0.85 });
+        // Swan neck + orange beak
+        lg.circle(px(9, 0), py(9, 0), 3.4).fill({ color: 0xffffff });
+        lg.circle(px(13, 0), py(13, 0), 2.0).fill({ color: 0xf97316 });
+      }
+    }
+
+    // Glowing red paper lantern strings (赤提灯) across Harmonica Yokocho & Iseya
+    if (theme?.lanternStrings) {
+      const ag = this.arcadeOverlay;
+      for (const ls of theme.lanternStrings) {
+        const col = ls.color ?? 0xef4444;
+        const count = ls.count ?? 5;
+        ag.moveTo(ls.x1, ls.y1)
+          .lineTo(ls.x2, ls.y2)
+          .stroke({ width: 1.2, color: 0x1e293b, alpha: 0.78 });
+        for (let i = 1; i <= count; i++) {
+          const t = i / (count + 1);
+          const lx = ls.x1 + (ls.x2 - ls.x1) * t;
+          const ly = ls.y1 + (ls.y2 - ls.y1) * t;
+          ag.circle(lx, ly, 10).fill({ color: col, alpha: 0.16 });
+          ag.circle(lx, ly, 4.2).fill({ color: col, alpha: 0.92 });
+          ag.circle(lx, ly, 1.8).fill({ color: 0xfef08a, alpha: 0.95 });
+        }
       }
     }
 
@@ -665,8 +882,6 @@ export class MapRenderer {
     } else if (o.kind === 'water') {
       if (hasPoly && o.poly) {
         g.poly(o.poly).fill({ color: 0x092233 });
-        g.poly(o.poly).stroke({ width: 4, color: 0x475569 });
-        g.poly(o.poly).stroke({ width: 1.6, color: 0x38bdf8, alpha: 0.38 });
         // Subtle horizontal ripples clipped cleanly inside the organic pond polygon
         for (let wy = o.y + 24; wy < o.y + o.h - 20; wy += 34) {
           for (let wx = o.x + 20; wx < o.x + o.w - 60; wx += 90) {
@@ -679,12 +894,6 @@ export class MapRenderer {
         }
       } else {
         g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x092233 });
-        g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3.4, color: 0x475569 });
-        g.rect(o.x + 6, o.y + 6, Math.max(0, o.w - 12), Math.max(0, o.h - 12)).stroke({
-          width: 1.5,
-          color: 0x38bdf8,
-          alpha: 0.34,
-        });
         for (let wy = o.y + 22; wy < o.y + o.h - 16; wy += 32) {
           g.moveTo(o.x + 16, wy)
             .lineTo(o.x + o.w - 16, wy)
@@ -811,6 +1020,49 @@ export class MapRenderer {
     } else if (o.kind === 'gate_pillar') {
       g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x4f1717 });
       g.rect(o.x, o.y, o.w, o.h).stroke({ width: 2.5, color: 0xf87171 });
+    } else if (o.kind === 'counter') {
+      g.roundRect(o.x + 2, o.y + 3, o.w, o.h, 3).fill({ color: 0x05080d, alpha: 0.44 });
+      g.roundRect(o.x, o.y, o.w, o.h, 3).fill({ color: o.wallColor ?? 0x243244 });
+      g.roundRect(o.x, o.y, o.w, o.h, 3).stroke({ width: 1.6, color: o.signColor ?? 0x7dd3fc, alpha: 0.85 });
+      if (o.w > 12 && o.h > 12) {
+        g.rect(o.x + 4, o.y + 4, o.w - 8, o.h - 8).fill({ color: o.roofColor ?? 0x38bdf8, alpha: 0.3 });
+      }
+    } else if (o.kind === 'pillar') {
+      g.rect(o.x + 3, o.y + 4, o.w, o.h).fill({ color: 0x04070c, alpha: 0.52 });
+      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x1e293b });
+      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 2.2, color: 0x94a3b8 });
+      const pad = Math.max(3, Math.min(o.w, o.h) * 0.22);
+      g.rect(o.x + pad, o.y + pad, Math.max(2, o.w - pad * 2), Math.max(2, o.h - pad * 2)).stroke({
+        width: 1.1,
+        color: 0x475569,
+        alpha: 0.8,
+      });
+    } else if (o.kind === 'bus') {
+      const bodyCol = o.wallColor ?? 0xd8dfd8;
+      const stripeCol = o.signColor ?? 0x059669;
+      g.roundRect(o.x + 5, o.y + 7, o.w, o.h, 7).fill({ color: 0x05080d, alpha: 0.56 });
+      g.roundRect(o.x, o.y, o.w, o.h, 7).fill({ color: bodyCol });
+      g.roundRect(o.x, o.y, o.w, o.h, 7).stroke({ width: 2, color: stripeCol, alpha: 0.95 });
+      if (o.w >= o.h) {
+        g.rect(o.x + 6, o.y + 5, o.w - 12, 4).fill({ color: stripeCol, alpha: 0.9 });
+        g.rect(o.x + 6, o.y + o.h - 9, o.w - 12, 4).fill({ color: stripeCol, alpha: 0.9 });
+        g.rect(o.x + o.w - 14, o.y + 7, 9, o.h - 14).fill({ color: 0x0f172a });
+        g.rect(o.x + 6, o.y + 7, 6, o.h - 14).fill({ color: 0x1e293b });
+        // Roof AC units
+        g.rect(o.x + o.w * 0.26, o.y + o.h * 0.28, o.w * 0.18, o.h * 0.44).fill({ color: 0x94a3b8 });
+        g.rect(o.x + o.w * 0.54, o.y + o.h * 0.28, o.w * 0.18, o.h * 0.44).fill({ color: 0x94a3b8 });
+        g.rect(o.x + o.w - 4, o.y + 6, 3, 7).fill({ color: 0xfef08a });
+        g.rect(o.x + o.w - 4, o.y + o.h - 13, 3, 7).fill({ color: 0xfef08a });
+        g.rect(o.x + 1, o.y + 6, 3, 7).fill({ color: 0xef4444 });
+        g.rect(o.x + 1, o.y + o.h - 13, 3, 7).fill({ color: 0xef4444 });
+      } else {
+        g.rect(o.x + 5, o.y + 6, 4, o.h - 12).fill({ color: stripeCol, alpha: 0.9 });
+        g.rect(o.x + o.w - 9, o.y + 6, 4, o.h - 12).fill({ color: stripeCol, alpha: 0.9 });
+        g.rect(o.x + 7, o.y + 5, o.w - 14, 9).fill({ color: 0x0f172a });
+        g.rect(o.x + 7, o.y + o.h - 12, o.w - 14, 6).fill({ color: 0x1e293b });
+        g.rect(o.x + o.w * 0.28, o.y + o.h * 0.26, o.w * 0.44, o.h * 0.18).fill({ color: 0x94a3b8 });
+        g.rect(o.x + o.w * 0.28, o.y + o.h * 0.54, o.w * 0.44, o.h * 0.18).fill({ color: 0x94a3b8 });
+      }
     }
   }
 

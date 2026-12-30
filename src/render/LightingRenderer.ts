@@ -119,7 +119,8 @@ export class LightingRenderer {
     // 2. 360-degree personal awareness halo (expanded under NVG)
     const px = toLightX(p.pos.x);
     const py = toLightY(p.pos.y);
-    const hr = PERSONAL_HALO_RADIUS * (nvg ? 1.65 : 1) * LIGHT_SCALE;
+    const haloBase = world.map.raidConfig?.personalHaloRadius ?? PERSONAL_HALO_RADIUS;
+    const hr = haloBase * (nvg ? 1.65 : 1) * LIGHT_SCALE;
     const hg = ctx.createRadialGradient(px, py, 10, px, py, hr);
     hg.addColorStop(0, 'rgba(255,255,255,0.90)');
     hg.addColorStop(0.62, 'rgba(255,255,255,0.42)');
@@ -623,7 +624,8 @@ export class LightingRenderer {
         alpha: 0.85,
       });
 
-      const meters = Math.round(dist / 26);
+      const ppm = world.map.raidConfig?.pixelsPerMeter ?? 26;
+      const meters = Math.round(dist / ppm);
       const shortName = ep.name.split('・')[0].slice(0, 10);
       node.visible = true;
       node.text = isNearest ? `${ep.code} ${shortName} ${meters}m` : `${ep.code} ${meters}m`;

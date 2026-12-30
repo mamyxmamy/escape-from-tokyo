@@ -193,7 +193,13 @@ export class RaidWorld {
     this.loadoutStats = loadoutStats;
     this.onComplete = onComplete;
     this.map = buildMapForArea(area.id);
+    const rc = this.map.raidConfig;
+    this.phaseTimerSec = rc?.explorationDurationSec ?? EXPLORATION_DURATION_SEC;
+    this.extractionRadius = rc?.extractionRadius ?? EXTRACTION_RADIUS;
     this.player = new PlayerController(this.map.playerSpawn, loadoutStats);
+    if (rc?.lightRangeMultiplier) {
+      this.player.state.lightRange *= rc.lightRangeMultiplier;
+    }
     this.zombies = new ZombieSystem();
     this.loot = new LootSystem(loadoutStats.safetyPocketCapacity);
     this.buffs = new BuffSystem();
@@ -204,9 +210,12 @@ export class RaidWorld {
     this.checkZoneDiscovery(true);
 
     this.cameraPos = { x: this.player.state.pos.x, y: this.player.state.pos.y };
+    const districtLabel = rc?.pixelsPerMeter
+      ? `${area.shortName} 完全再現封鎖区`
+      : `${area.shortName} 広域封鎖区（8K）`;
     this.showAnnouncement(
       loadoutStats.safetyPocketCapacity > 0
-        ? `${area.shortName} 広域封鎖区（8K）に降下。物資箱を破壊し脱出に備えろ。`
+        ? `${districtLabel}に降下。物資箱を破壊し脱出に備えろ。`
         : '⚠ 安全ベスト未装着！死亡時は全ロストします。慎重に脱出せよ。',
       loadoutStats.safetyPocketCapacity > 0 ? 'normal' : 'warning',
       5.0
@@ -359,8 +368,9 @@ export class RaidWorld {
     } else if (this.extractionPoints.length > 0) {
       const nearest = this.getNearestExtractionPoint();
       if (nearest) {
+        const ppm = this.map.raidConfig?.pixelsPerMeter ?? 26;
         const d = Math.round(
-          Math.hypot(nearest.x - this.player.state.pos.x, nearest.y - this.player.state.pos.y) / 26
+          Math.hypot(nearest.x - this.player.state.pos.x, nearest.y - this.player.state.pos.y) / ppm
         );
         this.showAnnouncement(
           `回収進行中：最寄り ${nearest.code}（${nearest.name} / 約${d}m）`,
@@ -382,7 +392,12 @@ export class RaidWorld {
   }
 
   devSpawnHighTierCrate(): void {
-    const c = this.loot.spawnHighTierCrateNear(this.player.state.pos, this.player.state.aimAngle);
+    const c = this.loot.spawnHighTierCrateNear(
+      this.player.state.pos,
+      this.player.state.aimAngle,
+      this.map.width,
+      this.map.height
+    );
     this.detectedCrateId = c.id;
     soundManager.playUiClick();
     this.showAnnouncement('高ティア軍用箱を前方にスポーン（1発破壊で紫〜金出現）', 'normal', 3.2);
@@ -552,8 +567,9 @@ export class RaidWorld {
   }
 
   private startExtractionPhase(): void {
+    const rc = this.map.raidConfig;
     this.phase = 'extraction';
-    this.phaseTimerSec = EXTRACTION_DURATION_SEC;
+    this.phaseTimerSec = rc?.extractionDurationSec ?? EXTRACTION_DURATION_SEC;
 
     const p = this.player.state.pos;
     const all = this.map.extractionCandidates.map((c, idx) => ({
@@ -565,7 +581,10 @@ export class RaidWorld {
     }));
 
     const desired = Math.min(ACTIVE_EXTRACTION_COUNT, all.length);
-    const eligible = all.filter((c) => c.dist >= 1500);
+    const minDist = rc?.minExtractionDist ?? 1500;
+    const midMin = minDist + 100;
+    const midMax = rc?.midExtractionMaxDist ?? 4500;
+    const eligible = all.filter((c) => c.dist >= minDist);
     const pool =
       eligible.length >= desired
         ? [...eligible]
@@ -574,9 +593,9 @@ export class RaidWorld {
     const chosen: typeof pool = [];
 
     if (pool.length > 0) {
-      // 1st point: prefer a reachable close-mid range route (1600..4500px) so player always has tactical choice
+      // 1st point: prefer a reachable close-mid range route so player always has tactical choice
       const midRange = pool
-        .filter((c) => c.dist >= 1600 && c.dist <= 4500)
+        .filter((c) => c.dist >= midMin && c.dist <= midMax)
         .sort((a, b) => a.dist - b.dist);
       const first = midRange[0] ?? [...pool].sort((a, b) => a.dist - b.dist)[0];
       chosen.push(first);
@@ -815,6 +834,7 @@ export class RaidWorld {
                       : b.bouncesLeft > 0
                         ? 'ricochet'
                         : 'normal';
+              const rangeMult = this.map.raidConfig?.bulletRangeMultiplier ?? 1;
               this.bullets.push({
                 x: b.x,
                 y: b.y,
@@ -824,7 +844,7 @@ export class RaidWorld {
                 vy: b.vy,
                 damage: b.damage,
                 distTraveled: 0,
-                maxDist: b.maxDist,
+                maxDist: Math.round(b.maxDist * rangeMult),
                 pierceLeft: b.pierce,
                 bouncesLeft: b.bouncesLeft,
                 isExplosiveMicro: b.isExplosiveMicro,
@@ -889,7 +909,8 @@ export class RaidWorld {
       x: Math.cos(this.player.state.aimAngle),
       y: Math.sin(this.player.state.aimAngle),
     };
-    const laserHit = castSingleRay(muzzle, laserDir, 600, this.map.obstacles);
+    const laserMax = 600 * (this.map.raidConfig?.bulletRangeMultiplier ?? 1);
+    const laserHit = castSingleRay(muzzle, laserDir, laserMax, this.map.obstacles);
     this.laserHitPoint = { x: laserHit.x, y: laserHit.y };
 
     // Update bullets

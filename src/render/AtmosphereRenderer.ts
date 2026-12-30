@@ -80,8 +80,11 @@ export class AtmosphereRenderer {
 
   private generatePuddles(map: KabukichoMapData): void {
     const rng = mulberry32(Math.round(map.playerSpawn.x * 7 + map.playerSpawn.y * 13));
+    const areaRatio = (map.width * map.height) / (8000 * 8000);
+    const targetCount = Math.min(240, Math.max(120, Math.round(150 * areaRatio)));
+    const maxAttempts = targetCount * 6;
     let attempts = 0;
-    while (this.puddles.length < 150 && attempts < 900) {
+    while (this.puddles.length < targetCount && attempts < maxAttempts) {
       attempts += 1;
       const x = 160 + rng() * (map.width - 320);
       const y = 160 + rng() * (map.height - 320);
@@ -92,6 +95,15 @@ export class AtmosphereRenderer {
       if (map.visualTheme?.parks) {
         for (const pk of map.visualTheme.parks) {
           if (pointInPolygon(x, y, pk.points)) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+      if (!blocked && map.visualTheme?.interiors) {
+        for (const iz of map.visualTheme.interiors) {
+          const r = iz.rect;
+          if (x + rx > r.x && x - rx < r.x + r.w && y + ry > r.y && y - ry < r.y + r.h) {
             blocked = true;
             break;
           }
