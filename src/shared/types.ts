@@ -22,6 +22,36 @@ export interface UnidentifiedLoot {
   inSafetyPocket: boolean;
 }
 
+export type AffixStatKey =
+  | 'damagePct'
+  | 'bulletSpeedPct'
+  | 'bulletRangePct'
+  | 'rofPct'
+  | 'magBonus'
+  | 'reloadReductionPct'
+  | 'lightRangePct'
+  | 'lightAnglePct'
+  | 'grenadeDamagePct'
+  | 'grenadeRadiusPct'
+  | 'subAmmoBonus'
+  | 'pierceBonus'
+  | 'valueBonusPct';
+
+export type AffixRollGrade = 'low' | 'mid' | 'high' | 'max';
+
+export type QualityRank = 'C' | 'B' | 'A' | 'S';
+
+export interface ItemAffix {
+  stat: AffixStatKey;
+  label: string;
+  value: number;
+  unit: '%' | '発' | '';
+  isReduction?: boolean;
+  grade: AffixRollGrade;
+  minVal: number;
+  maxVal: number;
+}
+
 export interface AppraisedItem {
   uid: string;
   tier: ItemTier;
@@ -30,6 +60,9 @@ export interface AppraisedItem {
   valueYen: number;
   description: string;
   savedViaFulton: boolean;
+  affixes?: ItemAffix[];
+  rollQuality?: number;
+  rerollCount?: number;
 }
 
 export type VestId = 'none' | 'fulton_2' | 'fulton_3';

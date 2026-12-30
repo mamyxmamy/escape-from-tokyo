@@ -21,7 +21,8 @@ import type {
   WeaponComputedStats,
 } from '../shared/types';
 import { BuffSystem } from './BuffSystem';
-import { buildKabukichoMap, pointInRect, type KabukichoMapData } from './KabukichoMap';
+import { pointInRect, type KabukichoMapData } from './KabukichoMap';
+import { buildMapForArea } from './TokyoMaps';
 import { LootSystem } from './LootSystem';
 import { PlayerController } from './PlayerController';
 import { castSingleRay } from './RaycastVisibility';
@@ -145,7 +146,7 @@ export class RaidWorld {
     this.area = area;
     this.loadoutStats = loadoutStats;
     this.onComplete = onComplete;
-    this.map = buildKabukichoMap();
+    this.map = buildMapForArea(area.id);
     this.player = new PlayerController(this.map.playerSpawn, loadoutStats);
     this.zombies = new ZombieSystem();
     this.loot = new LootSystem(loadoutStats.safetyPocketCapacity);
@@ -157,7 +158,7 @@ export class RaidWorld {
     this.cameraPos = { x: this.player.state.pos.x, y: this.player.state.pos.y };
     this.showAnnouncement(
       loadoutStats.safetyPocketCapacity > 0
-        ? '歌舞伎町封鎖区域に降下。物資箱を破壊し脱出に備えろ。'
+        ? `${area.shortName} 封鎖区域に降下。物資箱を破壊し脱出に備えろ。`
         : '⚠ 安全ベスト未装着！死亡時は全ロストします。慎重に脱出せよ。',
       loadoutStats.safetyPocketCapacity > 0 ? 'normal' : 'warning',
       5.0

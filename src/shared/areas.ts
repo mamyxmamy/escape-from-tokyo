@@ -1,7 +1,7 @@
 import type { AreaDefinition } from './types';
 
-export const TOKYO_MAP_CENTER: [number, number] = [35.682, 139.776];
-export const TOKYO_MAP_DEFAULT_ZOOM = 12;
+export const TOKYO_MAP_CENTER: [number, number] = [35.676, 139.56];
+export const TOKYO_MAP_DEFAULT_ZOOM = 10;
 
 export const TOKYO_AREAS: AreaDefinition[] = [
   {
@@ -19,6 +19,54 @@ export const TOKYO_AREAS: AreaDefinition[] = [
     unlockCondition: '初期解放済み',
     description:
       '靖国通りの放置車両バリケードから、一番街ネオン・シネシティ広場・ゴールデン街迷宮・北側ホテル街まで封鎖された最前線区域。',
+  },
+  {
+    id: 'kichijoji',
+    name: '吉祥寺駅・サンロード周辺',
+    shortName: '吉祥寺駅',
+    subtitle: 'KICHIJOJI / SUNROAD & HARMONICA',
+    lat: 35.7031,
+    lng: 139.5798,
+    unlocked: true,
+    dangerTier: 2,
+    dangerLabel: 'TIER II — 危険',
+    expectedLoot: '白〜紫（高個体値パーツ・回復物資）',
+    dropTendency: 'タクティカルライト / マガジン / ハモニカ横丁軍用箱',
+    unlockCondition: '初期解放済み',
+    description:
+      '井の頭公園口から駅ロータリー、ハモニカ横丁の狭路とサンロード商店街アーケードへ広がる中距離・奇襲エリア。',
+  },
+  {
+    id: 'chofu',
+    name: '調布駅・天神通り周辺',
+    shortName: '調布駅',
+    subtitle: 'CHOFU / TRIE & TENJIN-DORI',
+    lat: 35.6519,
+    lng: 139.5441,
+    unlocked: true,
+    dangerTier: 3,
+    dangerLabel: 'TIER III — 高危険',
+    expectedLoot: '緑〜金（光学サイト・精密パーツ）',
+    dropTendency: '精密サイト / 連射パーツ / トリエ京王軍用コンテナ',
+    unlockCondition: '初期解放済み',
+    description:
+      '旧甲州街道から調布駅前広場・トリエ京王商業棟・布多天神社参道・天神通りまでを網羅した広射線エリア。',
+  },
+  {
+    id: 'hachioji',
+    name: '八王子駅・ユーロード周辺',
+    shortName: '八王子駅',
+    subtitle: 'HACHIOJI / U-ROAD & FREIGHT YARD',
+    lat: 35.6556,
+    lng: 139.3389,
+    unlocked: true,
+    dangerTier: 3,
+    dangerLabel: 'TIER III — 高危険',
+    expectedLoot: '青〜金（軍用パーツ・高ロール期待）',
+    dropTendency: '旧貨物ヤード軍用箱密集 / 徹甲マズル / サブ弾薬',
+    unlockCondition: '初期解放済み',
+    description:
+      '南口ロータリーから北口デッキ・西放射線ユーロード・旧貨物ヤードまで広がる大型封鎖区。エリート巡回あり。',
   },
   {
     id: 'ueno',
@@ -248,9 +296,12 @@ export const TOKYO_VECTOR_GEOGRAPHY = {
   ] as LatLngTuple[],
 
   chuoLine: [
-    [35.702, 139.645],
-    [35.705, 139.666],
-    [35.700, 139.685],
+    [35.6556, 139.3389], // Hachioji
+    [35.6980, 139.4137], // Tachikawa
+    [35.7014, 139.5067], // Musashi-Koganei
+    [35.7027, 139.5610], // Mitaka
+    [35.7031, 139.5798], // Kichijoji
+    [35.7050, 139.6660], // Nakano
     [35.6909, 139.7003], // Shinjuku
     [35.6859, 139.7301], // Yotsuya
     [35.6911, 139.7356], // Ichigaya
@@ -317,8 +368,11 @@ export const TOKYO_VECTOR_GEOGRAPHY = {
       [35.681, 139.734],
       [35.696, 139.745],
     ],
-    // Koshu Kaido (R20)
+    // Koshu Kaido (R20) extended west to Chofu & Hachioji
     [
+      [35.655, 139.339],
+      [35.668, 139.475],
+      [35.652, 139.544],
       [35.674, 139.650],
       [35.682, 139.682],
       [35.689, 139.700],
@@ -337,5 +391,7 @@ export const TOKYO_VECTOR_GEOGRAPHY = {
     { name: '浅草', lat: 35.7148, lng: 139.7967 },
     { name: 'お台場', lat: 35.6254, lng: 139.7730 },
     { name: '東京湾', lat: 35.6120, lng: 139.8120 },
+    { name: '立川', lat: 35.6980, lng: 139.4137 },
+    { name: '府中', lat: 35.6720, lng: 139.4776 },
   ],
 };

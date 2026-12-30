@@ -10,6 +10,11 @@ import {
   isWeaponModCategory,
 } from '../shared/gunsmith';
 import { LOOT_TEMPLATES } from '../shared/lootTables';
+import {
+  computeAffixValueMultiplier,
+  getRerollScrapCost,
+  rollPartAffixes,
+} from '../shared/partAffixes';
 import type {
   AppraisedItem,
   FacilityId,
@@ -28,14 +33,22 @@ function makeStarterItem(templateId: string): AppraisedItem | null {
   const tpl = LOOT_TEMPLATES.find((t) => t.id === templateId);
   if (!tpl) return null;
   itemSeq += 1;
+  const rolled = rollPartAffixes(tpl.category, tpl.tier);
+  const valueMult =
+    rolled.affixes.length > 0
+      ? computeAffixValueMultiplier(rolled.rollQuality, rolled.valueBonusPct)
+      : 1;
   return {
     uid: `starter_${templateId}_${itemSeq}`,
     tier: tpl.tier,
     name: tpl.name,
     category: tpl.category,
-    valueYen: tpl.valueYen,
+    valueYen: Math.round(tpl.valueYen * valueMult),
     description: tpl.description,
     savedViaFulton: false,
+    affixes: rolled.affixes,
+    rollQuality: rolled.rollQuality,
+    rerollCount: 0,
   };
 }
 
@@ -86,15 +99,34 @@ export class ProfileStore {
       const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
       if (parsed.version !== 1) return createDefaultProfile();
       const base = createDefaultProfile();
-      return {
+      const stash = Array.isArray(parsed.stash) ? parsed.stash : [];
+      let migrated = false;
+      for (const item of stash) {
+        if (isWeaponModCategory(item.category) && !Array.isArray(item.affixes)) {
+          const rolled = rollPartAffixes(item.category, item.tier);
+          item.affixes = rolled.affixes;
+          item.rollQuality = rolled.rollQuality;
+          item.rerollCount = 0;
+          migrated = true;
+        }
+      }
+      const result: PlayerProfile = {
         ...base,
         ...parsed,
         equippedMods: { ...base.equippedMods, ...(parsed.equippedMods ?? {}) },
         facilities: { ...base.facilities, ...(parsed.facilities ?? {}) },
         stats: { ...base.stats, ...(parsed.stats ?? {}) },
-        stash: Array.isArray(parsed.stash) ? parsed.stash : [],
+        stash,
         claimedTasks: Array.isArray(parsed.claimedTasks) ? parsed.claimedTasks : [],
       };
+      if (migrated) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
+        } catch {
+          // Ignore quota errors
+        }
+      }
+      return result;
     } catch {
       return createDefaultProfile();
     }
@@ -219,19 +251,50 @@ export class ProfileStore {
       return { ok: false, reason: '所持金が不足しています' };
     }
     itemSeq += 1;
+    const rolled = rollPartAffixes(tpl.category, tpl.tier);
+    const valueMult =
+      rolled.affixes.length > 0
+        ? computeAffixValueMultiplier(rolled.rollQuality, rolled.valueBonusPct)
+        : 1;
     const item: AppraisedItem = {
       uid: `shop_${Date.now().toString(36)}_${itemSeq}`,
       tier: tpl.tier,
       name: tpl.name,
       category: tpl.category,
-      valueYen: tpl.valueYen,
+      valueYen: Math.round(tpl.valueYen * valueMult),
       description: tpl.description,
       savedViaFulton: false,
+      affixes: rolled.affixes,
+      rollQuality: rolled.rollQuality,
+      rerollCount: 0,
     };
     this.profile.yen -= priceYen;
     this.profile.stash.unshift(item);
     this.save();
     return { ok: true, item };
+  }
+
+  recalibrateMod(uid: string): { ok: boolean; reason?: string; item?: AppraisedItem; cost?: number } {
+    const item = this.profile.stash.find((i) => i.uid === uid);
+    if (!item || !isWeaponModCategory(item.category)) {
+      return { ok: false, reason: '再調整できないアイテムです' };
+    }
+    const cost = getRerollScrapCost(item.tier, item.rerollCount ?? 0);
+    if (this.profile.scrap < cost) {
+      return { ok: false, reason: `SCRAP不足（必要: ${cost}）` };
+    }
+    const rolled = rollPartAffixes(item.category, item.tier);
+    const baseTpl = LOOT_TEMPLATES.find((t) => t.name === item.name && t.tier === item.tier);
+    const baseYen = baseTpl?.valueYen ?? item.valueYen;
+    item.affixes = rolled.affixes;
+    item.rollQuality = rolled.rollQuality;
+    item.rerollCount = (item.rerollCount ?? 0) + 1;
+    item.valueYen = Math.round(
+      baseYen * computeAffixValueMultiplier(rolled.rollQuality, rolled.valueBonusPct)
+    );
+    this.profile.scrap -= cost;
+    this.save();
+    return { ok: true, item, cost };
   }
 
   upgradeFacility(id: FacilityId): { ok: boolean; reason?: string } {

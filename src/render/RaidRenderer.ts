@@ -103,6 +103,8 @@ export class RaidRenderer {
   destroy(): void {
     this.unsubResize?.();
     this.unsubResize = null;
+    this.mapRenderer?.destroy();
+    this.mapRenderer = null;
     if (this.app) {
       try {
         this.app.destroy(true, { children: true, texture: true });

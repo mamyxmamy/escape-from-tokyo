@@ -1,4 +1,5 @@
 import { TIER_META, TIER_ORDER } from './constants';
+import { computeAffixValueMultiplier, rollPartAffixes } from './partAffixes';
 import type { AppraisedItem, ItemTier, LootTemplate, UnidentifiedLoot } from './types';
 
 export const LOOT_TEMPLATES: LootTemplate[] = [
@@ -251,13 +252,21 @@ export function appraiseLoot(loot: UnidentifiedLoot, savedViaFulton: boolean): A
     LOOT_TEMPLATES.find((t) => t.id === loot.appraisedTemplateId) ??
     LOOT_TEMPLATES.find((t) => t.tier === loot.tier) ??
     LOOT_TEMPLATES[0];
+  const rolled = rollPartAffixes(tpl.category, tpl.tier);
+  const valueMult =
+    rolled.affixes.length > 0
+      ? computeAffixValueMultiplier(rolled.rollQuality, rolled.valueBonusPct)
+      : 1;
   return {
     uid: loot.uid,
     tier: tpl.tier,
     name: tpl.name,
     category: tpl.category,
-    valueYen: tpl.valueYen,
+    valueYen: Math.round(tpl.valueYen * valueMult),
     description: tpl.description,
     savedViaFulton,
+    affixes: rolled.affixes,
+    rollQuality: rolled.rollQuality,
+    rerollCount: 0,
   };
 }

@@ -25,6 +25,14 @@ import {
   getShopTemplate,
   isWeaponModCategory,
 } from '../shared/gunsmith';
+import {
+  formatAffix,
+  getExpectedAffixRangeText,
+  getQualityColor,
+  getQualityLabel,
+  getQualityRank,
+  getRerollScrapCost,
+} from '../shared/partAffixes';
 import type {
   AppraisedItem,
   FacilityId,
@@ -380,13 +388,13 @@ export class BaseScene {
           }
           <section class="ar-panel">
             <div class="ar-panel-head">
-              <span class="ar-panel-kicker">ACTIVE SECTOR</span>
-              <span class="ar-panel-meta">35.6938°N 139.7034°E</span>
+              <span class="ar-panel-kicker">ACTIVE SECTORS</span>
+              <span class="ar-panel-meta">4 ZONES OPEN</span>
             </div>
             <div class="play-sector-body">
-              <div class="play-sector-name">新宿・歌舞伎町 封鎖区域</div>
+              <div class="play-sector-name">新宿・吉祥寺・調布・八王子</div>
               <div class="play-sector-meta">
-                <span>THREAT: MODERATE</span>
+                <span>THREAT: TIER II–III</span>
                 <span>LIGHT: ${st.lightRange}m</span>
               </div>
             </div>
@@ -492,6 +500,22 @@ export class BaseScene {
             .map((item) => {
               const meta = TIER_META[item.tier];
               const equipped = p.equippedMods[this.selectedSlot] === item.uid;
+              const qRank = getQualityRank(item.rollQuality);
+              const qCol = getQualityColor(item.rollQuality);
+              const rerollCost = getRerollScrapCost(item.tier, item.rerollCount ?? 0);
+              const canReroll = p.scrap >= rerollCost;
+              const affixChips =
+                item.affixes && item.affixes.length > 0
+                  ? `<div class="ar-affix-row">
+                       <span class="ar-qlt-tag" style="border-color:${qCol};color:${qCol}">Q${item.rollQuality ?? 0}% ${qRank}</span>
+                       ${item.affixes
+                         .map(
+                           (af) =>
+                             `<span class="ar-affix-chip is-${af.grade}">${formatAffix(af)}</span>`
+                         )
+                         .join('')}
+                     </div>`
+                  : '';
               return `
                 <div class="ar-part-row" style="border-left-color:${meta.css}">
                   <div class="ar-part-icon" style="color:${meta.css}">${renderCategoryIconSvg(item.category)}</div>
@@ -502,13 +526,18 @@ export class BaseScene {
                       ${equipped ? '<span class="ar-tag-eqp">EQP</span>' : ''}
                     </div>
                     <div class="ar-part-stat">${getModEffectSummary(item.category, item.tier)}</div>
-                    <div class="ar-part-desc">${item.description}</div>
+                    ${affixChips}
                   </div>
-                  ${
-                    equipped
-                      ? `<button class="ar-btn ar-btn--ghost" data-unequip="${this.selectedSlot}" type="button">REMOVE</button>`
-                      : `<button class="ar-btn ar-btn--teal" data-equip="${item.uid}" type="button">EQUIP</button>`
-                  }
+                  <div class="ar-part-actions">
+                    ${
+                      equipped
+                        ? `<button class="ar-btn ar-btn--ghost" data-unequip="${this.selectedSlot}" type="button">REMOVE</button>`
+                        : `<button class="ar-btn ar-btn--teal" data-equip="${item.uid}" type="button">EQUIP</button>`
+                    }
+                    <button class="ar-btn ar-btn--reroll" data-reroll="${item.uid}" type="button" ${canReroll ? '' : 'disabled'} title="SCRAPを消費してランダム特性を再抽選">
+                      ↻ ${rerollCost}
+                    </button>
+                  </div>
                 </div>
               `;
             })
@@ -579,6 +608,23 @@ export class BaseScene {
         this.renderAll();
       });
     });
+    this.mainEl.querySelectorAll<HTMLButtonElement>('[data-reroll]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = profileStore.recalibrateMod(btn.dataset.reroll ?? '');
+        if (res.ok && res.item) {
+          soundManager.playAppraisalReveal(
+            (res.item.rollQuality ?? 0) >= 90 ? 'gold' : (res.item.rollQuality ?? 0) >= 72 ? 'blue' : 'green'
+          );
+          const rank = getQualityRank(res.item.rollQuality);
+          this.showToast(
+            `再調整完了：QLT ${res.item.rollQuality ?? 0}% [${rank}/${getQualityLabel(res.item.rollQuality)}] (-${res.cost} SCRAP)`
+          );
+        } else {
+          this.showToast(res.reason ?? '再調整できません', true);
+        }
+        this.renderAll();
+      });
+    });
   }
 
   // =========================================================================
@@ -624,10 +670,13 @@ export class BaseScene {
       const meta = TIER_META[item.tier];
       const equipped = profileStore.isEquipped(item.uid);
       const selected = item.uid === this.selectedStashUid;
+      const hasAffixes = Array.isArray(item.affixes) && item.affixes.length > 0;
+      const qRank = getQualityRank(item.rollQuality);
+      const qCol = getQualityColor(item.rollQuality);
       return `
         <button class="stash-cell ${selected ? 'is-selected' : ''}" data-inspect="${item.uid}" style="border-left-color:${meta.css}" type="button">
           <span class="stash-cell-tier" style="color:${meta.css}">${meta.shortLabel}</span>
-          ${equipped ? '<span class="stash-cell-eqp">EQP</span>' : ''}
+          ${equipped ? '<span class="stash-cell-eqp">EQP</span>' : hasAffixes ? `<span class="stash-cell-qlt" style="color:${qCol};border-color:${qCol}">${qRank}</span>` : ''}
           <div style="color:${meta.css};margin-top:8px">${renderCategoryIconSvg(item.category)}</div>
           <span class="stash-cell-label">${item.name}</span>
         </button>
@@ -641,18 +690,57 @@ export class BaseScene {
           const canEquip = isWeaponModCategory(inspected.category);
           const sellPrice = profileStore.getSellPrice(inspected);
           const scrapGain = DISMANTLE_SCRAP_BY_TIER[inspected.tier];
+          const hasAffixes = Array.isArray(inspected.affixes) && inspected.affixes.length > 0;
+          const qRank = getQualityRank(inspected.rollQuality);
+          const qCol = getQualityColor(inspected.rollQuality);
+          const qLabel = getQualityLabel(inspected.rollQuality);
+          const rerollCost = getRerollScrapCost(inspected.tier, inspected.rerollCount ?? 0);
+          const canReroll = canEquip && p.scrap >= rerollCost;
+          const affixPanelHtml = hasAffixes
+            ? `<div class="inspector-affix-panel">
+                 <div class="inspector-affix-head">
+                   <span>RANDOM PARAMETERS / 個体特性</span>
+                   <span style="color:${qCol}">QLT ${inspected.rollQuality ?? 0}% [${qRank}/${qLabel}]</span>
+                 </div>
+                 ${inspected
+                   .affixes!.map((af) => {
+                     const span = Math.max(1, af.maxVal - af.minVal);
+                     const pct =
+                       af.maxVal === af.minVal
+                         ? 100
+                         : Math.max(6, Math.min(100, Math.round(((af.value - af.minVal) / span) * 100)));
+                     const rangeTxt =
+                       af.maxVal === af.minVal ? 'FIXED' : `${af.minVal}–${af.maxVal}`;
+                     return `
+                       <div class="inspector-affix-row is-${af.grade}">
+                         <div class="inspector-affix-line">
+                           <span class="af-val">${formatAffix(af)}</span>
+                           <span class="af-rng">(${rangeTxt})</span>
+                         </div>
+                         <div class="af-bar"><div class="af-bar-fill" style="width:${pct}%"></div></div>
+                       </div>
+                     `;
+                   })
+                   .join('')}
+               </div>`
+            : '';
           return `
             <div class="inspector-body">
               <div class="inspector-preview" style="color:${meta.css}">
                 <span class="inspector-tier-chip" style="background:${meta.css}">${meta.label.toUpperCase()}</span>
+                ${
+                  hasAffixes
+                    ? `<span class="inspector-qlt-chip" style="border-color:${qCol};color:${qCol}">${qRank} / ${inspected.rollQuality ?? 0}%</span>`
+                    : ''
+                }
                 ${renderCategoryIconSvg(inspected.category)}
               </div>
               <div>
-                <div class="inspector-cat">${CATEGORY_LABELS[inspected.category]} // ${inspected.savedViaFulton ? 'FULTON RECOVERED' : 'STASH ITEM'}</div>
+                <div class="inspector-cat">${CATEGORY_LABELS[inspected.category]} // ${inspected.savedViaFulton ? 'FULTON RECOVERED' : 'STASH ITEM'}${(inspected.rerollCount ?? 0) > 0 ? ` // 再調整×${inspected.rerollCount}` : ''}</div>
                 <div class="inspector-name">${inspected.name}</div>
               </div>
               <div class="inspector-stat-box">${getModEffectSummary(inspected.category, inspected.tier)}</div>
-              <p class="inspector-desc">${inspected.description}</p>
+              ${affixPanelHtml}
               <div class="inspector-yields">
                 <div class="inspector-yield">
                   <span class="k">SELL VALUE / 売却価格</span>
@@ -667,8 +755,13 @@ export class BaseScene {
                 ${
                   canEquip
                     ? equipped
-                      ? `<button id="btn-insp-unequip" class="ar-btn ar-btn--ghost ar-btn--wide" type="button">UNEQUIP / 取り外す</button>`
-                      : `<button id="btn-insp-equip" class="ar-btn ar-btn--teal ar-btn--wide" type="button">EQUIP TO TYPE-89C / 装着</button>`
+                      ? `<button id="btn-insp-unequip" class="ar-btn ar-btn--ghost" type="button">UNEQUIP</button>`
+                      : `<button id="btn-insp-equip" class="ar-btn ar-btn--teal" type="button">EQUIP</button>`
+                    : ''
+                }
+                ${
+                  canEquip
+                    ? `<button id="btn-insp-reroll" class="ar-btn ar-btn--reroll" type="button" ${canReroll ? '' : 'disabled'}>↻ RE-ROLL (${rerollCost} SCRAP)</button>`
                     : ''
                 }
                 <button id="btn-insp-sell" class="ar-btn ar-btn--ochre" type="button">SELL ¥${sellPrice.toLocaleString()}</button>
@@ -744,6 +837,21 @@ export class BaseScene {
           this.renderAll();
         }
       });
+      this.mainEl.querySelector('#btn-insp-reroll')?.addEventListener('click', () => {
+        const res = profileStore.recalibrateMod(inspected.uid);
+        if (res.ok && res.item) {
+          soundManager.playAppraisalReveal(
+            (res.item.rollQuality ?? 0) >= 90 ? 'gold' : (res.item.rollQuality ?? 0) >= 72 ? 'blue' : 'green'
+          );
+          const rank = getQualityRank(res.item.rollQuality);
+          this.showToast(
+            `再調整完了：QLT ${res.item.rollQuality ?? 0}% [${rank}/${getQualityLabel(res.item.rollQuality)}] (-${res.cost} SCRAP)`
+          );
+        } else {
+          this.showToast(res.reason ?? '再調整できません', true);
+        }
+        this.renderAll();
+      });
       this.mainEl.querySelector('#btn-insp-sell')?.addEventListener('click', () => {
         soundManager.playUiClick();
         const price = profileStore.sellItem(inspected.uid);
@@ -805,7 +913,7 @@ export class BaseScene {
               <span style="color:${meta.css};font-family:var(--font-mono);font-size:10px">[${meta.shortLabel}]</span>
               <span>${tpl.name}</span>
             </div>
-            <div class="ar-part-stat">${getModEffectSummary(tpl.category, tpl.tier)}</div>
+            <div class="ar-part-stat">${getModEffectSummary(tpl.category, tpl.tier)} <span class="ar-shop-roll-hint">/ ${getExpectedAffixRangeText(tpl.tier)}</span></div>
           </div>
           <button class="ar-btn ar-btn--ochre" data-buy-part="${offer.templateId}" data-price="${offer.priceYen}" type="button" ${canBuy ? '' : 'disabled'}>
             ¥${offer.priceYen.toLocaleString()}
@@ -847,7 +955,7 @@ export class BaseScene {
           <div class="ar-scroll">
             <div class="trader-section-label">01 // FULTON EXTRACTION RIGS（死亡時ロスト・再購入可）</div>
             ${vestRows}
-            <div class="trader-section-label" style="margin-top:6px">02 // WEAPON ATTACHMENTS</div>
+            <div class="trader-section-label" style="margin-top:6px">02 // WEAPON ATTACHMENTS（購入時にランダム特性付与）</div>
             ${partShopRows}
           </div>
         </section>
@@ -881,7 +989,8 @@ export class BaseScene {
         const res = profileStore.buyShopTemplate(tplId, price);
         if (res.ok && res.item) {
           this.selectedStashUid = res.item.uid;
-          this.showToast(`${res.item.name} を購入し倉庫へ格納`);
+          const qRank = getQualityRank(res.item.rollQuality);
+          this.showToast(`${res.item.name} を購入（QLT ${res.item.rollQuality ?? 0}% [${qRank}]）`);
         } else {
           this.showToast(res.reason ?? '購入できません', true);
         }

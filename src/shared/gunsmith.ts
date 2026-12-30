@@ -168,6 +168,53 @@ export function computeLoadoutStats(profile: PlayerProfile): WeaponComputedStats
         grenadeDamage *= 1 + 0.07 * r;
         break;
     }
+
+    // Apply random rolled affixes on this attachment
+    if (item.affixes && item.affixes.length > 0) {
+      for (const af of item.affixes) {
+        switch (af.stat) {
+          case 'damagePct':
+            damage *= 1 + af.value / 100;
+            break;
+          case 'bulletSpeedPct':
+            bulletSpeed *= 1 + af.value / 100;
+            break;
+          case 'bulletRangePct':
+            bulletRange *= 1 + af.value / 100;
+            break;
+          case 'rofPct':
+            fireIntervalSec /= 1 + af.value / 100;
+            break;
+          case 'magBonus':
+            magazineSize += af.value;
+            break;
+          case 'reloadReductionPct':
+            reloadTimeSec *= 1 - af.value / 100;
+            break;
+          case 'lightRangePct':
+            lightRange *= 1 + af.value / 100;
+            break;
+          case 'lightAnglePct':
+            lightHalfAngle *= 1 + af.value / 100;
+            break;
+          case 'grenadeDamagePct':
+            grenadeDamage *= 1 + af.value / 100;
+            break;
+          case 'grenadeRadiusPct':
+            grenadeBlastRadius *= 1 + af.value / 100;
+            break;
+          case 'subAmmoBonus':
+            initialSubAmmo += af.value;
+            break;
+          case 'pierceBonus':
+            pierceBonus += af.value;
+            break;
+          case 'valueBonusPct':
+            // Already baked into appraised valueYen
+            break;
+        }
+      }
+    }
   }
 
   // Rooftop hideout permanent facility bonuses

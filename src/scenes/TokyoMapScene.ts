@@ -62,6 +62,16 @@ export class TokyoMapScene {
           <button id="btn-map-fullscreen" class="fullscreen-toggle-btn" type="button">⛶ 全画面</button>
         </div>
       </div>
+      <div class="map-quick-sectors" id="map-quick-sectors" aria-label="出撃可能エリア">
+        ${TOKYO_AREAS.filter((a) => a.unlocked)
+          .map(
+            (a) =>
+              `<button class="map-sector-chip ${a.id === this.selectedArea.id ? 'is-active' : ''}" data-quick-area="${a.id}" type="button">
+                <span class="dot"></span>${a.shortName}
+              </button>`
+          )
+          .join('')}
+      </div>
       <div class="map-offline-notice" id="map-offline-notice" style="display:none">
         タイル読込不可のため高精度東京ベクター地図を表示中
       </div>
@@ -84,6 +94,15 @@ export class TokyoMapScene {
     this.element.querySelector('#btn-map-fullscreen')?.addEventListener('click', () => {
       soundManager.unlock();
       viewportManager.toggleFullscreen();
+    });
+
+    this.element.querySelectorAll<HTMLButtonElement>('[data-quick-area]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = TOKYO_AREAS.find((a) => a.id === btn.dataset.quickArea);
+        if (!target) return;
+        soundManager.playUiClick();
+        this.selectArea(target);
+      });
     });
 
     this.element.querySelectorAll<HTMLButtonElement>('.map-layer-btn').forEach((btn) => {
@@ -309,6 +328,9 @@ export class TokyoMapScene {
       const m = this.markers.get(a.id);
       m?.setIcon(this.createPinIcon(a, a.id === area.id));
     }
+    this.element.querySelectorAll<HTMLButtonElement>('[data-quick-area]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.quickArea === area.id);
+    });
     this.map?.panTo([area.lat, area.lng], { animate: true, duration: 0.4 });
     this.renderBriefing();
   }

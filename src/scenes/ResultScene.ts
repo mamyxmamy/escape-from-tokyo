@@ -1,5 +1,11 @@
 import { soundManager } from '../audio/SoundManager';
 import { CATEGORY_LABELS, TIER_META } from '../shared/constants';
+import {
+  formatAffix,
+  getQualityColor,
+  getQualityLabel,
+  getQualityRank,
+} from '../shared/partAffixes';
 import type { RaidResultSummary } from '../shared/types';
 
 export class ResultScene {
@@ -132,6 +138,22 @@ export class ResultScene {
         const meta = TIER_META[item.tier];
         const revealed = idx < this.revealedCount;
         if (revealed) revealedSum += item.valueYen;
+        const hasAffixes = Array.isArray(item.affixes) && item.affixes.length > 0;
+        const qRank = getQualityRank(item.rollQuality);
+        const qCol = getQualityColor(item.rollQuality);
+        const qLabel = getQualityLabel(item.rollQuality);
+        const affixHtml =
+          revealed && hasAffixes
+            ? `<div class="appraisal-affixes">
+                 <span class="appraisal-qlt-pill" style="border-color:${qCol};color:${qCol}">QLT ${item.rollQuality ?? 0}% [${qRank}/${qLabel}]</span>
+                 ${item
+                   .affixes!.map(
+                     (af) =>
+                       `<span class="appraisal-affix-chip is-${af.grade}">${formatAffix(af)}</span>`
+                   )
+                   .join('')}
+               </div>`
+            : '';
         return `
           <article class="appraisal-card ${revealed ? '' : 'is-hidden'}" style="border-color:${meta.css}">
             <div class="appraisal-card-top">
@@ -148,6 +170,7 @@ export class ResultScene {
             <div class="appraisal-desc">
               ${revealed ? item.description : '拠点スキャナーで内容物を解析しています...'}
             </div>
+            ${affixHtml}
             <div class="appraisal-value">
               ${revealed ? `¥${item.valueYen.toLocaleString()}` : '¥---'}
             </div>

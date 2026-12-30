@@ -44,6 +44,16 @@ export interface ZombieSpawn {
   type: ZombieType;
 }
 
+export interface MapVisualTheme {
+  baseColor: number;
+  archColor: number;
+  archGlowColor: number;
+  roads: { rect: Rect; color: number; dashedAxis?: 'h' | 'v'; dashColor?: number }[];
+  plazas: { rect: Rect; color: number; gridColor?: number; gridStep?: number }[];
+  crosswalks: { x: number; y: number; count: number; vertical?: boolean }[];
+  labels: { text: string; x: number; y: number; color: number }[];
+}
+
 export interface KabukichoMapData {
   width: number;
   height: number;
@@ -55,6 +65,7 @@ export interface KabukichoMapData {
   crateSpawns: CrateSpawn[];
   zombieSpawns: ZombieSpawn[];
   extractionCandidates: Vec2[];
+  visualTheme?: MapVisualTheme;
 }
 
 export function buildKabukichoMap(): KabukichoMapData {

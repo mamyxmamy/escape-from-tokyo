@@ -151,6 +151,42 @@
   line-height: 1.4;
 }
 
+.appraisal-affixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.appraisal-qlt-pill {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border: 1px solid #94a3b8;
+  background: rgba(15, 23, 35, 0.85);
+}
+
+.appraisal-affix-chip {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  padding: 1px 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+}
+
+.appraisal-affix-chip.is-high {
+  border-color: rgba(46, 196, 182, 0.72);
+  color: #a6f2ea;
+}
+
+.appraisal-affix-chip.is-max {
+  border-color: rgba(255, 123, 59, 0.9);
+  background: rgba(255, 84, 28, 0.18);
+  color: #ffd0b5;
+}
+
 .appraisal-value {
   margin-top: auto;
   font-family: var(--font-mono);
