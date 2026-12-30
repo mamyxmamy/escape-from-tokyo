@@ -37,6 +37,7 @@ export interface ZombieUpdateEvents {
   shriekerScreamed: Vec2[];
   killedByBurn: number;
   killedElites: Vec2[];
+  killedPositions: Array<{ type: ZombieType; x: number; y: number; facing: number }>;
 }
 
 export class ZombieSystem {
@@ -237,6 +238,7 @@ export class ZombieSystem {
       shriekerScreamed: [],
       killedByBurn: 0,
       killedElites: [],
+      killedPositions: [],
     };
 
     if (isExtractionRush) {
@@ -267,6 +269,7 @@ export class ZombieSystem {
             this.killsByType[z.type] += 1;
             events.killedByBurn += 1;
             if (z.type === 'elite') events.killedElites.push({ x: z.pos.x, y: z.pos.y });
+            events.killedPositions.push({ type: z.type, x: z.pos.x, y: z.pos.y, facing: z.facing });
             this.zombies.splice(i, 1);
             continue;
           }

@@ -18,7 +18,10 @@ export class RaidHud {
 
   private hpNumEl: HTMLElement;
   private hpFillEl: HTMLElement;
+  private ecgSvgEl: HTMLElement;
   private ammoEl: HTMLElement;
+  private ammoSegsEl: HTMLElement;
+  private ammoSegNodes: HTMLElement[];
   private reloadTrackEl: HTMLElement;
   private reloadFillEl: HTMLElement;
   private zoneEl: HTMLElement;
@@ -50,6 +53,7 @@ export class RaidHud {
   private lastVestKey = '';
   private lastBuffBadgeKey = '';
   private lastAimSubHtml = '';
+  private lastAmmoSegKey = '';
 
   constructor(
     private readonly getWorld: () => RaidWorld,
@@ -74,7 +78,7 @@ export class RaidHud {
         <div class="punicon-zone punicon-zone--right" id="punicon-right-zone" data-interactive="true">
           <div class="punicon-rest-guide punicon-rest-guide--aim" id="punicon-aim-rest">
             <div class="punicon-rest-dot punicon-rest-dot--aim"></div>
-            <span>AIM&amp;FIRE ぷにコン<br /><small id="punicon-aim-sub">ドラッグ射撃<br />タップで↻リロード</small></span>
+            <span>AIM&amp;FIRE ぷにコン<br /><small id="punicon-aim-sub">ドラッグ射撃<br />タップでリロード</small></span>
           </div>
         </div>
 
@@ -93,20 +97,26 @@ export class RaidHud {
 
       <!-- Dedicated upper layer for interactive HUD controls (always above Punicon) -->
       <div class="hud-chrome-layer" id="hud-chrome-layer">
-        <!-- Top Left: HP, Safety Vest Indicator, Squad toggle, Ammo, Reload, Buff Chips -->
+        <!-- Top Left: HP + ECG, Safety Vest Indicator, Squad toggle, Ammo + Segments, Reload, Buff Chips -->
         <div class="hud-top-left" data-ui-block="true">
           <div class="hud-panel">
             <div class="hud-row-between">
-              <span class="hud-label">OPERATOR HP</span>
+              <span class="hud-label hud-ecg-label">
+                <svg class="hud-ecg-svg" id="hud-ecg-svg" width="46" height="14" viewBox="0 0 46 14" fill="none" aria-hidden="true">
+                  <polyline class="hud-ecg-line" points="0,7 9,7 12,3 15,11 19,1 23,13 26,7 46,7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+                <span>OPERATOR HP</span>
+              </span>
               <span class="hud-hp-num" id="hud-hp-num">100 / 100</span>
             </div>
             <div class="hud-hp-bar">
               <div class="hud-hp-fill" id="hud-hp-fill"></div>
             </div>
             <div class="hud-ammo-row">
-              <span class="hud-label">MG FULL-AUTO</span>
+              <span class="hud-label">TYPE-89C // FULL-AUTO</span>
               <span class="hud-ammo-num" id="hud-ammo-num">${initStats.magazineSize}<span class="hud-ammo-inf">/ ∞</span></span>
             </div>
+            <div class="hud-ammo-segs" id="hud-ammo-segs" aria-hidden="true"></div>
             <div class="hud-reload-track" id="hud-reload-track">
               <div class="hud-reload-fill" id="hud-reload-fill"></div>
             </div>
@@ -117,10 +127,10 @@ export class RaidHud {
 
           <div style="display:flex;align-items:center;gap:6px">
             <button id="btn-squad-toggle" data-interactive="true" type="button"
-              style="font-size:10px;padding:4px 8px;border:1px solid rgba(148,163,184,.35);border-radius:3px;background:rgba(10,14,20,.82);color:#cbd5e1">
-              SQUAD枠
+              style="font-family:var(--font-mono);font-size:10px;padding:4px 8px;border:1px solid rgba(148,163,184,.35);border-radius:1px;background:rgba(10,14,20,.88);color:#cbd5e1;letter-spacing:.08em">
+              SQUAD
             </button>
-            <span style="font-size:9px;color:rgba(203,213,225,.7)">ソロ（味方Botなし）</span>
+            <span style="font-family:var(--font-mono);font-size:9px;color:rgba(203,213,225,.7)">SOLO // NO BOT</span>
           </div>
           <div class="hud-squad-box" id="hud-squad-box">
             <div class="hud-squad-slot">ALLY 2: 空枠</div>
@@ -134,11 +144,11 @@ export class RaidHud {
           <div class="hud-timer-row">
             <div class="hud-timer-pill" id="hud-timer-pill">
               <span class="hud-timer-phase" id="hud-timer-phase">探索フェーズ</span>
-              <span class="hud-timer-clock" id="hud-timer-clock">03:00</span>
+              <span class="hud-timer-clock" id="hud-timer-clock">04:00</span>
             </div>
             <div id="hud-dev-slot"></div>
-            <button id="btn-raid-fullscreen" class="fullscreen-toggle-btn" data-interactive="true" data-ui-block="true" type="button" title="全画面表示切替">
-              ⛶
+            <button id="btn-raid-fullscreen" class="fullscreen-toggle-btn hud-icon-btn" data-interactive="true" data-ui-block="true" type="button" title="全画面表示切替" aria-label="全画面表示切替">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
             </button>
           </div>
         </div>
@@ -174,7 +184,11 @@ export class RaidHud {
     // Query HUD elements
     this.hpNumEl = this.element.querySelector('#hud-hp-num') as HTMLElement;
     this.hpFillEl = this.element.querySelector('#hud-hp-fill') as HTMLElement;
+    this.ecgSvgEl = this.element.querySelector('#hud-ecg-svg') as HTMLElement;
     this.ammoEl = this.element.querySelector('#hud-ammo-num') as HTMLElement;
+    this.ammoSegsEl = this.element.querySelector('#hud-ammo-segs') as HTMLElement;
+    this.ammoSegsEl.innerHTML = Array.from({ length: 16 }, () => '<span class="hud-ammo-seg is-filled"></span>').join('');
+    this.ammoSegNodes = Array.from(this.ammoSegsEl.querySelectorAll('.hud-ammo-seg'));
     this.reloadTrackEl = this.element.querySelector('#hud-reload-track') as HTMLElement;
     this.reloadFillEl = this.element.querySelector('#hud-reload-fill') as HTMLElement;
     this.zoneEl = this.element.querySelector('#hud-zone-line') as HTMLElement;
@@ -340,16 +354,31 @@ export class RaidHud {
   update(world: RaidWorld, time: number): void {
     const p = world.player.state;
 
-    // HP
+    // HP + animated ECG waveform
     const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
     this.hpNumEl.textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
     this.hpFillEl.style.width = `${hpPct}%`;
     this.hpFillEl.classList.toggle('is-low', hpPct <= 35);
+    this.ecgSvgEl.classList.toggle('is-danger', hpPct <= 35 || p.downed);
 
-    // Ammo & Reload
+    // Ammo, 16-segment bar & Reload
     this.ammoEl.innerHTML = p.reloading
-      ? `<span style="font-size:13px;color:#fbbf24">RELOAD...</span>`
+      ? `<span style="font-size:12px;color:#fbbf24">RELOAD...</span>`
       : `${p.ammo}<span class="hud-ammo-inf">/ ∞</span>`;
+    const filledSegs = p.reloading
+      ? 0
+      : Math.max(0, Math.min(16, Math.ceil((p.ammo / Math.max(1, p.maxAmmo)) * 16)));
+    const isLowAmmo = !p.reloading && p.ammo / Math.max(1, p.maxAmmo) <= 0.25;
+    const ammoSegKey = `${filledSegs}|${isLowAmmo ? 1 : 0}`;
+    if (ammoSegKey !== this.lastAmmoSegKey) {
+      this.lastAmmoSegKey = ammoSegKey;
+      for (let i = 0; i < this.ammoSegNodes.length; i++) {
+        const node = this.ammoSegNodes[i];
+        const on = i < filledSegs;
+        node.classList.toggle('is-filled', on && !isLowAmmo);
+        node.classList.toggle('is-low', on && isLowAmmo);
+      }
+    }
     this.reloadTrackEl.classList.toggle('is-active', p.reloading);
     if (p.reloading) {
       const pct = Math.max(0, Math.min(100, (1 - p.reloadTimer / p.reloadDurationSec) * 100));
@@ -358,13 +387,13 @@ export class RaidHud {
 
     // Reflect reload state directly on the right Aim&Fire Punicon guide
     this.aimRestEl.classList.toggle('is-reloading', p.reloading);
-    const nextSubHtml = p.reloading ? '↻ RELOADING...' : 'ドラッグ射撃<br />タップで↻リロード';
+    const nextSubHtml = p.reloading ? 'RELOADING...' : 'ドラッグ射撃<br />タップでリロード';
     if (this.lastAimSubHtml !== nextSubHtml) {
       this.lastAimSubHtml = nextSubHtml;
       this.aimSubLabelEl.innerHTML = nextSubHtml;
     }
 
-    // Safety Vest Status Badge with live pocket slot pips
+    // Safety Vest Status Badge with CAD SVG icon & live pocket slot pips
     const cap = world.loot.safetyPocketCapacity;
     const pocket = world.loot.safetyPocket;
     const vestKey = `${cap}|${pocket.map((i) => i.tier).join(',')}`;
@@ -382,13 +411,19 @@ export class RaidHud {
           return `<span class="vest-pip"></span>`;
         }).join('');
         this.vestBtnEl.innerHTML = `
-          <span class="vest-status-text">🦺 安全ベスト着用中</span>
-          <span class="vest-pips-row">${pips}<span class="vest-cap-text">保護 ${pocket.length}/${cap}</span></span>
+          <span class="vest-status-text">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            安全ベスト着用中
+          </span>
+          <span class="vest-pips-row">${pips}<span class="vest-cap-text">${pocket.length}/${cap}</span></span>
         `;
       } else {
         this.vestBtnEl.innerHTML = `
-          <span class="vest-status-text">⚠ 安全ベスト未装着</span>
-          <span class="vest-cap-text">死亡時全ロスト</span>
+          <span class="vest-status-text">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            安全ベスト未装着
+          </span>
+          <span class="vest-cap-text">全ロスト</span>
         `;
       }
     }

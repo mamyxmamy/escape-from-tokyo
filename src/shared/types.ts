@@ -93,6 +93,14 @@ export interface PlayerProfile {
   claimedTasks: string[];
 }
 
+export interface EquippedModVisuals {
+  muzzleTier: number;
+  sightTier: number;
+  magazineTier: number;
+  lightTier: number;
+  subweaponTier: number;
+}
+
 export interface WeaponComputedStats {
   damage: number;
   bulletSpeed: number;
@@ -108,6 +116,7 @@ export interface WeaponComputedStats {
   grenadeDamage: number;
   safetyPocketCapacity: number;
   sellBonusMultiplier: number;
+  equippedVisuals?: EquippedModVisuals;
 }
 
 export type BuffId =

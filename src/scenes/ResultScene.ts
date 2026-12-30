@@ -27,11 +27,14 @@ export class ResultScene {
     const min = Math.floor(summary.durationSec / 60);
     const sec = String(summary.durationSec % 60).padStart(2, '0');
 
+    const eliteKills = summary.killsByType?.elite ?? 0;
+    const riotKills = summary.killsByType?.riot ?? 0;
+
     this.element.innerHTML = `
       <header class="result-header">
         <div>
           <div class="result-kicker ${isExtract ? 'result-kicker--extract' : 'result-kicker--kia'}">
-            ${isExtract ? 'EXTRACTION COMPLETE // 生還成功' : 'KIA // FULTON EMERGENCY RECOVERY'}
+            ${isExtract ? 'OP DEBRIEF // EXTRACTION COMPLETE' : 'OP DEBRIEF // KIA — FULTON RECOVERY'}
           </div>
           <h2 class="result-title">
             ${isExtract ? '脱出成功 — 拠点鑑定' : '死亡確定 — フルトン緊急回収'}
@@ -45,10 +48,15 @@ export class ResultScene {
           <div class="result-stat-box">
             <div class="result-stat-label">ゾンビ撃破</div>
             <div class="result-stat-value">${summary.totalKills}</div>
+            <div class="result-stat-sub">ELITE ${eliteKills} / RIOT ${riotKills}</div>
           </div>
           <div class="result-stat-box">
             <div class="result-stat-label">破壊箱数</div>
             <div class="result-stat-value">${summary.cratesBroken}</div>
+          </div>
+          <div class="result-stat-box">
+            <div class="result-stat-label">回収物資</div>
+            <div class="result-stat-value">${summary.recoveredItems.length}</div>
           </div>
         </div>
       </header>
@@ -58,18 +66,18 @@ export class ResultScene {
                ロスト報告：通常バッグ内物資 ${summary.lostBagCount}個・装着中フルトンベスト本体・装着パーツは全ロストしました。
                <strong>安全ポケット内 ${summary.recoveredItems.length}個のみ</strong> 小型バルーンで屋上アジトの倉庫へ緊急回収・鑑定されました。
              </div>`
-          : `<div class="result-loss-banner" style="background:rgba(8,40,28,.85);border-color:rgba(16,185,129,.65);color:#a7f3d0">
+          : `<div class="result-loss-banner result-loss-banner--ok">
                回収完了：生還物資 ${summary.recoveredItems.length}個を鑑定し、屋上アジトの倉庫へ自動格納しました。
              </div>`
       }
       <main class="result-main">
         <div class="result-section-bar">
           <div class="result-section-title">
-            回収物資・未鑑定オーラ鑑定結果（${summary.recoveredItems.length}件）
+            RECOVERED CACHE // 鑑定スキャナー（${summary.recoveredItems.length}件）
           </div>
           ${
             summary.recoveredItems.length > 0
-              ? `<button id="btn-reveal-all" class="tactical-btn" type="button" style="padding:5px 12px;font-size:11px">
+              ? `<button id="btn-reveal-all" class="tactical-btn result-cad-btn" type="button" style="padding:5px 14px;font-size:11px">
                    一括鑑定
                  </button>`
               : ''
@@ -80,11 +88,11 @@ export class ResultScene {
       <footer class="result-footer">
         <div class="result-total-value" id="result-total-value">推定換金総額: ¥0</div>
         <div class="result-actions">
-          <button id="btn-return-map" class="tactical-btn" type="button">
-            東京マップ選択へ
+          <button id="btn-return-map" class="tactical-btn result-cad-btn" type="button">
+            SELECT DROP ZONE
           </button>
-          <button id="btn-return-base" class="tactical-btn tactical-btn--primary" type="button">
-            拠点メニューへ帰還
+          <button id="btn-return-base" class="tactical-btn tactical-btn--primary result-cad-btn" type="button">
+            RETURN TO OUTPOST
           </button>
         </div>
       </footer>
@@ -156,12 +164,16 @@ export class ResultScene {
             : '';
         return `
           <article class="appraisal-card ${revealed ? '' : 'is-hidden'}" style="border-color:${meta.css}">
+            ${!revealed ? '<div class="appraisal-scanline" aria-hidden="true"></div>' : ''}
             <div class="appraisal-card-top">
-              <span style="color:${meta.css}">● ${meta.shortLabel} / ${meta.label}</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;color:${meta.css}">
+                <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><polygon points="4,0 8,4 4,8 0,4" fill="currentColor"/></svg>
+                ${meta.shortLabel} / ${meta.label}
+              </span>
               ${
                 item.savedViaFulton
-                  ? '<span class="appraisal-fulton-tag">フルトン保護</span>'
-                  : `<span style="color:#94a3b8">${revealed ? CATEGORY_LABELS[item.category] : '鑑定中...'}</span>`
+                  ? '<span class="appraisal-fulton-tag">FULTON</span>'
+                  : `<span style="color:#94a3b8">${revealed ? CATEGORY_LABELS[item.category] : 'SCANNING...'}</span>`
               }
             </div>
             <div class="appraisal-name">

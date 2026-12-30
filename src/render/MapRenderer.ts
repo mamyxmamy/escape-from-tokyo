@@ -1,22 +1,37 @@
-import { Assets, Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Assets, Container, Graphics, Sprite, Text, TilingSprite } from 'pixi.js';
 import type { KabukichoMapData, MapLandmark, MapObstacle } from '../game/KabukichoMap';
+import { getAsphaltTexture, getPlazaTileTexture } from './ProceduralTextures';
 
 export class MapRenderer {
   readonly container = new Container();
   private groundLayer = new Graphics();
+  private asphaltTiling: TilingSprite;
   private staticLayer = new Graphics();
   private backdropContainer = new Container();
   private arcadeOverlay = new Graphics();
   private landmarkLayer = new Graphics();
+  private dynamicPropsLayer = new Graphics();
   private neonGlow = new Graphics();
   private archText: Text;
   private destroyed = false;
+  private riotVans: MapObstacle[];
 
   constructor(private readonly map: KabukichoMapData) {
+    this.riotVans = map.obstacles.filter((o) => o.kind === 'riot_van');
+
+    this.asphaltTiling = new TilingSprite({
+      texture: getAsphaltTexture(),
+      width: map.width,
+      height: map.height,
+    });
+    this.asphaltTiling.alpha = 0.34;
+
     this.container.addChild(this.groundLayer);
     this.container.addChild(this.backdropContainer);
+    this.container.addChild(this.asphaltTiling);
     this.container.addChild(this.staticLayer);
     this.container.addChild(this.landmarkLayer);
+    this.container.addChild(this.dynamicPropsLayer);
     this.container.addChild(this.arcadeOverlay);
     this.container.addChild(this.neonGlow);
 
@@ -79,7 +94,23 @@ export class MapRenderer {
     // Base ground always sits behind backdropContainer
     this.groundLayer.rect(0, 0, this.map.width, this.map.height).fill({ color: baseCol, alpha: 1 });
 
-    // Skip opaque fill over coreCutoutRect so kabukicho_bg.webp remains visible inside central 4K
+    // Subtle stone tile texture inside major central plazas
+    if (theme) {
+      const plazaTex = getPlazaTileTexture();
+      for (let i = 0; i < Math.min(4, theme.plazas.length); i++) {
+        const pl = theme.plazas[i];
+        const ts = new TilingSprite({
+          texture: plazaTex,
+          width: pl.rect.w,
+          height: pl.rect.h,
+        });
+        ts.position.set(pl.rect.x, pl.rect.y);
+        ts.alpha = 0.24;
+        this.container.addChildAt(ts, 2);
+      }
+    }
+
+    // Skip opaque fill over coreCutoutRect so satellite/top-down backdrop remains visible inside central 4K
     const cutout = theme?.coreCutoutRect;
     if (cutout) {
       if (cutout.y > 0) {
@@ -120,9 +151,24 @@ export class MapRenderer {
     }
 
     if (theme) {
+      const rectOverlapsCutout = (r: { x: number; y: number; w: number; h: number }) =>
+        Boolean(
+          cutout &&
+            !(
+              r.x + r.w <= cutout.x ||
+              r.x >= cutout.x + cutout.w ||
+              r.y + r.h <= cutout.y ||
+              r.y >= cutout.y + cutout.h
+            )
+        );
+
       // Standard rectangular roads
       for (const road of theme.roads) {
-        g.rect(road.rect.x, road.rect.y, road.rect.w, road.rect.h).fill({ color: road.color });
+        const roadAlpha = rectOverlapsCutout(road.rect) ? 0.72 : 1;
+        g.rect(road.rect.x, road.rect.y, road.rect.w, road.rect.h).fill({
+          color: road.color,
+          alpha: roadAlpha,
+        });
         const dashCol = road.dashColor ?? 0xe2e8f0;
         if (road.dashedAxis === 'h') {
           const cy = road.rect.y + road.rect.h / 2 - 3;
@@ -140,7 +186,7 @@ export class MapRenderer {
       // Diagonal / polygonal radial roads (Shibuya, Hachioji fan roads, etc.)
       if (theme.polyRoads) {
         for (const pr of theme.polyRoads) {
-          g.poly(pr.points).fill({ color: pr.color });
+          g.poly(pr.points).fill({ color: pr.color, alpha: cutout ? 0.72 : 1 });
           if (pr.centerLine) {
             const { x1, y1, x2, y2, color } = pr.centerLine;
             const total = Math.hypot(x2 - x1, y2 - y1);
@@ -160,7 +206,11 @@ export class MapRenderer {
 
       // Paved plazas
       for (const plaza of theme.plazas) {
-        g.rect(plaza.rect.x, plaza.rect.y, plaza.rect.w, plaza.rect.h).fill({ color: plaza.color });
+        const plazaAlpha = rectOverlapsCutout(plaza.rect) ? 0.72 : 1;
+        g.rect(plaza.rect.x, plaza.rect.y, plaza.rect.w, plaza.rect.h).fill({
+          color: plaza.color,
+          alpha: plazaAlpha,
+        });
         const step = plaza.gridStep ?? 54;
         const gridCol = plaza.gridColor ?? 0x64748b;
         for (let x = plaza.rect.x; x <= plaza.rect.x + plaza.rect.w; x += step) {
@@ -175,13 +225,39 @@ export class MapRenderer {
         }
       }
 
-      // Axis-aligned crosswalks
+      // Axis-aligned crosswalks + Japanese yellow tactile paving strips (点字ブロック)
       for (const cw of theme.crosswalks) {
         for (let i = 0; i < cw.count; i++) {
           if (cw.vertical) {
             g.rect(cw.x, cw.y + i * 28, 54, 16).fill({ color: 0xf1f5f9, alpha: 0.44 });
           } else {
             g.rect(cw.x + i * 28, cw.y, 16, 54).fill({ color: 0xf1f5f9, alpha: 0.44 });
+          }
+        }
+        const span = cw.count * 28;
+        if (cw.vertical) {
+          g.rect(cw.x - 10, cw.y, 5, span).fill({ color: 0xfacc15, alpha: 0.42 });
+          g.rect(cw.x + 59, cw.y, 5, span).fill({ color: 0xfacc15, alpha: 0.42 });
+        } else {
+          g.rect(cw.x, cw.y - 10, span, 5).fill({ color: 0xfacc15, alpha: 0.42 });
+          g.rect(cw.x, cw.y + 59, span, 5).fill({ color: 0xfacc15, alpha: 0.42 });
+        }
+      }
+
+      // Roadside manholes / storm drains along rectangular roads
+      for (const road of theme.roads) {
+        if (road.dashedAxis === 'h') {
+          for (let mx = road.rect.x + 180; mx < road.rect.x + road.rect.w - 180; mx += 440) {
+            const my = road.rect.y + 26;
+            g.circle(mx, my, 9).fill({ color: 0x161b22, alpha: 0.65 });
+            g.circle(mx, my, 9).stroke({ width: 1.3, color: 0x475569, alpha: 0.65 });
+            g.circle(mx, my, 4.5).stroke({ width: 1, color: 0x334155, alpha: 0.5 });
+          }
+        } else if (road.dashedAxis === 'v') {
+          for (let my = road.rect.y + 180; my < road.rect.y + road.rect.h - 180; my += 440) {
+            const mx = road.rect.x + 26;
+            g.circle(mx, my, 9).fill({ color: 0x161b22, alpha: 0.65 });
+            g.circle(mx, my, 9).stroke({ width: 1.3, color: 0x475569, alpha: 0.65 });
           }
         }
       }
@@ -459,32 +535,35 @@ export class MapRenderer {
   }
 
   private drawObstacle(g: Graphics, o: MapObstacle): void {
-    if (o.kind === 'building') {
-      g.rect(o.x + 10, o.y + 12, o.w, o.h).fill({ color: 0x090c12, alpha: 0.48 });
-      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x18202c });
-      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3.5, color: 0x64748b });
-      if (o.w > 56 && o.h > 56) {
-        g.rect(o.x + 14, o.y + 14, o.w - 28, o.h - 28).fill({ color: 0x222d3d });
-        g.rect(o.x + 14, o.y + 14, o.w - 28, o.h - 28).stroke({
-          width: 1,
-          color: 0x475569,
-          alpha: 0.72,
-        });
-        g.rect(o.x + 26, o.y + 26, 28, 22).fill({ color: 0x334155 });
-      }
-      this.addObstacleLabel(o, 0x94a3b8);
-    } else if (o.kind === 'water') {
-      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x0b2638 });
-      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3.2, color: 0x475569 });
-      g.rect(o.x + 6, o.y + 6, Math.max(0, o.w - 12), Math.max(0, o.h - 12)).stroke({
-        width: 1.4,
-        color: 0x38bdf8,
-        alpha: 0.28,
+    if (o.kind === 'building' || o.kind === 'red_brick' || o.kind === 'shrine') {
+      // Ground ambient-occlusion foundation footprint (extruded walls & roof drawn by Building25DRenderer)
+      g.rect(o.x - 6, o.y - 6, o.w + 12, o.h + 12).fill({ color: 0x04070c, alpha: 0.36 });
+      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x0f151e });
+      g.rect(o.x, o.y, o.w, o.h).stroke({
+        width: 2.2,
+        color: o.kind === 'red_brick' ? 0xd97706 : o.kind === 'shrine' ? 0xef4444 : 0x475569,
+        alpha: 0.72,
       });
-      for (let wy = o.y + 26; wy < o.y + o.h - 18; wy += 36) {
-        g.moveTo(o.x + 18, wy)
-          .lineTo(o.x + o.w - 18, wy)
-          .stroke({ width: 1.2, color: 0x38bdf8, alpha: 0.16 });
+      // Glowing street-side vending machine tucked along south curb of select buildings
+      if (o.kind === 'building' && o.w >= 180 && ((Math.round(o.x + o.y) / 10) | 0) % 3 === 0) {
+        const vx = o.x + Math.min(o.w - 38, 42);
+        const vy = o.y + o.h;
+        g.rect(vx, vy, 22, 9).fill({ color: 0x1e293b });
+        g.rect(vx + 2, vy + 2, 8, 5).fill({ color: 0xe0f2fe, alpha: 0.92 });
+        g.rect(vx + 12, vy + 2, 8, 5).fill({ color: 0xf87171, alpha: 0.9 });
+      }
+    } else if (o.kind === 'water') {
+      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x092233 });
+      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3.4, color: 0x475569 });
+      g.rect(o.x + 6, o.y + 6, Math.max(0, o.w - 12), Math.max(0, o.h - 12)).stroke({
+        width: 1.5,
+        color: 0x38bdf8,
+        alpha: 0.34,
+      });
+      for (let wy = o.y + 22; wy < o.y + o.h - 16; wy += 32) {
+        g.moveTo(o.x + 16, wy)
+          .lineTo(o.x + o.w - 16, wy)
+          .stroke({ width: 1.4, color: 0x38bdf8, alpha: 0.22 });
       }
       this.addObstacleLabel(o, 0x7dd3fc);
     } else if (o.kind === 'rail_viaduct') {
@@ -492,7 +571,6 @@ export class MapRenderer {
       g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x1b2029 });
       g.rect(o.x, o.y, o.w, o.h).stroke({ width: 3, color: 0x64748b });
       if (o.w >= o.h) {
-        // E-W tracks
         for (let tx = o.x + 16; tx < o.x + o.w - 12; tx += 22) {
           g.rect(tx, o.y + 16, 4, o.h - 32).fill({ color: 0x475569, alpha: 0.72 });
         }
@@ -502,7 +580,6 @@ export class MapRenderer {
             .stroke({ width: 2, color: 0xcbd5e1, alpha: 0.75 });
         }
       } else {
-        // N-S tracks
         for (let ty = o.y + 16; ty < o.y + o.h - 12; ty += 22) {
           g.rect(o.x + 16, ty, o.w - 32, 4).fill({ color: 0x475569, alpha: 0.72 });
         }
@@ -513,68 +590,43 @@ export class MapRenderer {
         }
       }
       this.addObstacleLabel(o, 0xe2e8f0);
-    } else if (o.kind === 'red_brick') {
-      g.rect(o.x + 10, o.y + 12, o.w, o.h).fill({ color: 0x090c12, alpha: 0.52 });
-      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x4c1d1f });
-      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 4, color: 0xd97706 });
-      if (o.w > 64 && o.h > 64) {
-        g.rect(o.x + 14, o.y + 14, o.w - 28, o.h - 28).fill({ color: 0x293241 });
-        g.rect(o.x + 14, o.y + 14, o.w - 28, o.h - 28).stroke({
-          width: 2,
-          color: 0xfde68a,
-          alpha: 0.5,
-        });
-        const domeR = Math.min(o.w, o.h) * 0.28;
-        g.circle(o.x + o.w / 2, o.y + o.h / 2, domeR).stroke({
-          width: 2.2,
-          color: 0xd97706,
-          alpha: 0.78,
-        });
-      }
-      this.addObstacleLabel(o, 0xfde68a);
     } else if (o.kind === 'cylinder_tower') {
       const cx = o.x + o.w / 2;
       const cy = o.y + o.h / 2;
       const rad = Math.min(o.w, o.h) / 2;
-      g.circle(cx + 8, cy + 10, rad).fill({ color: 0x06090e, alpha: 0.55 });
-      g.circle(cx, cy, rad).fill({ color: 0x1e293b });
-      g.circle(cx, cy, rad).stroke({ width: 4, color: 0xf43f5e, alpha: 0.9 });
-      g.circle(cx, cy, rad * 0.74).fill({ color: 0x2a374a });
-      g.circle(cx, cy, rad * 0.74).stroke({ width: 2, color: 0x38bdf8, alpha: 0.8 });
-      g.circle(cx, cy, rad * 0.36).stroke({ width: 1.5, color: 0xfde047, alpha: 0.65 });
-      this.addObstacleLabel(o, 0xfef3c7);
-    } else if (o.kind === 'shrine') {
-      g.rect(o.x + 10, o.y + 12, o.w, o.h).fill({ color: 0x06090e, alpha: 0.55 });
-      g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x2a1414 });
-      g.rect(o.x, o.y, o.w, o.h).stroke({ width: 4, color: 0xef4444 });
-      g.rect(o.x + 14, o.y + 14, Math.max(0, o.w - 28), Math.max(0, o.h - 28)).fill({
-        color: 0x3f1d1d,
-      });
-      g.moveTo(o.x + 18, o.y + o.h / 2)
-        .lineTo(o.x + o.w - 18, o.y + o.h / 2)
-        .stroke({ width: 4, color: 0xfbbf24, alpha: 0.9 });
-      this.addObstacleLabel(o, 0xfde68a);
+      g.circle(cx, cy, rad + 6).fill({ color: 0x04070c, alpha: 0.38 });
+      g.circle(cx, cy, rad).fill({ color: 0x101722 });
+      g.circle(cx, cy, rad).stroke({ width: 2.5, color: 0xf43f5e, alpha: 0.72 });
     } else if (o.kind === 'wall') {
       g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x141b26 });
       g.rect(o.x, o.y, o.w, o.h).stroke({ width: 2.5, color: 0x64748b });
     } else if (o.kind === 'riot_van') {
-      g.roundRect(o.x + 4, o.y + 6, o.w, o.h, 6).fill({ color: 0x06090e, alpha: 0.5 });
-      g.roundRect(o.x, o.y, o.w, o.h, 6).fill({ color: 0x263957 });
-      g.roundRect(o.x, o.y, o.w, o.h, 6).stroke({ width: 2, color: 0x93c5fd, alpha: 0.85 });
+      g.roundRect(o.x + 4, o.y + 6, o.w, o.h, 6).fill({ color: 0x06090e, alpha: 0.56 });
+      g.roundRect(o.x, o.y, o.w, o.h, 6).fill({ color: 0x1e314e });
+      g.roundRect(o.x, o.y, o.w, o.h, 6).stroke({ width: 2, color: 0x93c5fd, alpha: 0.88 });
       if (o.w > o.h) {
-        g.rect(o.x + 14, o.y + 11, o.w - 28, o.h - 22).fill({ color: 0x314a70 });
-        g.rect(o.x + o.w * 0.46, o.y + 8, 10, o.h - 16).fill({ color: 0xef4444 });
-        g.rect(o.x + o.w * 0.52, o.y + 8, 10, o.h - 16).fill({ color: 0x3b82f6 });
+        g.rect(o.x + 14, o.y + 11, o.w - 28, o.h - 22).fill({ color: 0x2b4366 });
+        g.rect(o.x + 6, o.y + 8, 8, o.h - 16).fill({ color: 0x0f172a }); // windshield
+        g.rect(o.x + o.w - 8, o.y + 10, 4, 8).fill({ color: 0xfef3c7 }); // headlights
+        g.rect(o.x + o.w - 8, o.y + o.h - 18, 4, 8).fill({ color: 0xfef3c7 });
+        g.rect(o.x + o.w * 0.45, o.y + 6, 16, o.h - 12).fill({ color: 0x0b1017 }); // roof lightbar mount
       } else {
-        g.rect(o.x + 11, o.y + 14, o.w - 22, o.h - 28).fill({ color: 0x314a70 });
-        g.rect(o.x + 8, o.y + o.h * 0.46, o.w - 16, 10).fill({ color: 0xef4444 });
-        g.rect(o.x + 8, o.y + o.h * 0.52, o.w - 16, 10).fill({ color: 0x3b82f6 });
+        g.rect(o.x + 11, o.y + 14, o.w - 22, o.h - 28).fill({ color: 0x2b4366 });
+        g.rect(o.x + 8, o.y + 6, o.w - 16, 8).fill({ color: 0x0f172a });
+        g.rect(o.x + 10, o.y + o.h - 8, 8, 4).fill({ color: 0xfef3c7 });
+        g.rect(o.x + o.w - 18, o.y + o.h - 8, 8, 4).fill({ color: 0xfef3c7 });
+        g.rect(o.x + 6, o.y + o.h * 0.45, o.w - 12, 16).fill({ color: 0x0b1017 });
       }
     } else if (o.kind === 'car') {
-      g.roundRect(o.x + 4, o.y + 5, o.w, o.h, 8).fill({ color: 0x06090e, alpha: 0.48 });
-      g.roundRect(o.x, o.y, o.w, o.h, 8).fill({ color: 0x3f4a59 });
-      g.roundRect(o.x, o.y, o.w, o.h, 8).stroke({ width: 1.5, color: 0x7a889c });
-      g.roundRect(o.x + 16, o.y + 9, o.w - 32, o.h - 18, 4).fill({ color: 0x1e2631 });
+      g.roundRect(o.x + 4, o.y + 5, o.w, o.h, 8).fill({ color: 0x06090e, alpha: 0.52 });
+      g.roundRect(o.x, o.y, o.w, o.h, 8).fill({ color: 0x3a4657 });
+      g.roundRect(o.x, o.y, o.w, o.h, 8).stroke({ width: 1.5, color: 0x7c8b9e });
+      g.roundRect(o.x + 16, o.y + 8, o.w - 32, o.h - 16, 4).fill({ color: 0x161f2b }); // cabin glass
+      g.roundRect(o.x + 28, o.y + 11, o.w - 56, o.h - 22, 3).fill({ color: 0x475569 }); // roof panel
+      g.rect(o.x + o.w - 5, o.y + 7, 4, 8).fill({ color: 0xfef08a, alpha: 0.78 });
+      g.rect(o.x + o.w - 5, o.y + o.h - 15, 4, 8).fill({ color: 0xfef08a, alpha: 0.78 });
+      g.rect(o.x + 1, o.y + 8, 3, 7).fill({ color: 0xef4444, alpha: 0.85 });
+      g.rect(o.x + 1, o.y + o.h - 15, 3, 7).fill({ color: 0xef4444, alpha: 0.85 });
     } else if (o.kind === 'barricade') {
       g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x4d371a });
       for (let bx = o.x; bx < o.x + o.w; bx += 22) {
@@ -604,7 +656,7 @@ export class MapRenderer {
     this.container.addChild(t);
   }
 
-  update(time: number): void {
+  update(time: number, camLeft = 0, camTop = 0, viewW = 1280, viewH = 720): void {
     const a = this.map.neonArch;
     const theme = this.map.visualTheme;
     const archFill = theme?.archColor ?? 0x991b1b;
@@ -618,6 +670,36 @@ export class MapRenderer {
       .roundRect(a.x, a.y, a.w, a.h, 3)
       .stroke({ width: 3.5, color: archStroke, alpha: flicker });
     this.archText.alpha = flicker;
+
+    // Animated red/blue rotating strobe bars on visible riot police vans
+    const dp = this.dynamicPropsLayer;
+    dp.clear();
+    const camRight = camLeft + viewW;
+    const camBottom = camTop + viewH;
+    const strobe = Math.sin(time * 11) > 0;
+    for (const v of this.riotVans) {
+      if (
+        v.x + v.w + 140 < camLeft ||
+        v.x - 140 > camRight ||
+        v.y + v.h + 140 < camTop ||
+        v.y - 140 > camBottom
+      ) {
+        continue;
+      }
+      const cx = v.x + v.w / 2;
+      const cy = v.y + v.h / 2;
+      if (v.w > v.h) {
+        dp.circle(cx - 5, cy - 10, strobe ? 18 : 6).fill({ color: 0xef4444, alpha: strobe ? 0.34 : 0.14 });
+        dp.circle(cx + 5, cy + 10, !strobe ? 18 : 6).fill({ color: 0x3b82f6, alpha: !strobe ? 0.34 : 0.14 });
+        dp.circle(cx, cy - 10, 4.5).fill({ color: strobe ? 0xff4d4d : 0x7f1d1d });
+        dp.circle(cx, cy + 10, 4.5).fill({ color: !strobe ? 0x60a5fa : 0x1e3a8a });
+      } else {
+        dp.circle(cx - 10, cy - 5, strobe ? 18 : 6).fill({ color: 0xef4444, alpha: strobe ? 0.34 : 0.14 });
+        dp.circle(cx + 10, cy + 5, !strobe ? 18 : 6).fill({ color: 0x3b82f6, alpha: !strobe ? 0.34 : 0.14 });
+        dp.circle(cx - 10, cy, 4.5).fill({ color: strobe ? 0xff4d4d : 0x7f1d1d });
+        dp.circle(cx + 10, cy, 4.5).fill({ color: !strobe ? 0x60a5fa : 0x1e3a8a });
+      }
+    }
   }
 
   destroy(): void {

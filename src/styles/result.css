@@ -1,7 +1,10 @@
 .result-scene {
-  background:
-    radial-gradient(ellipse at 50% 15%, rgba(28, 36, 48, 0.55), transparent 65%),
-    #070a0f;
+  background-color: #06090d;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 10%, rgba(249, 115, 22, 0.08), transparent 60%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
   display: flex;
   flex-direction: column;
   padding: 28px 40px;
@@ -13,7 +16,7 @@
   align-items: flex-end;
   justify-content: space-between;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
 }
 
 .result-kicker {
@@ -33,7 +36,7 @@
 
 .result-title {
   font-family: var(--font-display);
-  font-size: 36px;
+  font-size: 34px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #f8fafc;
@@ -41,21 +44,23 @@
 
 .result-stats-row {
   display: flex;
-  gap: 18px;
+  gap: 12px;
 }
 
 .result-stat-box {
   padding: 8px 16px;
-  background: rgba(13, 19, 27, 0.9);
-  border: 1px solid var(--border-subtle);
-  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(13, 19, 27, 0.94), rgba(8, 12, 18, 0.92));
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-left: 2px solid rgba(249, 115, 22, 0.65);
   text-align: right;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
 }
 
 .result-stat-label {
-  font-size: 10px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
   color: var(--text-muted);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
 }
 
 .result-stat-value {
@@ -65,13 +70,27 @@
   color: #f8fafc;
 }
 
+.result-stat-sub {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: #94a3b8;
+  letter-spacing: 0.08em;
+}
+
 .result-loss-banner {
   padding: 10px 16px;
-  background: rgba(54, 14, 14, 0.85);
-  border: 1px solid rgba(239, 68, 68, 0.6);
-  border-radius: 3px;
+  background: rgba(54, 14, 14, 0.88);
+  border: 1px solid rgba(239, 68, 68, 0.58);
+  border-left: 3px solid #ef4444;
   font-size: 12px;
   color: #fecaca;
+}
+
+.result-loss-banner--ok {
+  background: rgba(8, 38, 28, 0.88);
+  border-color: rgba(16, 185, 129, 0.6);
+  border-left-color: #10b981;
+  color: #a7f3d0;
 }
 
 .result-main {
@@ -89,9 +108,10 @@
 }
 
 .result-section-title {
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   color: #e2e8f0;
 }
 
@@ -107,35 +127,61 @@
 
 .appraisal-card {
   position: relative;
+  overflow: hidden;
   padding: 12px 14px;
-  background: rgba(14, 20, 28, 0.92);
+  background: linear-gradient(180deg, rgba(14, 20, 29, 0.94), rgba(9, 13, 19, 0.94));
   border: 1px solid rgba(148, 163, 184, 0.3);
-  border-radius: 4px;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
   transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
 .appraisal-card.is-hidden {
-  opacity: 0.55;
+  opacity: 0.62;
   border-style: dashed;
+}
+
+.appraisal-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #38bdf8, #ffffff, #38bdf8, transparent);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+  animation: scan-sweep 1.25s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes scan-sweep {
+  0% {
+    top: 0%;
+  }
+  50% {
+    top: 96%;
+  }
+  100% {
+    top: 0%;
+  }
 }
 
 .appraisal-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
   font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 .appraisal-fulton-tag {
   padding: 1px 6px;
-  border-radius: 2px;
-  background: rgba(245, 158, 11, 0.25);
-  border: 1px solid rgba(245, 158, 11, 0.6);
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(245, 158, 11, 0.72);
   color: #fde68a;
+  font-family: var(--font-mono);
   font-size: 9px;
 }
 
@@ -203,7 +249,6 @@
   color: var(--text-secondary);
   background: rgba(13, 18, 25, 0.72);
   border: 1px dashed var(--border-subtle);
-  border-radius: 4px;
 }
 
 .result-footer {
@@ -211,16 +256,23 @@
   align-items: center;
   justify-content: space-between;
   padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid rgba(148, 163, 184, 0.28);
 }
 
 .result-total-value {
   font-family: var(--font-mono);
   font-size: 16px;
   color: #fde68a;
+  letter-spacing: 0.06em;
 }
 
 .result-actions {
   display: flex;
   gap: 14px;
+}
+
+.result-cad-btn {
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
 }

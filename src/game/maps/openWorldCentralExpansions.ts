@@ -297,6 +297,16 @@ export function expandShibuyaOpenWorld(map: KabukichoMapData): KabukichoMapData 
   const add = createOuterAdder(map, 'shibuya_ow');
   map.landmarks ??= [];
 
+  // Mount shibuya_bg.webp precisely inside the central 4000x4000 Scramble core
+  map.backdrop = {
+    url: './assets/shibuya_bg.webp',
+    rect: { x: 2000, y: 2000, w: 4000, h: 4000 },
+    alpha: 0.46,
+  };
+  if (map.visualTheme) {
+    map.visualTheme.coreCutoutRect = { x: 2000, y: 2000, w: 4000, h: 4000 };
+  }
+
   // Extend JR Yamanote viaduct N & S with 4 outer underpasses
   add(4320, 48, 220, 472, 'rail_viaduct', true, 'JR原宿方面高架');
   add(4320, 840, 220, 540, 'rail_viaduct', true, 'JR山手線（岸町）');
@@ -457,6 +467,16 @@ export function expandTokyoOpenWorld(map: KabukichoMapData): KabukichoMapData {
   const add = createOuterAdder(map, 'tokyo_ow');
   map.landmarks ??= [];
 
+  // Mount tokyo_bg.webp precisely inside the central 4000x4000 Marunouchi/Yaesu core
+  map.backdrop = {
+    url: './assets/tokyo_bg.webp',
+    rect: { x: 2000, y: 2000, w: 4000, h: 4000 },
+    alpha: 0.46,
+  };
+  if (map.visualTheme) {
+    map.visualTheme.coreCutoutRect = { x: 2000, y: 2000, w: 4000, h: 4000 };
+  }
+
   // Extend Shinkansen/JR viaduct N & S
   add(4210, 48, 220, 452, 'rail_viaduct', true, 'JR神田方面高架');
   add(4210, 820, 220, 600, 'rail_viaduct', true, '新幹線・神田南');
@@ -613,6 +633,16 @@ export function expandTokyoOpenWorld(map: KabukichoMapData): KabukichoMapData {
 export function expandGinzaOpenWorld(map: KabukichoMapData): KabukichoMapData {
   const add = createOuterAdder(map, 'ginza_ow');
   map.landmarks ??= [];
+
+  // Mount ginza_bg.webp precisely inside the central 4000x4000 Ginza 4-chome core
+  map.backdrop = {
+    url: './assets/ginza_bg.webp',
+    rect: { x: 2000, y: 2000, w: 4000, h: 4000 },
+    alpha: 0.46,
+  };
+  if (map.visualTheme) {
+    map.visualTheme.coreCutoutRect = { x: 2000, y: 2000, w: 4000, h: 4000 };
+  }
 
   // Extend Yurakucho red-brick viaduct N & S
   add(2280, 48, 220, 492, 'red_brick', true, '東京寄り赤レンガ高架');

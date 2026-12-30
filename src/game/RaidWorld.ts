@@ -9,6 +9,7 @@ import {
   GRENADE_SPEED,
   RADIO_PING_META,
   TIER_META,
+  ZOMBIE_STATS,
 } from '../shared/constants';
 import { appraiseLoot } from '../shared/lootTables';
 import type {
@@ -34,6 +35,8 @@ import { castSingleRay } from './RaycastVisibility';
 import { ZombieSystem, type ZombieEntity } from './ZombieSystem';
 import type { InputSnapshot } from '../core/InputManager';
 
+export type TracerKind = 'normal' | 'incendiary' | 'cryo' | 'ap' | 'ricochet' | 'explosive';
+
 export interface BulletEntity {
   x: number;
   y: number;
@@ -47,6 +50,7 @@ export interface BulletEntity {
   pierceLeft: number;
   bouncesLeft: number;
   isExplosiveMicro: boolean;
+  tracerKind: TracerKind;
   hitIds: Set<string>;
 }
 
@@ -90,6 +94,31 @@ export interface SparkParticle {
   size: number;
 }
 
+export type GroundDecalKind = 'blood' | 'corpse' | 'scorch' | 'debris' | 'spent_mag';
+
+export interface GroundDecal {
+  kind: GroundDecalKind;
+  x: number;
+  y: number;
+  rot: number;
+  scale: number;
+  color: number;
+  alpha: number;
+}
+
+export interface SmokePuff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  growRate: number;
+  color: number;
+  alpha: number;
+  age: number;
+  maxAge: number;
+}
+
 export interface RadioPingEffect {
   type: RadioPingType;
   x: number;
@@ -106,6 +135,9 @@ export interface FloatingText {
   age: number;
   maxAge: number;
 }
+
+const MAX_DECALS = 220;
+const MAX_SMOKE = 75;
 
 export class RaidWorld {
   readonly area: AreaDefinition;
@@ -134,6 +166,8 @@ export class RaidWorld {
   explosions: ExplosionEffect[] = [];
   casings: ShellCasing[] = [];
   sparks: SparkParticle[] = [];
+  decals: GroundDecal[] = [];
+  smokePuffs: SmokePuff[] = [];
   pings: RadioPingEffect[] = [];
   floatingTexts: FloatingText[] = [];
 
@@ -363,7 +397,79 @@ export class RaidWorld {
     return this.buffs.hasScavengerLuck() ? 0.35 : 0;
   }
 
+  private addDecal(
+    kind: GroundDecalKind,
+    x: number,
+    y: number,
+    rot: number,
+    scale: number,
+    color: number,
+    alpha = 0.85
+  ): void {
+    this.decals.push({ kind, x, y, rot, scale, color, alpha });
+    if (this.decals.length > MAX_DECALS) {
+      this.decals.splice(0, this.decals.length - MAX_DECALS);
+    }
+  }
+
+  private spawnSmoke(
+    x: number,
+    y: number,
+    count: number,
+    color = 0x94a3b8,
+    baseRadius = 6,
+    speed = 28,
+    maxAge = 0.9,
+    alpha = 0.28
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = speed * (0.35 + Math.random() * 0.95);
+      this.smokePuffs.push({
+        x: x + (Math.random() - 0.5) * 8,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        radius: baseRadius * (0.75 + Math.random() * 0.55),
+        growRate: baseRadius * 2.1,
+        color,
+        alpha,
+        age: 0,
+        maxAge: maxAge * (0.75 + Math.random() * 0.5),
+      });
+    }
+    if (this.smokePuffs.length > MAX_SMOKE) {
+      this.smokePuffs.splice(0, this.smokePuffs.length - MAX_SMOKE);
+    }
+  }
+
+  private dropSpentMag(): void {
+    const p = this.player.state;
+    const dropAngle = p.aimAngle + Math.PI * 0.65 + (Math.random() - 0.5) * 0.5;
+    this.addDecal(
+      'spent_mag',
+      p.pos.x + Math.cos(dropAngle) * 14,
+      p.pos.y + Math.sin(dropAngle) * 14,
+      Math.random() * Math.PI,
+      1,
+      0x475569,
+      0.92
+    );
+  }
+
   private handleZombieKilled(z: ZombieEntity, allowShrapnel: boolean): void {
+    const st = ZOMBIE_STATS[z.type];
+    const scale = z.radius / 12;
+    this.addDecal('corpse', z.pos.x, z.pos.y, z.facing, scale, st.color, 0.88);
+    this.addDecal(
+      'blood',
+      z.pos.x + Math.cos(z.facing + Math.PI) * 6,
+      z.pos.y + Math.sin(z.facing + Math.PI) * 6,
+      Math.random() * Math.PI * 2,
+      scale * (0.95 + Math.random() * 0.35),
+      0x6b121c,
+      0.86
+    );
     if (z.type === 'elite') {
       this.loot.spawnEliteDrop(z.pos.x, z.pos.y);
       this.showAnnouncement('エリート変異体撃破！高ティア未鑑定品ドロップ！', 'extract', 3.5);
@@ -373,6 +479,7 @@ export class RaidWorld {
     }
     if (allowShrapnel && this.buffs.hasShrapnelKill()) {
       this.spawnSparks(z.pos.x, z.pos.y, 0xfbbf24, 8);
+      this.spawnSmoke(z.pos.x, z.pos.y, 4, 0x334155, 8, 42, 0.85, 0.34);
       this.explosions.push({
         x: z.pos.x,
         y: z.pos.y,
@@ -408,12 +515,23 @@ export class RaidWorld {
       maxAge: 0.3,
       color: 0xfb923c,
     });
+    this.addDecal('scorch', x, y, Math.random() * Math.PI * 2, 0.85, 0x05070a, 0.86);
+    this.spawnSmoke(x, y, 5, 0x334155, 9, 44, 1.05, 0.34);
     this.spawnSparks(x, y, 0xfde047, 10);
 
     const scav = this.getScavengerChance();
     for (const c of this.loot.crates) {
       if (!c.broken && Math.hypot(c.x - x, c.y - y) <= blastR) {
         this.loot.breakCrate(c, scav);
+        this.addDecal(
+          'debris',
+          c.x,
+          c.y,
+          Math.random() * Math.PI * 2,
+          c.kind === 'military' ? 1.15 : 1,
+          c.kind === 'military' ? 0x385747 : 0x9a6b3e,
+          0.9
+        );
         soundManager.playCrateBreak();
       }
     }
@@ -658,6 +776,7 @@ export class RaidWorld {
       if (!this.pausedForBag) {
         if (input.reloadQueued && this.player.startReload(this.buffs)) {
           soundManager.playReload();
+          this.dropSpentMag();
           this.floatingTexts.push({
             text: 'RELOAD...',
             x: this.player.state.pos.x,
@@ -677,7 +796,23 @@ export class RaidWorld {
               this.player.state.pos.y,
               520 * this.buffs.getGunshotNoiseMultiplier()
             );
+            const hasInc = this.buffs.hasIncendiary();
+            const hasCryo = this.buffs.hasCryo();
+            const hasAp = this.buffs.hasArmorPiercing();
+            const muzzlePos = this.player.getMuzzleWorldPos();
+            this.spawnSmoke(muzzlePos.x, muzzlePos.y, 1, 0xcbd5e1, 4.2, 22, 0.42, 0.16);
             for (const b of res.spawnBullets) {
+              const tracerKind: TracerKind = b.isExplosiveMicro
+                ? 'explosive'
+                : hasInc
+                  ? 'incendiary'
+                  : hasCryo
+                    ? 'cryo'
+                    : hasAp
+                      ? 'ap'
+                      : b.bouncesLeft > 0
+                        ? 'ricochet'
+                        : 'normal';
               this.bullets.push({
                 x: b.x,
                 y: b.y,
@@ -691,6 +826,7 @@ export class RaidWorld {
                 pierceLeft: b.pierce,
                 bouncesLeft: b.bouncesLeft,
                 isExplosiveMicro: b.isExplosiveMicro,
+                tracerKind,
                 hitIds: new Set(),
               });
             }
@@ -710,6 +846,7 @@ export class RaidWorld {
           }
           if (res.startedAutoReload) {
             soundManager.playReload();
+            this.dropSpentMag();
           }
         }
         if (input.fireSubQueued && this.player.tryFireSubWeapon()) {
@@ -778,6 +915,11 @@ export class RaidWorld {
     );
     if (zEvents.killedByBurn > 0 && this.buffs.hasVampiric() && !this.player.state.downed) {
       this.player.heal(zEvents.killedByBurn * 3);
+    }
+    for (const kp of zEvents.killedPositions) {
+      const st = ZOMBIE_STATS[kp.type];
+      this.addDecal('corpse', kp.x, kp.y, kp.facing, st.radius / 12, st.color, 0.86);
+      this.addDecal('scorch', kp.x, kp.y, kp.facing, 0.48, 0x05070a, 0.52);
     }
     for (const ePos of zEvents.killedElites) {
       this.loot.spawnEliteDrop(ePos.x, ePos.y);
@@ -915,6 +1057,7 @@ export class RaidWorld {
         if (o.kind === 'water') continue;
         if (pointInRect({ x: b.x, y: b.y }, o)) {
           this.spawnSparks(b.x, b.y, b.bouncesLeft > 0 ? 0x38bdf8 : 0xfbbf24, 4);
+          this.spawnSmoke(b.x, b.y, 1, 0x94a3b8, 3.8, 18, 0.35, 0.16);
           if (b.bouncesLeft > 0) {
             b.bouncesLeft -= 1;
             const prevInX = b.prevX >= o.x && b.prevX <= o.x + o.w;
@@ -952,6 +1095,16 @@ export class RaidWorld {
         if (Math.hypot(b.x - c.x, b.y - c.y) <= c.size * 0.68) {
           this.loot.breakCrate(c, scav);
           soundManager.playCrateBreak();
+          this.addDecal(
+            'debris',
+            c.x,
+            c.y,
+            Math.random() * Math.PI * 2,
+            c.kind === 'military' ? 1.15 : 1,
+            c.kind === 'military' ? 0x385747 : 0x9a6b3e,
+            0.9
+          );
+          this.spawnSmoke(c.x, c.y, 2, c.kind === 'syringe' ? 0x7dd3fc : 0xd6d3d1, 5.5, 24, 0.55, 0.22);
           this.spawnSparks(c.x, c.y, c.kind === 'military' ? 0x60a5fa : 0xd97706, 9);
           brokeCrate = true;
           break;
@@ -998,6 +1151,16 @@ export class RaidWorld {
             });
           } else {
             this.spawnSparks(b.x, b.y, isCrit ? 0xfde047 : 0xef4444, isCrit ? 7 : 5);
+            const bAng = Math.atan2(b.vy, b.vx);
+            this.addDecal(
+              'blood',
+              z.pos.x + Math.cos(bAng) * 10,
+              z.pos.y + Math.sin(bAng) * 10,
+              bAng,
+              isCrit ? 1.25 : 0.85,
+              0x7f1d1d,
+              0.78
+            );
             if (isCrit) {
               this.floatingTexts.push({
                 text: 'CRIT!',
@@ -1095,6 +1258,9 @@ export class RaidWorld {
       maxAge: isMini ? 0.34 : 0.45,
       color: isMini ? 0xfb923c : 0xf97316,
     });
+    this.addDecal('scorch', x, y, Math.random() * Math.PI * 2, isMini ? 0.95 : 1.35, 0x05070a, 0.9);
+    this.spawnSmoke(x, y, isMini ? 6 : 11, 0x1e293b, isMini ? 10 : 14, isMini ? 48 : 65, 1.35, 0.4);
+    this.spawnSmoke(x, y, isMini ? 3 : 5, 0x9a3412, isMini ? 7 : 10, 32, 0.72, 0.32);
     this.spawnSparks(x, y, 0xfbbf24, isMini ? 10 : 18);
 
     // Cluster grenade spawns 3 mini grenades around impact
@@ -1118,6 +1284,15 @@ export class RaidWorld {
     for (const c of this.loot.crates) {
       if (!c.broken && Math.hypot(c.x - x, c.y - y) <= blastR) {
         this.loot.breakCrate(c, scav);
+        this.addDecal(
+          'debris',
+          c.x,
+          c.y,
+          Math.random() * Math.PI * 2,
+          c.kind === 'military' ? 1.15 : 1,
+          c.kind === 'military' ? 0x385747 : 0x9a6b3e,
+          0.9
+        );
         soundManager.playCrateBreak();
       }
     }
@@ -1158,6 +1333,15 @@ export class RaidWorld {
     for (let i = this.explosions.length - 1; i >= 0; i--) {
       this.explosions[i].age += dt;
       if (this.explosions[i].age >= this.explosions[i].maxAge) this.explosions.splice(i, 1);
+    }
+    for (let i = this.smokePuffs.length - 1; i >= 0; i--) {
+      const sm = this.smokePuffs[i];
+      sm.age += dt;
+      sm.x += sm.vx * dt;
+      sm.y += sm.vy * dt;
+      sm.vx *= Math.pow(0.28, dt);
+      sm.vy *= Math.pow(0.28, dt);
+      if (sm.age >= sm.maxAge) this.smokePuffs.splice(i, 1);
     }
     for (let i = this.casings.length - 1; i >= 0; i--) {
       const c = this.casings[i];

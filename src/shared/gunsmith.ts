@@ -138,6 +138,14 @@ export function computeLoadoutStats(profile: PlayerProfile): WeaponComputedStats
   let grenadeBlastRadius = GRENADE_BLAST_RADIUS;
   let grenadeDamage = GRENADE_DAMAGE;
 
+  const equippedVisuals = {
+    muzzleTier: 0,
+    sightTier: 0,
+    magazineTier: 0,
+    lightTier: 0,
+    subweaponTier: 0,
+  };
+
   for (const slot of WEAPON_MOD_SLOTS) {
     const uid = profile.equippedMods[slot];
     if (!uid) continue;
@@ -146,23 +154,28 @@ export function computeLoadoutStats(profile: PlayerProfile): WeaponComputedStats
     const r = TIER_META[item.tier].rank + 1;
     switch (slot) {
       case 'muzzle':
+        equippedVisuals.muzzleTier = r;
         damage *= 1 + 0.07 * r;
         bulletSpeed *= 1 + 0.07 * r;
         if (r >= 4) pierceBonus += 1;
         break;
       case 'sight':
+        equippedVisuals.sightTier = r;
         bulletRange *= 1 + 0.07 * r;
         fireIntervalSec /= 1 + 0.045 * r;
         break;
       case 'magazine':
+        equippedVisuals.magazineTier = r;
         magazineSize += [12, 20, 35, 50, 65][r - 1] ?? 12;
         reloadTimeSec *= 1 - 0.045 * r;
         break;
       case 'light':
+        equippedVisuals.lightTier = r;
         lightRange *= 1 + 0.075 * r;
         lightHalfAngle *= 1 + 0.05 * r;
         break;
       case 'subweapon':
+        equippedVisuals.subweaponTier = r;
         initialSubAmmo += r >= 4 ? 2 : 1;
         grenadeBlastRadius *= 1 + 0.05 * r;
         grenadeDamage *= 1 + 0.07 * r;
@@ -242,6 +255,7 @@ export function computeLoadoutStats(profile: PlayerProfile): WeaponComputedStats
     grenadeDamage: Math.round(grenadeDamage),
     safetyPocketCapacity: VEST_CATALOG[profile.equippedVest].pocketSlots,
     sellBonusMultiplier,
+    equippedVisuals,
   };
 }
 

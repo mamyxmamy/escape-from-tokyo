@@ -18,6 +18,16 @@ export function expandKichijojiOpenWorld(map: KabukichoMapData): KabukichoMapDat
   const add = createOuterAdder(map, 'kichijoji_ow');
   map.landmarks ??= [];
 
+  // Mount kichijoji_bg.webp precisely inside the central 4000x4000 Sunroad core
+  map.backdrop = {
+    url: './assets/kichijoji_bg.webp',
+    rect: { x: 2000, y: 2000, w: 4000, h: 4000 },
+    alpha: 0.46,
+  };
+  if (map.visualTheme) {
+    map.visualTheme.coreCutoutRect = { x: 2000, y: 2000, w: 4000, h: 4000 };
+  }
+
   // Extend JR Chuo / Inokashira viaduct W & E across 8000px
   // Outer underpasses: 三鷹寄りガード (x=1120..1400), 西荻窪寄りガード (x=6540..6820)
   add(48, 4060, 1072, 210, 'rail_viaduct', true, 'JR中央線高架（三鷹側）');
@@ -167,6 +177,16 @@ export function expandChofuOpenWorld(map: KabukichoMapData): KabukichoMapData {
   const add = createOuterAdder(map, 'chofu_ow');
   map.landmarks ??= [];
 
+  // Mount chofu_bg.webp precisely inside the central 4000x4000 Chofu core
+  map.backdrop = {
+    url: './assets/chofu_bg.webp',
+    rect: { x: 2000, y: 2000, w: 4000, h: 4000 },
+    alpha: 0.46,
+  };
+  if (map.visualTheme) {
+    map.visualTheme.coreCutoutRect = { x: 2000, y: 2000, w: 4000, h: 4000 };
+  }
+
   // NORTH: GeGeGe Forest, UEC Campus, Chuo Expressway approach
   add(3520, 1220, 960, 480, 'building', true, '電気通信大学（UEC）本館');
   add(2260, 1180, 940, 520, 'building', true, 'ゲゲゲの森（布多天神北林）');
@@ -308,6 +328,16 @@ export function expandChofuOpenWorld(map: KabukichoMapData): KabukichoMapData {
 export function expandHachiojiOpenWorld(map: KabukichoMapData): KabukichoMapData {
   const add = createOuterAdder(map, 'hachioji_ow');
   map.landmarks ??= [];
+
+  // Mount hachioji_bg.webp precisely inside the central 4000x4000 Hachioji core
+  map.backdrop = {
+    url: './assets/hachioji_bg.webp',
+    rect: { x: 2000, y: 2000, w: 4000, h: 4000 },
+    alpha: 0.46,
+  };
+  if (map.visualTheme) {
+    map.visualTheme.coreCutoutRect = { x: 2000, y: 2000, w: 4000, h: 4000 };
+  }
 
   // Extend JR Central / Yokohama / Hachiko rail yard W & E across 8000px
   // Outer crossings: 西八王子側アンダーパス (x=1060..1360), 大和田側ガード (x=6640..6940)

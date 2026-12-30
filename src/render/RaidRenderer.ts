@@ -2,6 +2,9 @@ import { Application, Container } from 'pixi.js';
 import { viewportManager } from '../core/ViewportManager';
 import type { RaidWorld } from '../game/RaidWorld';
 import type { Vec2 } from '../shared/types';
+import { AtmosphereRenderer } from './AtmosphereRenderer';
+import { Building25DRenderer } from './Building25DRenderer';
+import { DecalRenderer } from './DecalRenderer';
 import { EntityRenderer } from './EntityRenderer';
 import { FultonRenderer } from './FultonRenderer';
 import { LightingRenderer } from './LightingRenderer';
@@ -11,6 +14,9 @@ export class RaidRenderer {
   private app: Application | null = null;
   private worldContainer = new Container();
   private mapRenderer: MapRenderer | null = null;
+  private atmosphereRenderer: AtmosphereRenderer | null = null;
+  private decalRenderer = new DecalRenderer();
+  private buildingRenderer: Building25DRenderer | null = null;
   private entityRenderer = new EntityRenderer();
   private lightingRenderer: LightingRenderer | null = null;
   private fultonRenderer = new FultonRenderer();
@@ -41,13 +47,19 @@ export class RaidRenderer {
     this.hostEl.appendChild(app.canvas);
 
     this.mapRenderer = new MapRenderer(world.map);
+    this.atmosphereRenderer = new AtmosphereRenderer(world.map, this.viewW, this.viewH);
+    this.buildingRenderer = new Building25DRenderer(world.map);
     this.lightingRenderer = new LightingRenderer(this.viewW, this.viewH);
 
     this.worldContainer.addChild(this.mapRenderer.container);
+    this.worldContainer.addChild(this.atmosphereRenderer.puddleContainer);
+    this.worldContainer.addChild(this.decalRenderer.container);
     this.worldContainer.addChild(this.entityRenderer.container);
+    this.worldContainer.addChild(this.buildingRenderer.container);
 
     app.stage.addChild(this.worldContainer);
     app.stage.addChild(this.lightingRenderer.darknessSprite);
+    app.stage.addChild(this.atmosphereRenderer.weatherContainer);
     app.stage.addChild(this.lightingRenderer.overLightContainer);
     app.stage.addChild(this.fultonRenderer.container);
 
@@ -56,6 +68,7 @@ export class RaidRenderer {
       this.viewH = sz.height;
       this.app?.renderer.resize(sz.width, sz.height);
       this.lightingRenderer?.resize(sz.width, sz.height);
+      this.atmosphereRenderer?.resize(sz.width, sz.height);
     });
 
     this.render(world, 0);
@@ -73,7 +86,15 @@ export class RaidRenderer {
   }
 
   render(world: RaidWorld, dt: number): void {
-    if (!this.app || !this.mapRenderer || !this.lightingRenderer) return;
+    if (
+      !this.app ||
+      !this.mapRenderer ||
+      !this.atmosphereRenderer ||
+      !this.buildingRenderer ||
+      !this.lightingRenderer
+    ) {
+      return;
+    }
     this.time += dt;
 
     const shakeX =
@@ -94,10 +115,15 @@ export class RaidRenderer {
 
     this.worldContainer.position.set(-camLeft + shakeX, -camTop + shakeY);
 
-    this.mapRenderer.update(this.time);
+    const cl = camLeft - shakeX;
+    const ct = camTop - shakeY;
+    this.mapRenderer.update(this.time, cl, ct, this.viewW, this.viewH);
+    this.atmosphereRenderer.update(world, cl, ct, this.viewW, this.viewH, dt, this.time);
+    this.decalRenderer.update(world, cl, ct, this.viewW, this.viewH);
     this.entityRenderer.update(world, this.time);
-    this.lightingRenderer.update(world, camLeft - shakeX, camTop - shakeY, this.time);
-    this.fultonRenderer.update(world, camLeft - shakeX, camTop - shakeY, this.viewW, this.viewH);
+    this.buildingRenderer.update(cl, ct, this.viewW, this.viewH, this.time);
+    this.lightingRenderer.update(world, cl, ct, this.time);
+    this.fultonRenderer.update(world, cl, ct, this.viewW, this.viewH);
   }
 
   destroy(): void {

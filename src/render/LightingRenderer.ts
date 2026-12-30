@@ -16,6 +16,7 @@ export class LightingRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private overFx = new Graphics();
+  private screenOptics = new Graphics();
   private screenWaypoints = new Graphics();
   private floatingTextNodes: Text[] = [];
   private waypointLabelNodes: Text[] = [];
@@ -41,6 +42,7 @@ export class LightingRenderer {
     this.darknessSprite.alpha = 1;
 
     this.overLightContainer.addChild(this.overFx);
+    this.overLightContainer.addChild(this.screenOptics);
     this.overLightContainer.addChild(this.screenWaypoints);
   }
 
@@ -151,6 +153,30 @@ export class LightingRenderer {
       ctx.fill();
     }
 
+    // 3b. Police riot van strobe cutouts
+    const strobe = Math.sin(time * 11) > 0;
+    for (const o of world.map.obstacles) {
+      if (o.kind !== 'riot_van') continue;
+      if (
+        o.x + o.w + 150 < camLeft ||
+        o.x - 150 > camRight ||
+        o.y + o.h + 150 < camTop ||
+        o.y - 150 > camBottom
+      ) {
+        continue;
+      }
+      const vx = toLightX(o.x + o.w / 2);
+      const vy = toLightY(o.y + o.h / 2);
+      const vr = 145 * LIGHT_SCALE;
+      const vg = ctx.createRadialGradient(vx, vy, 4, vx, vy, vr);
+      vg.addColorStop(0, 'rgba(255,255,255,0.68)');
+      vg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = vg;
+      ctx.beginPath();
+      ctx.arc(vx, vy, vr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // 4. Muzzle flash punch-through illumination
     if (p.muzzleFlashTimer > 0) {
       const m = world.player.getMuzzleWorldPos();
@@ -233,12 +259,25 @@ export class LightingRenderer {
     fx.clear();
     fx.position.set(-camLeft, -camTop);
 
-    // Subtle flashlight beam tint (or green tint when NVG active)
+    // Dual-layer volumetric flashlight beam tint + floating illuminated dust motes
     if (lightPoly.length >= 3) {
-      fx.poly(lightPoly.flatMap((pt) => [pt.x, pt.y])).fill({
+      const flat = lightPoly.flatMap((pt) => [pt.x, pt.y]);
+      fx.poly(flat).fill({
         color: nvg ? 0x86efac : 0xfffbeb,
-        alpha: nvg ? 0.05 : 0.095,
+        alpha: nvg ? 0.05 : 0.085,
       });
+      const origin = world.player.getMuzzleWorldPos();
+      for (let i = 0; i < 14; i++) {
+        const angOff = Math.sin(time * 0.7 + i * 2.13) * effLightHalfAngle * 0.78;
+        const dist = 65 + ((i * 53 + time * 24) % Math.max(80, effLightRange * 0.78));
+        const mx = origin.x + Math.cos(p.aimAngle + angOff) * dist;
+        const my = origin.y + Math.sin(p.aimAngle + angOff) * dist;
+        const flicker = 0.25 + 0.35 * Math.sin(time * 3.1 + i * 1.7);
+        fx.circle(mx, my, 1.4 + (i % 2) * 0.8).fill({
+          color: nvg ? 0xd1fae5 : 0xfef9c3,
+          alpha: flicker * 0.55,
+        });
+      }
     }
 
     // Subtle warm/colored pool tint on visible streetlamps
@@ -252,6 +291,25 @@ export class LightingRenderer {
         continue;
       }
       fx.circle(sl.x, sl.y, sl.radius * 0.65).fill({ color: sl.color, alpha: 0.055 });
+    }
+
+    // Alternating red/blue floor wash around visible riot police vans
+    for (const o of world.map.obstacles) {
+      if (o.kind !== 'riot_van') continue;
+      if (
+        o.x + o.w + 150 < camLeft ||
+        o.x - 150 > camRight ||
+        o.y + o.h + 150 < camTop ||
+        o.y - 150 > camBottom
+      ) {
+        continue;
+      }
+      const vcx = o.x + o.w / 2;
+      const vcy = o.y + o.h / 2;
+      fx.circle(vcx - (strobe ? 16 : -16), vcy, 118).fill({
+        color: strobe ? 0xef4444 : 0x3b82f6,
+        alpha: 0.095,
+      });
     }
 
     // Subtle neon glow around station arch (culled when off-screen)
@@ -268,8 +326,9 @@ export class LightingRenderer {
       fx.circle(archCx, archCy, 240).fill({ color: archGlow, alpha: archFlicker });
     }
 
-    // Extraction Zones: pulsing phosphor green circles (culled when off-screen)
-    for (const ep of world.extractionPoints) {
+    // Extraction Zones: pulsing phosphor green circles + heli searchlights & landing flares
+    for (let ei = 0; ei < world.extractionPoints.length; ei++) {
+      const ep = world.extractionPoints[ei];
       if (
         ep.x + exPad < camLeft ||
         ep.x - exPad > camRight ||
@@ -279,20 +338,66 @@ export class LightingRenderer {
         continue;
       }
       const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
-      fx.circle(ep.x, ep.y, world.extractionRadius).fill({
+      const R = world.extractionRadius;
+      fx.circle(ep.x, ep.y, R).fill({
         color: 0x10b981,
-        alpha: 0.15 + pulse * 0.08,
+        alpha: 0.14 + pulse * 0.08,
       });
-      fx.circle(ep.x, ep.y, world.extractionRadius).stroke({
+      fx.circle(ep.x, ep.y, R).stroke({
         width: 4,
         color: 0x34d399,
         alpha: 0.78 + pulse * 0.22,
       });
-      fx.circle(ep.x, ep.y, world.extractionRadius * (0.4 + 0.6 * ((time * 0.7) % 1))).stroke({
+      fx.circle(ep.x, ep.y, R * (0.4 + 0.6 * ((time * 0.7) % 1))).stroke({
         width: 2,
         color: 0x6ee7b7,
         alpha: 0.52,
       });
+
+      // Swirling rotor downwash wind rings
+      for (let ri = 0; ri < 2; ri++) {
+        const angBase = time * (2.6 + ri * 0.9) + ei * 1.4 + ri * Math.PI;
+        const rr = R * (0.58 + ri * 0.24);
+        fx.arc(ep.x, ep.y, rr, angBase, angBase + 1.35).stroke({
+          width: 3.2 - ri,
+          color: 0xd1fae5,
+          alpha: 0.28 - ri * 0.08,
+        });
+      }
+
+      // Rotating twin helicopter searchlight beams sweeping the LZ
+      const beamRot = time * 0.85 + ei * 2.1;
+      for (let bi = 0; bi < 2; bi++) {
+        const ang = beamRot + bi * Math.PI;
+        const bLen = R * 1.32;
+        const spread = 0.26;
+        fx.moveTo(ep.x, ep.y)
+          .lineTo(ep.x + Math.cos(ang - spread) * bLen, ep.y + Math.sin(ang - spread) * bLen)
+          .lineTo(ep.x + Math.cos(ang + spread) * bLen, ep.y + Math.sin(ang + spread) * bLen)
+          .closePath()
+          .fill({ color: 0xecfdf5, alpha: 0.11 });
+      }
+      // Subtle circling heli shadow cross passing overhead
+      const hAng = time * 0.55 + ei;
+      const hx = ep.x + Math.cos(hAng) * (R * 0.42);
+      const hy = ep.y + Math.sin(hAng) * (R * 0.25);
+      const bladeA = time * 18;
+      fx.moveTo(hx - Math.cos(bladeA) * 58, hy - Math.sin(bladeA) * 58)
+        .lineTo(hx + Math.cos(bladeA) * 58, hy + Math.sin(bladeA) * 58)
+        .stroke({ width: 5, color: 0x05070a, alpha: 0.2 });
+      fx.moveTo(hx + Math.sin(bladeA) * 58, hy - Math.cos(bladeA) * 58)
+        .lineTo(hx - Math.sin(bladeA) * 58, hy + Math.cos(bladeA) * 58)
+        .stroke({ width: 5, color: 0x05070a, alpha: 0.2 });
+
+      // 4 perimeter landing strobe flares
+      for (let fi = 0; fi < 4; fi++) {
+        const fa = fi * (Math.PI / 2) + Math.PI / 4;
+        const flX = ep.x + Math.cos(fa) * (R - 6);
+        const flY = ep.y + Math.sin(fa) * (R - 6);
+        const fStrobe = 0.55 + 0.45 * Math.sin(time * 9.5 + fi * 1.6);
+        fx.circle(flX, flY, 13 * fStrobe).fill({ color: 0x34d399, alpha: 0.3 });
+        fx.circle(flX, flY, 4.5).fill({ color: 0xffffff, alpha: fStrobe });
+      }
     }
 
     // High-tier detector crate ring highlight
@@ -350,8 +455,59 @@ export class LightingRenderer {
       fx.circle(ping.x, ping.y, 7).fill({ color: meta.hex, alpha });
     }
 
+    this.syncScreenOptics(world, nvg, time);
     this.syncExtractionLabelsAndWaypoints(world, camLeft, camTop, time);
     this.syncFloatingTexts(world, camLeft, camTop);
+  }
+
+  private syncScreenOptics(world: RaidWorld, nvg: boolean, time: number): void {
+    const og = this.screenOptics;
+    og.clear();
+    const W = this.viewW;
+    const H = this.viewH;
+    const p = world.player.state;
+
+    // Subtle tactical edge vignette borders (lightweight 4-edge gradient bands)
+    const edge = 76;
+    og.rect(0, 0, W, edge).fill({ color: 0x03050a, alpha: 0.24 });
+    og.rect(0, H - edge, W, edge).fill({ color: 0x03050a, alpha: 0.28 });
+    og.rect(0, 0, edge, H).fill({ color: 0x03050a, alpha: 0.22 });
+    og.rect(W - edge, 0, edge, H).fill({ color: 0x03050a, alpha: 0.22 });
+
+    // Low HP / damage trauma crimson vignette pulse
+    const hpRatio = p.hp / Math.max(1, p.maxHp);
+    let bloodAlpha = 0;
+    if (p.downed) {
+      bloodAlpha = 0.28 + 0.14 * Math.sin(time * 8);
+    } else if (hpRatio <= 0.38) {
+      bloodAlpha = (1 - hpRatio / 0.38) * (0.2 + 0.1 * Math.sin(time * 6.5));
+    }
+    if (p.hitFlashTimer > 0) {
+      bloodAlpha = Math.max(bloodAlpha, 0.32 * (p.hitFlashTimer / 0.14));
+    }
+    if (bloodAlpha > 0.01) {
+      const bThick = 58;
+      og.rect(0, 0, W, bThick).fill({ color: 0x991b1b, alpha: bloodAlpha });
+      og.rect(0, H - bThick, W, bThick).fill({ color: 0x991b1b, alpha: bloodAlpha });
+      og.rect(0, 0, bThick, H).fill({ color: 0x991b1b, alpha: bloodAlpha });
+      og.rect(W - bThick, 0, bThick, H).fill({ color: 0x991b1b, alpha: bloodAlpha });
+    }
+
+    // NVG phosphor-green scanlines & tactical corner brackets
+    if (nvg) {
+      for (let y = 0; y < H; y += 6) {
+        og.rect(0, y, W, 1.5).fill({ color: 0x10b981, alpha: 0.055 });
+      }
+      og.rect(0, 0, W, H).fill({ color: 0x064e3b, alpha: 0.08 });
+      const pad = 26;
+      const len = 34;
+      const col = 0x34d399;
+      // Corner brackets
+      og.moveTo(pad, pad + len).lineTo(pad, pad).lineTo(pad + len, pad).stroke({ width: 2, color: col, alpha: 0.5 });
+      og.moveTo(W - pad - len, pad).lineTo(W - pad, pad).lineTo(W - pad, pad + len).stroke({ width: 2, color: col, alpha: 0.5 });
+      og.moveTo(pad, H - pad - len).lineTo(pad, H - pad).lineTo(pad + len, H - pad).stroke({ width: 2, color: col, alpha: 0.5 });
+      og.moveTo(W - pad - len, H - pad).lineTo(W - pad, H - pad).lineTo(W - pad, H - pad - len).stroke({ width: 2, color: col, alpha: 0.5 });
+    }
   }
 
   private syncExtractionLabelsAndWaypoints(

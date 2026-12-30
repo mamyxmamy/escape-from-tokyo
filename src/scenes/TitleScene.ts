@@ -84,18 +84,30 @@ export class TitleScene {
     this.element.insertAdjacentHTML(
       'beforeend',
       `
+      <div class="title-cad-frame" aria-hidden="true">
+        <span class="title-reticle title-reticle--tl"></span>
+        <span class="title-reticle title-reticle--tr"></span>
+        <span class="title-reticle title-reticle--bl"></span>
+        <span class="title-reticle title-reticle--br"></span>
+      </div>
       <div class="title-top-bar">
         <div class="title-beacon-status">
           <span class="title-beacon-dot"></span>
-          <span>EMERGENCY LOCKDOWN // SHIBUYA SECTOR</span>
+          <span>SYS // EFT-8K // 7 SECTORS ACTIVE</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px;pointer-events:auto">
-          <button id="btn-title-pwa" class="fullscreen-toggle-btn" type="button">📲 PWA化</button>
-          <button id="btn-title-fullscreen" class="fullscreen-toggle-btn" type="button">⛶ 全画面</button>
+          <button id="btn-title-pwa" class="fullscreen-toggle-btn title-cad-chip" type="button">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18.01"/></svg>
+            <span>PWA</span>
+          </button>
+          <button id="btn-title-fullscreen" class="fullscreen-toggle-btn title-cad-chip" type="button">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            <span>FULLSCREEN</span>
+          </button>
         </div>
       </div>
       <div class="title-content">
-        <div class="title-location-tag">35.6595° N, 139.7005° E — SHIBUYA SCRAMBLE SQUARE</div>
+        <div class="title-location-tag">35.6595° N, 139.7005° E // SHIBUYA SCRAMBLE SQUARE</div>
         <h1 class="title-logo">
           ESCAPE FROM TOKYO
           <span class="logo-sub">封鎖東京 — 脱出・回収作戦</span>
@@ -105,12 +117,12 @@ export class TitleScene {
             GAME START
           </button>
           <div class="title-meta-note">
-            1〜3人 Co-op想定 / 真上視点ダーク脱出シューター<br />
-            タップで音響アンロック・全画面接続・東京戦術マップへ
+            1〜3人 CO-OP想定 // 8000x8000 OPEN-WORLD<br />
+            タップで音響アンロック・全画面接続・拠点作戦室へ
           </div>
         </div>
       </div>
-      <div class="title-footer-bar">SIGNAL: ACTIVE // PRESS START</div>
+      <div class="title-footer-bar">BUILD EFT-V9 // SIGNAL: ACTIVE // STAND BY</div>
       `
     );
 
@@ -491,6 +503,18 @@ export class TitleScene {
       ctx.fillStyle = g;
       ctx.fillRect(f.x, f.y, f.w, f.h);
     }
+
+    // Diagonal night drizzle streaks matching in-game Tokyo weather
+    ctx.strokeStyle = 'rgba(186, 214, 240, 0.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 42; i++) {
+      const rx = ((i * 97 + t * 145) % (this.viewW + 120)) - 60;
+      const ry = ((i * 173 + t * 620) % (this.viewH + 120)) - 60;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 9, ry + 28);
+    }
+    ctx.stroke();
 
     // Rising fire embers / ash sparks
     for (const e of this.embers) {
