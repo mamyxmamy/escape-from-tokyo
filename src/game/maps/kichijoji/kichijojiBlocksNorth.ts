@@ -116,6 +116,7 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
   });
 
   // Dia-gai SE consolidated block (between Dia-gai South & Sunroad / Heiwa-dori & Dia-gai East)
+  // West corner = 三菱UFJ / ダイヤ南東ビル, East corner (本町1-9-12) = マクドナルド・サンドラッグ (WEST side of Sunroad entrance!)
   subdivideOrientedColsM(
     ctx,
     -14,
@@ -124,11 +125,14 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     22,
     THETA_JR,
     [
-      { w: 28, label: 'ダイヤ南東ビル', gapAfter: 3, heightScale: 1.0, signColor: 0x38bdf8 },
-      { label: 'サンロード入口ビル', heightScale: 1.06, signColor: 0x34d399 },
+      { w: 28, label: '三菱UFJビル', gapAfter: 3, heightScale: 1.0, signColor: 0x38bdf8 },
+      { label: 'マック・サンドラッグ', heightScale: 1.06, signColor: 0xdc2626 },
     ],
     13
   );
+  addStorefrontSignEdgeM(ctx, 1, 94, 25, 22, THETA_JR, 'E', 0.08, 0.54, 0xdc2626, 'マクドナルド', 11);
+  addStorefrontSignEdgeM(ctx, 1, 94, 25, 22, THETA_JR, 'E', 0.56, 0.94, 0x059669, 'サンドラッグ', 11);
+  addStorefrontSignEdgeM(ctx, 1, 94, 25, 22, THETA_JR, 'S', 0.10, 0.90, 0xdc2626, 'マック', 10);
 
   // Enterable 1F レンガ館モール (WGS84 -94.4, +146.9 — EAST of 公園通り!)
   buildOrientedEnterable1FM(ctx, {
@@ -167,6 +171,7 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
   addStorefrontSignEdgeM(ctx, -67, 143, 22, 26, THETA_JR, 'S', 0.1, 0.9, 0x0284c7, 'コスモ商店街', 11);
 
   // Dia-gai NE consolidated blocks (north of Dia-gai East, south of Motomachi-dori)
+  // East building (本町1-9-10) = シュープラザビル (WEST side of Sunroad, NORTH of McDonald's!)
   subdivideOrientedColsM(
     ctx,
     -15,
@@ -176,10 +181,12 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     THETA_JR,
     [
       { w: 30, label: 'ダイヤ北中ビル', gapAfter: 3, heightScale: 0.96, signColor: 0x38bdf8 },
-      { label: 'ダイヤ北東ビル', heightScale: 1.05, signColor: 0x34d399 },
+      { label: 'シュープラザビル', heightScale: 1.12, signColor: 0x059669 },
     ],
     15
   );
+  addStorefrontSignEdgeM(ctx, 1, 136, 31, 24, THETA_JR, 'E', 0.08, 0.56, 0x059669, 'シュープラザ', 11);
+  addStorefrontSignEdgeM(ctx, 1, 136, 31, 24, THETA_JR, 'E', 0.58, 0.95, 0x0284c7, 'ダイソー2F/魚べい3F', 10);
 
   // ---- 3. コピス吉祥寺 A/B館 1F (WGS84 -32.4, +206.9) & いなりやビル（ロフト）1F (-65.3, +248.9) ----
   buildOrientedEnterable1FM(ctx, {
@@ -306,53 +313,55 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     31
   );
 
-  // ---- 5. サンロード東側 テナント統合ビル群 & 本町新道 & Enterable 1F 西友吉祥寺店 ----
-  // 5 unified multi-tenant buildings between サンロード & 本町新道 (建物 ≠ テナント)
+  // ---- 5. サンロード東側 テナント統合ビル群（実Wikipedia南→北順）& Enterable 1F 西友吉祥寺店 ----
+  // 6 unified multi-tenant buildings on the EAST side of サンロード (west side has マック/サンドラッグ & シュープラザ!)
   const srBuildings: { n: number; d: number; name: string; signs: [number, number, number, string][] }[] = [
     {
       n: 102,
       d: 36,
-      name: 'シュープラザビル',
+      name: '松屋・エクセルシオールビル',
       signs: [
-        [0.06, 0.52, 0x059669, 'シュープラザ'],
-        [0.56, 0.95, 0xb91c1c, '世界の山ちゃん'],
+        [0.06, 0.38, 0xb45309, 'エクセルシオール'],
+        [0.42, 0.72, 0xd97706, '松屋'],
+        [0.75, 0.96, 0x059669, 'Lattice'],
       ],
     },
     {
-      n: 150,
+      n: 152,
       d: 40,
-      name: 'エビス会館',
+      name: 'マツキヨ・アソルティビル',
       signs: [
-        [0.05, 0.36, 0x059669, 'サンドラッグ'],
-        [0.40, 0.70, 0xd97706, 'マツキヨ'],
-        [0.74, 0.96, 0x991b1b, '天狗'],
+        [0.06, 0.44, 0xfacc15, 'マツモトキヨシ'],
+        [0.48, 0.72, 0xb91c1c, '一蘭'],
+        [0.75, 0.96, 0x059669, 'OSドラッグ'],
       ],
     },
     {
-      n: 202,
+      n: 204,
       d: 42,
-      name: 'ルーエ・マックビル',
+      name: 'BOOKSルーエ・青山ビル',
       signs: [
-        [0.06, 0.52, 0x0284c7, 'BOOKSルーエ'],
-        [0.56, 0.94, 0xdc2626, 'マクドナルド'],
+        [0.06, 0.46, 0x0284c7, 'BOOKSルーエ'],
+        [0.50, 0.75, 0x1d4ed8, '洋服の青山'],
+        [0.78, 0.96, 0x334155, 'AOKI'],
       ],
     },
     {
       n: 256,
       d: 40,
-      name: 'ロア・サンロードビル',
+      name: 'サンロードプラザ・春木屋ビル',
       signs: [
-        [0.08, 0.52, 0xd97706, 'やよい軒'],
-        [0.56, 0.92, 0x0f766e, 'ドトール'],
+        [0.08, 0.54, 0x059669, 'ココカラファイン'],
+        [0.58, 0.94, 0xd97706, '春木屋'],
       ],
     },
     {
       n: 314,
       d: 40,
-      name: 'サンロード菅井ビル',
+      name: 'ボア・サンロードビル',
       signs: [
-        [0.08, 0.56, 0x1d4ed8, 'リンデ'],
-        [0.60, 0.94, 0x047857, 'エクセルシオール'],
+        [0.08, 0.52, 0x1d4ed8, 'リンデ'],
+        [0.56, 0.94, 0x0f766e, 'J:COM'],
       ],
     },
     {
