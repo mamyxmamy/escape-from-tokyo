@@ -115,24 +115,26 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     signColor: 0x38bdf8,
   });
 
-  // Dia-gai SE consolidated block (between Dia-gai South & Sunroad / Heiwa-dori & Dia-gai East)
-  // West corner = 三菱UFJ / ダイヤ南東ビル, East corner (本町1-9-12) = マクドナルド・サンドラッグ (WEST side of Sunroad entrance!)
-  subdivideOrientedColsM(
-    ctx,
-    -14,
-    96,
-    56,
-    22,
-    THETA_JR,
-    [
-      { w: 28, label: '三菱UFJビル', gapAfter: 3, heightScale: 1.0, signColor: 0x38bdf8 },
-      { label: 'マック・サンドラッグ', heightScale: 1.06, signColor: 0xdc2626 },
-    ],
-    13
-  );
-  addStorefrontSignEdgeM(ctx, 1, 94, 25, 22, THETA_JR, 'E', 0.08, 0.54, 0xdc2626, 'マクドナルド', 11);
-  addStorefrontSignEdgeM(ctx, 1, 94, 25, 22, THETA_JR, 'E', 0.56, 0.94, 0x059669, 'サンドラッグ', 11);
-  addStorefrontSignEdgeM(ctx, 1, 94, 25, 22, THETA_JR, 'S', 0.10, 0.90, 0xdc2626, 'マック', 10);
+  // Dia-gai SE / Sunroad V-fork (exact match to Google Street View photo from Heiwa-dori rotary!)
+  // Left->Right facing North:
+  //   三菱UFJビル (white) | ダイヤ街 東入口 (e≈-4..0) | サンドラッグ・マック wedge (ce=13, 本町1-9-12) | サンロード入口 (e≈24) | ホームメイト・アパマン (east)
+  addOrientedRectM(ctx, -22, 94, 22, 22, THETA_JR, 'building', true, '三菱UFJビル', {
+    heightScale: 1.08,
+    wallColor: 0x364152,
+    roofColor: 0x2a3442,
+    signColor: 0xe2e8f0,
+  });
+  addOrientedRectM(ctx, 13, 95, 15, 21, THETA_SUNROAD, 'building', true, 'サンドラッグ', {
+    heightScale: 1.04,
+    wallColor: 0x263242,
+    roofColor: 0x1e2836,
+    signColor: 0xef4444,
+  });
+  // Directly visible from Heiwa-dori looking North (red/blue Sundrug front under canopy!)
+  addStorefrontSignEdgeM(ctx, 13, 95, 15, 21, THETA_SUNROAD, 'S', 0.06, 0.94, 0xdc2626, 'サンドラッグ', 11);
+  // Facing East into Sunroad arcade
+  addStorefrontSignEdgeM(ctx, 13, 95, 15, 21, THETA_SUNROAD, 'E', 0.08, 0.56, 0xdc2626, 'マクドナルド', 11);
+  addStorefrontSignEdgeM(ctx, 13, 95, 15, 21, THETA_SUNROAD, 'E', 0.58, 0.95, 0x059669, 'サンドラッグ', 10);
 
   // Enterable 1F レンガ館モール (WGS84 -94.4, +146.9 — EAST of 公園通り!)
   buildOrientedEnterable1FM(ctx, {
@@ -171,22 +173,21 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
   addStorefrontSignEdgeM(ctx, -67, 143, 22, 26, THETA_JR, 'S', 0.1, 0.9, 0x0284c7, 'コスモ商店街', 11);
 
   // Dia-gai NE consolidated blocks (north of Dia-gai East, south of Motomachi-dori)
-  // East building (本町1-9-10) = シュープラザビル (WEST side of Sunroad, NORTH of McDonald's!)
-  subdivideOrientedColsM(
-    ctx,
-    -15,
-    138,
-    64,
-    24,
-    THETA_JR,
-    [
-      { w: 30, label: 'ダイヤ北中ビル', gapAfter: 3, heightScale: 0.96, signColor: 0x38bdf8 },
-      { label: 'シュープラザビル', heightScale: 1.12, signColor: 0x059669 },
-    ],
-    15
-  );
-  addStorefrontSignEdgeM(ctx, 1, 136, 31, 24, THETA_JR, 'E', 0.08, 0.56, 0x059669, 'シュープラザ', 11);
-  addStorefrontSignEdgeM(ctx, 1, 136, 31, 24, THETA_JR, 'E', 0.58, 0.95, 0x0284c7, 'ダイソー2F/魚べい3F', 10);
+  // West side = ダイヤ北中ビル | East side (本町1-9-10) = シュープラザビル (WEST side of Sunroad, NORTH of McDonald's!)
+  addOrientedRectM(ctx, -28, 138, 28, 24, THETA_JR, 'building', true, 'ダイヤ北中ビル', {
+    heightScale: 0.96,
+    wallColor: 0x252d3a,
+    roofColor: 0x1e2836,
+    signColor: 0x38bdf8,
+  });
+  addOrientedRectM(ctx, 18, 136, 17, 26, THETA_SUNROAD, 'building', true, 'シュープラザビル', {
+    heightScale: 1.14,
+    wallColor: 0x24303e,
+    roofColor: 0x1c2633,
+    signColor: 0x059669,
+  });
+  addStorefrontSignEdgeM(ctx, 18, 136, 17, 26, THETA_SUNROAD, 'E', 0.08, 0.56, 0x059669, 'シュープラザ', 11);
+  addStorefrontSignEdgeM(ctx, 18, 136, 17, 26, THETA_SUNROAD, 'E', 0.58, 0.95, 0x0284c7, 'ダイソー2F/魚べい3F', 10);
 
   // ---- 3. コピス吉祥寺 A/B館 1F (WGS84 -32.4, +206.9) & いなりやビル（ロフト）1F (-65.3, +248.9) ----
   buildOrientedEnterable1FM(ctx, {
@@ -382,6 +383,11 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     });
     for (const [t0, t1, col, lbl] of b.signs) {
       addStorefrontSignEdgeM(ctx, ce, b.n, 22, b.d, THETA_SUNROAD, 'W', t0, t1, col, lbl, 12);
+    }
+    if (i === 0) {
+      // Right corner of Street View photo looking north from Heiwa-dori rotary!
+      addStorefrontSignEdgeM(ctx, ce, b.n, 22, b.d, THETA_SUNROAD, 'S', 0.06, 0.56, 0xdc2626, 'ホームメイト', 11);
+      addStorefrontSignEdgeM(ctx, ce, b.n, 22, b.d, THETA_SUNROAD, 'S', 0.58, 0.96, 0x0284c7, 'アパマンショップ', 11);
     }
   });
 

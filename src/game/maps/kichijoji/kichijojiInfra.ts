@@ -268,9 +268,10 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
     makeRoadM(-168, -42, 16, -66, 10, 0x2c3744),
     // 南北自由通路（はなこみち）under continuous JR viaduct
     makeRoadM(-4, -30, 4, 34, 24, 0x394656),
-    // ダイヤ街 3-branch pedestrian beds
+    // ダイヤ街 3-branch pedestrian beds + Street-View-matched east portal right beside サンロード!
     makeRoadM(-60, 82, -54, 112, 9.5, 0x28383c),
-    makeRoadM(-54, 112, 30, 116, 10, 0x28383c),
+    makeRoadM(-54, 112, 4, 116, 10, 0x28383c),
+    makeRoadM(-4, 70, 6, 146, 7.5, 0x2c3c40), // ダイヤ街 東入口 (left of サンドラッグ/マック wedge!)
     makeRoadM(-54, 112, -124, 134, 9.5, 0x28383c),
     // 東急裏通り & ヨドバシ裏通り
     makeRoadM(-240, 108, -222, 326, 9, 0x26303c),
@@ -350,8 +351,9 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
     makeOrientedPlazaBoxM(62, 36, 13, 26, THETA_JR, 0x3c4d4e, 0x6ee7b7, 26),
     // ハモニカ横丁 石畳路地床
     makeOrientedPlazaBoxM(-71, 49, 104, 42, THETA_JR, 0x342b24, 0xfdba74, 40),
-    // ダイヤ街 中央ドーム広場
+    // ダイヤ街 中央ドーム広場 & サンロード/ダイヤ街 V字分岐石畳エプロン（ストリートビュー準拠）
     makeOrientedPlazaBoxM(-54, 112, 22, 22, THETA_JR, 0x2b4146, 0x38bdf8, 28),
+    makeOrientedPlazaBoxM(12, 74, 42, 14, THETA_JR, 0x4b4a48, 0x9ca3af, 16),
     // コピスA/B間 GREENING広場 ウッドデッキ
     makeOrientedPlazaBoxM(-32, 207, 16, 44, THETA_JR, 0x4b3b2c, 0xd6bfa2, 22),
     // 武蔵野八幡宮 境内石畳
@@ -468,7 +470,7 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
   // 9. Angled Covered Shopping Arcades (Sunroad + Dia-gai 3 branches)
   const polyArcades: PolyArcadeShape[] = [
     {
-      points: makeRibbonPoly(mx(24), my(72), mx(sunroadE(402)), my(402), 12 * M),
+      points: makeRibbonPoly(mx(24), my(72), mx(sunroadE(402)), my(402), 9.5 * M),
       roofColor: 0x34d399,
       ribColor: 0x6ee7b7,
       axisAngle: Math.atan2(my(402) - my(72), mx(sunroadE(402)) - mx(24)),
@@ -482,11 +484,18 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
       label: 'ダイヤ街 South',
     },
     {
-      points: makeRibbonPoly(mx(-54), my(112), mx(28), my(116), 10 * M),
+      points: makeRibbonPoly(mx(-54), my(112), mx(4), my(116), 10 * M),
       roofColor: 0x38bdf8,
       ribColor: 0x93c5fd,
-      axisAngle: Math.atan2(my(116) - my(112), mx(28) - mx(-54)),
+      axisAngle: Math.atan2(my(116) - my(112), mx(4) - mx(-54)),
       label: 'ダイヤ街 East',
+    },
+    {
+      points: makeRibbonPoly(mx(-4), my(72), mx(6), my(146), 7.5 * M),
+      roofColor: 0xe5e0d5,
+      ribColor: 0xf8fafc,
+      axisAngle: Math.atan2(my(146) - my(72), mx(6) - mx(-4)),
+      label: 'ダイヤ街入口',
     },
     {
       points: makeRibbonPoly(mx(-54), my(112), mx(-124), my(134), 9.5 * M),
