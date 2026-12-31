@@ -115,26 +115,26 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     signColor: 0x38bdf8,
   });
 
-  // Dia-gai SE / Sunroad V-fork (exact match to Google Street View photo from Heiwa-dori rotary!)
-  // Left->Right facing North:
-  //   三菱UFJビル (white) | ダイヤ街 東入口 (e≈-4..0) | サンドラッグ・マック wedge (ce=13, 本町1-9-12) | サンロード入口 (e≈24) | ホームメイト・アパマン (east)
-  addOrientedRectM(ctx, -22, 94, 22, 22, THETA_JR, 'building', true, '三菱UFJビル', {
-    heightScale: 1.08,
+  // Dia-gai SE / Sunroad V-fork (EXACT match to Zenrin WGS84 + user Google Street View photo!)
+  // Left->Right facing North from Heiwa-dori rotary:
+  //   ダイヤ南東ビル (white, e=-34) | ダイヤ街 東入口 (e=-18..-8) | サンドラッグ・マック wedge (e=-1, 本町1-9-12) | サンロード入口 (e=6) | トクタケ・ダイヤバローレビル (ホームメイト/シェーキーズ/三菱UFJ, e=+18..+34!)
+  addOrientedRectM(ctx, -35, 96, 20, 21, THETA_JR, 'building', true, 'ダイヤ南東ビル', {
+    heightScale: 1.06,
     wallColor: 0x364152,
     roofColor: 0x2a3442,
     signColor: 0xe2e8f0,
   });
-  addOrientedRectM(ctx, 13, 95, 15, 21, THETA_SUNROAD, 'building', true, 'サンドラッグ', {
+  addOrientedRectM(ctx, -1, 95, 14, 21, THETA_SUNROAD, 'building', true, 'サンドラッグ', {
     heightScale: 1.04,
     wallColor: 0x263242,
     roofColor: 0x1e2836,
     signColor: 0xef4444,
   });
-  // Directly visible from Heiwa-dori looking North (red/blue Sundrug front under canopy!)
-  addStorefrontSignEdgeM(ctx, 13, 95, 15, 21, THETA_SUNROAD, 'S', 0.06, 0.94, 0xdc2626, 'サンドラッグ', 11);
+  // Directly visible from Heiwa-dori looking North (red Sundrug front under canopy!)
+  addStorefrontSignEdgeM(ctx, -1, 95, 14, 21, THETA_SUNROAD, 'S', 0.06, 0.94, 0xdc2626, 'サンドラッグ', 11);
   // Facing East into Sunroad arcade
-  addStorefrontSignEdgeM(ctx, 13, 95, 15, 21, THETA_SUNROAD, 'E', 0.08, 0.56, 0xdc2626, 'マクドナルド', 11);
-  addStorefrontSignEdgeM(ctx, 13, 95, 15, 21, THETA_SUNROAD, 'E', 0.58, 0.95, 0x059669, 'サンドラッグ', 10);
+  addStorefrontSignEdgeM(ctx, -1, 95, 14, 21, THETA_SUNROAD, 'E', 0.08, 0.56, 0xdc2626, 'マクドナルド', 11);
+  addStorefrontSignEdgeM(ctx, -1, 95, 14, 21, THETA_SUNROAD, 'E', 0.58, 0.95, 0x059669, 'サンドラッグ', 10);
 
   // Enterable 1F レンガ館モール (WGS84 -94.4, +146.9 — EAST of 公園通り!)
   buildOrientedEnterable1FM(ctx, {
@@ -173,21 +173,21 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
   addStorefrontSignEdgeM(ctx, -67, 143, 22, 26, THETA_JR, 'S', 0.1, 0.9, 0x0284c7, 'コスモ商店街', 11);
 
   // Dia-gai NE consolidated blocks (north of Dia-gai East, south of Motomachi-dori)
-  // West side = ダイヤ北中ビル | East side (本町1-9-10) = シュープラザビル (WEST side of Sunroad, NORTH of McDonald's!)
-  addOrientedRectM(ctx, -28, 138, 28, 24, THETA_JR, 'building', true, 'ダイヤ北中ビル', {
+  // West side = ダイヤ北中ビル | East side (本町1-9-10, real e=-2.4, n=116.1) = シュープラザビル (WEST side of Sunroad, NORTH of McDonald's!)
+  addOrientedRectM(ctx, -34, 138, 26, 24, THETA_JR, 'building', true, 'ダイヤ北中ビル', {
     heightScale: 0.96,
     wallColor: 0x252d3a,
     roofColor: 0x1e2836,
     signColor: 0x38bdf8,
   });
-  addOrientedRectM(ctx, 18, 136, 17, 26, THETA_SUNROAD, 'building', true, 'シュープラザビル', {
+  addOrientedRectM(ctx, sunroadE(124) - 16, 124, 16, 25, THETA_SUNROAD, 'building', true, 'シュープラザビル', {
     heightScale: 1.14,
     wallColor: 0x24303e,
     roofColor: 0x1c2633,
     signColor: 0x059669,
   });
-  addStorefrontSignEdgeM(ctx, 18, 136, 17, 26, THETA_SUNROAD, 'E', 0.08, 0.56, 0x059669, 'シュープラザ', 11);
-  addStorefrontSignEdgeM(ctx, 18, 136, 17, 26, THETA_SUNROAD, 'E', 0.58, 0.95, 0x0284c7, 'ダイソー2F/魚べい3F', 10);
+  addStorefrontSignEdgeM(ctx, sunroadE(124) - 16, 124, 16, 25, THETA_SUNROAD, 'E', 0.08, 0.56, 0x059669, 'シュープラザ', 11);
+  addStorefrontSignEdgeM(ctx, sunroadE(124) - 16, 124, 16, 25, THETA_SUNROAD, 'E', 0.58, 0.95, 0x0284c7, 'ダイソー2F/魚べい3F', 10);
 
   // ---- 3. コピス吉祥寺 A/B館 1F (WGS84 -32.4, +206.9) & いなりやビル（ロフト）1F (-65.3, +248.9) ----
   buildOrientedEnterable1FM(ctx, {
@@ -272,8 +272,8 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
   addStorefrontSignEdgeM(ctx, -65, 256, 38, 24, THETA_JR, 'S', 0.60, 0.94, 0x991b1b, '無印良品', 11);
 
   // ---- 4. 四軒寺（月窓寺・光専寺・蓮乗寺・安養寺）& 北端アンカー 武蔵野八幡宮 ----
-  // 月窓寺 (directly west of North Sunroad! WGS84 +58.3, +331.8)
-  addOrientedRectM(ctx, 43, 332, 20, 26, THETA_SUNROAD, 'shrine', true, '月窓寺', { heightScale: 0.82 });
+  // 月窓寺 (directly west of North Sunroad! exact Zenrin WGS84 +58.3, +331.9)
+  addOrientedRectM(ctx, 58, 332, 20, 26, THETA_SUNROAD, 'shrine', true, '月窓寺', { heightScale: 0.82 });
   // 光専寺 (WGS84 +12.0, +373.1)
   addRectM(ctx, 0, 360, 24, 386, 'shrine', true, '光専寺', { heightScale: 0.78 });
   // 蓮乗寺 (WGS84 -24.8, +385.4)
@@ -314,12 +314,22 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     31
   );
 
-  // ---- 5. サンロード東側 テナント統合ビル群（実Wikipedia南→北順）& Enterable 1F 西友吉祥寺店 ----
-  // 6 unified multi-tenant buildings on the EAST side of サンロード (west side has マック/サンドラッグ & シュープラザ!)
+  // ---- 5. サンロード東側 テナント統合ビル群（実Zenrin WGS84座標・南→北順）& Enterable 1F 西友吉祥寺店 ----
+  // 7 unified multi-tenant buildings snapped to true Sunroad East (sunroadE(n) + 6m)
   const srBuildings: { n: number; d: number; name: string; signs: [number, number, number, string][] }[] = [
     {
-      n: 102,
-      d: 36,
+      n: 92,
+      d: 32,
+      name: 'トクタケ・三菱UFJビル',
+      signs: [
+        [0.06, 0.42, 0x1e40af, '三菱UFJ銀行'],
+        [0.46, 0.78, 0xd97706, 'シェーキーズB1'],
+        [0.80, 0.96, 0x059669, 'ホームメイト'],
+      ],
+    },
+    {
+      n: 129,
+      d: 34,
       name: '松屋・エクセルシオールビル',
       signs: [
         [0.06, 0.38, 0xb45309, 'エクセルシオール'],
@@ -328,18 +338,18 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
       ],
     },
     {
-      n: 152,
-      d: 40,
+      n: 168,
+      d: 36,
       name: 'マツキヨ・アソルティビル',
       signs: [
         [0.06, 0.44, 0xfacc15, 'マツモトキヨシ'],
-        [0.48, 0.72, 0xb91c1c, '一蘭'],
+        [0.48, 0.72, 0xb91c1c, '俺流塩/一蘭'],
         [0.75, 0.96, 0x059669, 'OSドラッグ'],
       ],
     },
     {
-      n: 204,
-      d: 42,
+      n: 210,
+      d: 38,
       name: 'BOOKSルーエ・青山ビル',
       signs: [
         [0.06, 0.46, 0x0284c7, 'BOOKSルーエ'],
@@ -349,7 +359,7 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     },
     {
       n: 256,
-      d: 40,
+      d: 38,
       name: 'サンロードプラザ・春木屋ビル',
       signs: [
         [0.08, 0.54, 0x059669, 'ココカラファイン'],
@@ -357,8 +367,8 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
       ],
     },
     {
-      n: 314,
-      d: 40,
+      n: 304,
+      d: 38,
       name: 'ボア・サンロードビル',
       signs: [
         [0.08, 0.52, 0x1d4ed8, 'リンデ'],
@@ -366,28 +376,28 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
       ],
     },
     {
-      n: 368,
-      d: 32,
-      name: 'もみじビル（北口角）',
-      signs: [[0.10, 0.90, 0x059669, '北口商店街']],
+      n: 356,
+      d: 38,
+      name: 'ラウンドワン吉祥寺',
+      signs: [[0.10, 0.90, 0xdc2626, 'ROUND1']],
     },
   ];
   srBuildings.forEach((b, i) => {
-    const srEast = sunroadE(b.n) + 6;
-    const ce = srEast + 12.5;
-    addOrientedRectM(ctx, ce, b.n, 22, b.d, THETA_SUNROAD, 'building', true, b.name, {
+    const srEast = sunroadE(b.n) + 5.5;
+    const ce = srEast + 11.5;
+    addOrientedRectM(ctx, ce, b.n, 21, b.d, THETA_SUNROAD, 'building', true, b.name, {
       heightScale: 1.0 + (i % 3) * 0.1,
-      wallColor: 0x222c3a,
-      roofColor: 0x1b2430,
-      signColor: 0x34d399,
+      wallColor: i === 0 ? 0x2f3b4c : 0x222c3a,
+      roofColor: i === 0 ? 0x232d3b : 0x1b2430,
+      signColor: i === 6 ? 0xdc2626 : 0x34d399,
     });
     for (const [t0, t1, col, lbl] of b.signs) {
-      addStorefrontSignEdgeM(ctx, ce, b.n, 22, b.d, THETA_SUNROAD, 'W', t0, t1, col, lbl, 12);
+      addStorefrontSignEdgeM(ctx, ce, b.n, 21, b.d, THETA_SUNROAD, 'W', t0, t1, col, lbl, 12);
     }
     if (i === 0) {
       // Right corner of Street View photo looking north from Heiwa-dori rotary!
-      addStorefrontSignEdgeM(ctx, ce, b.n, 22, b.d, THETA_SUNROAD, 'S', 0.06, 0.56, 0xdc2626, 'ホームメイト', 11);
-      addStorefrontSignEdgeM(ctx, ce, b.n, 22, b.d, THETA_SUNROAD, 'S', 0.58, 0.96, 0x0284c7, 'アパマンショップ', 11);
+      addStorefrontSignEdgeM(ctx, ce, b.n, 21, b.d, THETA_SUNROAD, 'S', 0.06, 0.56, 0xdc2626, 'ホームメイト', 11);
+      addStorefrontSignEdgeM(ctx, ce, b.n, 21, b.d, THETA_SUNROAD, 'S', 0.58, 0.96, 0x0284c7, 'アパマンショップ', 11);
     }
   });
 
@@ -395,10 +405,10 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
   buildOrientedEnterable1FM(ctx, {
     id: 'seiyu',
     label: '西友吉祥寺店',
-    ce: 123,
+    ce: 128,
     cn: 299,
-    wM: 38,
-    dM: 64,
+    wM: 30,
+    dM: 62,
     thetaRad: THETA_OODORI,
     wallThickM: 3.0,
     heightScale: 1.44,
@@ -420,8 +430,8 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     ],
     pillarsLocal: [[-7, -6], [7, -6], [-7, 6], [7, 6]],
   });
-  addStorefrontSignEdgeM(ctx, 123, 299, 34, 64, THETA_OODORI, 'E', 0.08, 0.48, 0xd97706, 'ドンキ(2F)', 12);
-  addStorefrontSignEdgeM(ctx, 123, 299, 34, 64, THETA_OODORI, 'E', 0.54, 0.92, 0x991b1b, '無印(3F)', 12);
+  addStorefrontSignEdgeM(ctx, 128, 299, 30, 62, THETA_OODORI, 'E', 0.08, 0.48, 0xd97706, 'ドンキ(2F)', 12);
+  addStorefrontSignEdgeM(ctx, 128, 299, 30, 62, THETA_OODORI, 'E', 0.54, 0.92, 0x991b1b, '無印(3F)', 12);
 
   // Mid-blocks along 吉祥寺大通り west edge south of Seiyu & north of Seiyu
   addOrientedRectM(ctx, 97, 178, 22, 66, THETA_OODORI, 'building', true, '本町一丁目東商ビル', {
@@ -430,7 +440,7 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     roofColor: 0x1c2530,
     signColor: 0x38bdf8,
   });
-  addOrientedRectM(ctx, 108, 238, 22, 34, THETA_OODORI, 'building', true, '大通り本町中ビル', {
+  addOrientedRectM(ctx, 118, 238, 22, 34, THETA_OODORI, 'building', true, '大通り本町中ビル', {
     heightScale: 1.06,
     wallColor: 0x262e3a,
     roofColor: 0x1d2530,
@@ -502,9 +512,16 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
     signColor: 0xfde68a,
   });
 
-  // West of Koen-dori between Nakamichi & Showa-dori
-  addOrientedRectM(ctx, -182, 134, 48, 42, THETA_KOEN, 'building', true, '本町二丁目南ビル', {
-    heightScale: 1.04,
+  // West of Koen-dori between Nakamichi & Showa-dori:
+  // Real みずほ銀行吉祥寺支店 (本町2-2-13, exact Zenrin WGS84 -191.5, +148.2) + adjacent south-east corner block
+  addOrientedRectM(ctx, -192, 148, 28, 26, THETA_KOEN, 'building', true, 'みずほ銀行吉祥寺支店', {
+    heightScale: 1.16,
+    wallColor: 0x233144,
+    roofColor: 0x182332,
+    signColor: 0x2563eb,
+  });
+  addOrientedRectM(ctx, -166, 125, 18, 24, THETA_KOEN, 'building', true, '本町二丁目南ビル', {
+    heightScale: 1.02,
     wallColor: 0x252d3c,
     roofColor: 0x1d2532,
     signColor: 0x38bdf8,
@@ -564,12 +581,19 @@ export function buildKichijojiBlocksNorth(ctx: KichijojiBuildCtx): void {
   );
 
   // ---- 7. 吉祥寺大通り東側: ヨドバシ吉祥寺 1F (WGS84 +167.3, +186.2) & 東口ビル群 ----
-  // Consolidated buildings south of Yodobashi (east of 吉祥寺大通り, north of JR)
-  addOrientedRectM(ctx, 134, 62, 34, 68, THETA_OODORI, 'building', true, 'みずほ銀行吉祥寺ビル', {
+  // Consolidated buildings south of Yodobashi (east of 吉祥寺大通り, north of JR) — real 三菱UFJ信託銀行 (本町1-17-3, e=+109.2, n=+86.0)
+  addOrientedRectM(ctx, 134, 66, 34, 62, THETA_OODORI, 'building', true, '三菱UFJ信託銀行ビル', {
     heightScale: 1.18,
     wallColor: 0x202b3a,
     roofColor: 0x182230,
     signColor: 0x38bdf8,
+  });
+  // Real みずほ銀行吉祥寺支店 (本町2-2-13, exact Zenrin WGS84 -191.5, +148.2 — WEST of Koen-dori!)
+  addOrientedRectM(ctx, -192, 148, 30, 28, THETA_JR, 'building', true, 'みずほ銀行吉祥寺支店', {
+    heightScale: 1.16,
+    wallColor: 0x233144,
+    roofColor: 0x182332,
+    signColor: 0x2563eb,
   });
 
   // Enterable 1F ヨドバシカメラ マルチメディア吉祥寺 (exact WGS84 +167.3, +186.2!)

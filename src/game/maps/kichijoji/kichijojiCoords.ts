@@ -99,7 +99,7 @@ export const THETA_ITSUKAICHI = Math.atan2(-0.086, 1); // WNW->ESE Itsukaichi-ka
 export const THETA_INOKASHIRA = Math.atan2(-0.16, 1); // WNW->ESE Inokashira-dori
 export const THETA_SUEHIRO = Math.atan2(-0.145, 1); // WNW->ESE Suehiro-dori
 export const THETA_OODORI = Math.atan2(1, 0.225) - Math.PI / 2; // aligned with Kichijoji Oodori NNE (-12.7°)
-export const THETA_SUNROAD = Math.atan2(1, 0.136) - Math.PI / 2; // aligned with Sunroad NNE (-7.7°)
+export const THETA_SUNROAD = Math.atan2(1, 0.285) - Math.PI / 2; // aligned with true Sunroad NNE (-15.9° from 8 Zenrin points)
 export const THETA_KOEN = Math.atan2(1, 0.13) - Math.PI / 2; // aligned with Koen-dori NNE (-7.4°)
 export const THETA_NANAI = Math.atan2(-1, -0.24) + Math.PI / 2; // aligned with Nanaibashi-dori SSW
 
@@ -133,8 +133,8 @@ export const jrN = (e: number): number => 3.0 - 0.125 * e;
 export const itsukaichiN = (e: number): number => 411.7 - 0.086 * e;
 export const heiwaN = (e: number): number => 72.0 - 0.125 * e;
 export const oodoriE = (n: number): number => 86.0 + 0.225 * n;
-export const sunroadE = (n: number): number => 24.0 + 0.136 * (n - 70);
-export const honchoShindoE = (n: number): number => 62.0 + 0.155 * (n - 70);
+export const sunroadE = (n: number): number => 6.0 + 0.285 * (n - 70);
+export const honchoShindoE = (n: number): number => 48.0 + 0.26 * (n - 70);
 export const keioE = (n: number): number => 38.0 - 0.435 * (n + 52);
 export const suehiroN = (e: number): number => -121.0 - 0.145 * (e - 74);
 

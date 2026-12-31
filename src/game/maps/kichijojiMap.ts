@@ -440,8 +440,8 @@ export function buildKichijojiOpenWorldMap(): KabukichoMapData {
     width: KICHIJOJI_WIDTH,
     height: KICHIJOJI_HEIGHT,
     playerSpawn: { x: mx(12), y: my(24) },
-    // Centered cleanly over Sunroad south entrance (24, 72)
-    neonArch: { x: mx(24 - 6), y: my(75), w: 12 * M, h: 28, label: 'サンロード商店街' },
+    // Centered cleanly over true WGS84 Sunroad south entrance (e=6, n=74)
+    neonArch: { x: mx(6 - 6), y: my(75), w: 12 * M, h: 28, label: 'サンロード商店街' },
     raidConfig: {
       pixelsPerMeter: 14,
       explorationDurationSec: 300,
