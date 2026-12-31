@@ -225,12 +225,13 @@ export function buildKichijojiBlocksSouth(ctx: KichijojiBuildCtx): void {
     roofColor: 0x26231a,
     signColor: 0xfbbf24,
   });
-  addOrientedRectM(ctx, -70, -76, 52, 20, THETA_INOKASHIRA, 'building', true, 'パーク南ビル', {
+  addOrientedRectM(ctx, -70, -76, 52, 20, THETA_INOKASHIRA, 'building', true, '三井吉祥寺ビル', {
     heightScale: 1.06,
     wallColor: 0x262e3c,
     roofColor: 0x1e2532,
     signColor: 0x34d399,
   });
+  addStorefrontSignEdgeM(ctx, -70, -76, 52, 20, THETA_INOKASHIRA, 'S', 0.62, 0.96, 0x1e3a8a, 'SUIT SQUARE', 10);
 
   // Enterable 1F 丸井吉祥寺店 (WGS84 -49.1, -124.5 — south of 井の頭通り, east of 七井橋通り!)
   buildOrientedEnterable1FM(ctx, {
@@ -364,14 +365,15 @@ export function buildKichijojiBlocksSouth(ctx: KichijojiBuildCtx): void {
   // 井の頭弁財天 本堂 (ON 弁天島 inside western 弁天池 basin!)
   addRectM(ctx, -356, -366, -330, -344, 'shrine', true, '井の頭弁財天', { heightScale: 0.8 });
 
-  // 野外ステージ & ペパカフェ売店 (NORTH shore EAST of ボート場 & 七井橋!)
-  addOrientedRectM(ctx, -142, -360, 28, 16, -0.36, 'building', true, '野外ステージ', {
+  // 野外ステージ (NORTH shore EAST of 七井橋 — exact WGS84 -90.2, -354.0!)
+  addOrientedRectM(ctx, -94, -356, 28, 16, -0.36, 'building', true, '野外ステージ', {
     heightScale: 0.65,
     wallColor: 0x2d3330,
     roofColor: 0x232926,
     signColor: 0x86efac,
   });
-  addOrientedRectM(ctx, -96, -374, 18, 12, -0.36, 'building', true, 'パーク売店・カフェ', {
+  // ペパカフェ・フォレスト (SOUTH shore east of boat pier — exact WGS84 -257.2, -461.9!)
+  addOrientedRectM(ctx, -254, -464, 18, 12, -0.36, 'building', true, 'ペパカフェ・フォレスト', {
     heightScale: 0.54,
     wallColor: 0x3b2d24,
     roofColor: 0x2e231c,

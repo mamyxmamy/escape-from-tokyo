@@ -79,6 +79,8 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
     // Diagonal Boat Pond -> Hyotan Pond corridor
     const pondCenterN = -426 - (e + 160) * 0.42;
     if (e >= -220 && e <= 258 && Math.abs(n - pondCenterN) < 62) return true;
+    // Pepa Cafe Forest clearing on south shore (-254, -464)
+    if (Math.hypot(e + 254, n + 464) < 18) return true;
     // Nanaibashi approach stairs
     if (e > -216 && e < -140 && n > -360 && n < -286) return true;
     // Keio corridor east of pond
@@ -222,9 +224,9 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
       )
     );
   }
-  // Connect north promenade to Outdoor Stage & Park Cafes
-  sidewalks.push(makeSidewalkRibbonM(-142, -386, -142, -360, 12.0, 0x3b352d));
-  sidewalks.push(makeSidewalkRibbonM(-96, -398, -96, -376, 10.0, 0x3b352d));
+  // Connect north promenade to Outdoor Stage (-94, -356) & south shore to Pepa Cafe (-254, -464)
+  sidewalks.push(makeSidewalkRibbonM(-94, -398, -94, -356, 12.0, 0x3b352d));
+  sidewalks.push(makeSidewalkRibbonM(-246, -442, -254, -464, 10.0, 0x3a342c));
   // Suiseibutsuen interior garden paths
   sidewalks.push(makeSidewalkRibbonM(-402, -310, -350, -304, 7.0, 0x2f4335));
   // Hachimangu stone approach (参道) from Itsukaichi-kaido north to Honden
@@ -372,13 +374,13 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
     makeAngledPlazaM(224, -578, 214, -604, 7.2, 0x634b35, 0xd6bfa2, 18),
     // ボート場桟橋（北岸・七井橋のすぐ東 — ゼンリン実座標 -204, -396！）
     makeAngledPlazaM(-192, -376, -206, -410, 18, 0x5c4632, 0xd6bfa2, 20),
-    // 野外ステージ前広場（北岸・ボート場東）
-    makeOrientedPlazaBoxM(-142, -366, 36, 22, -0.36, 0x3f3c33, 0x86efac, 26),
+    // 野外ステージ前広場（北岸・ボート場東、実座標 -94, -356）
+    makeOrientedPlazaBoxM(-94, -366, 36, 22, -0.36, 0x3f3c33, 0x86efac, 26),
     // 水生物園（分園）観察デッキ（七井橋の西！）
     makeOrientedPlazaBoxM(-388, -302, 48, 30, 0.14, 0x263f32, 0x86efac, 26),
   ];
 
-  // 6. Aerial-Exact Curb-to-Curb Tactile Crosswalks (34 oriented zebra crossings!)
+  // 6. Aerial-Exact Curb-to-Curb Tactile Crosswalks (35 oriented zebra crossings!)
   const crosswalks: KichijojiInfraBundle['crosswalks'] = [];
   const lineCrosswalks: LineCrosswalkShape[] = [
     // 1. 丸井前大横断歩道（公園口・七井橋通り入口の象徴！）
@@ -400,8 +402,9 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
     // 13–14. 中道通り入口（ユニクロ前・公園通り西縁）＆吉祥寺通り×中道通り
     makeCrosswalkM(-158, 36.5, -157, 45.5, 3.8),
     makeCrosswalkM(-299, 64, -281, 64, 4.0),
-    // 15. サンロード南入口（平和通り横断）
-    makeCrosswalkM(24, 61.5, 25.5, 76.5, 5.4),
+    // 15. 平和通り横断（ロータリー西端・P.S.FA前）＆サンロード南口V字横断（サンドラッグ/三菱UFJ前）
+    makeCrosswalkM(-26, 68, -24, 83, 4.6),
+    makeCrosswalkM(8, 63, 14, 78, 5.0),
     // 16–18. 吉祥寺大通り × 北口ロータリー・JRガード前後
     makeCrosswalkM(90, 74, 112, 69, 4.4), // rotary N
     makeCrosswalkM(82, 24, 104, 19, 4.4), // JR north
@@ -478,15 +481,15 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
     },
     {
       points: makeRibbonPoly(mx(-60), my(82), mx(-54), my(112), 9.5 * M),
-      roofColor: 0x38bdf8,
-      ribColor: 0x93c5fd,
+      roofColor: 0xcbd5e1,
+      ribColor: 0xf8fafc,
       axisAngle: Math.atan2(my(112) - my(82), mx(-54) - mx(-60)),
       label: 'ダイヤ街 South',
     },
     {
       points: makeRibbonPoly(mx(-54), my(112), mx(-4), my(116), 9.5 * M),
-      roofColor: 0x38bdf8,
-      ribColor: 0x93c5fd,
+      roofColor: 0xcbd5e1,
+      ribColor: 0xf8fafc,
       axisAngle: Math.atan2(my(116) - my(112), mx(-4) - mx(-54)),
       label: 'ダイヤ街 East',
     },
@@ -499,8 +502,8 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
     },
     {
       points: makeRibbonPoly(mx(-54), my(112), mx(-124), my(134), 9.5 * M),
-      roofColor: 0x38bdf8,
-      ribColor: 0x93c5fd,
+      roofColor: 0xcbd5e1,
+      ribColor: 0xf8fafc,
       axisAngle: Math.atan2(my(134) - my(112), mx(-124) - mx(-54)),
       label: 'ダイヤ街 West',
     },
@@ -587,7 +590,7 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
   const landmarks: MapLandmark[] = [
     { x: mx(10), y: my(28), radius: 22, kind: 'statue', label: 'ゾウのはな子像', color: 0x94a3b8 },
     { x: mx(24), y: my(76), radius: 18, kind: 'clock_tower', label: 'サンロード時計', color: 0x6ee7b7 },
-    { x: mx(-60), y: my(92), radius: 15, kind: 'queue_cones', label: '丸メンチ行列', color: 0xfbbf24 },
+    { x: mx(-88), y: my(130), radius: 15, kind: 'queue_cones', label: '丸メンチ行列', color: 0xfbbf24 },
     { x: mx(35), y: my(424), radius: 28, kind: 'torii', label: '武蔵野八幡宮 大鳥居', color: 0xdc2626 },
     { x: mx(54), y: my(456), radius: 18, kind: 'fountain', label: '手水舎', color: 0x7dd3fc },
     { x: mx(-318), y: my(-334), radius: 22, kind: 'torii', label: '弁財天 鳥居', color: 0xdc2626 },
