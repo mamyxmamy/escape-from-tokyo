@@ -28,7 +28,7 @@ export class MapRenderer {
       width: map.width,
       height: map.height,
     });
-    this.asphaltTiling.alpha = map.geoOverlay ? 0.24 : 0.34;
+    this.asphaltTiling.alpha = map.geoOverlay ? 0.06 : 0.34;
 
     if (map.geoOverlay) {
       this.gsiTileLayer = new GsiTileLayer(map.geoOverlay);
@@ -114,7 +114,7 @@ export class MapRenderer {
           height: pl.rect.h,
         });
         ts.position.set(pl.rect.x, pl.rect.y);
-        ts.alpha = 0.24;
+        ts.alpha = this.map.geoOverlay ? 0.14 : 0.24;
         this.container.addChildAt(ts, 2);
       }
     }
@@ -155,14 +155,14 @@ export class MapRenderer {
         );
       g.rect(z.rect.x, z.rect.y, z.rect.w, z.rect.h).fill({
         color: z.tint,
-        alpha: !theme || overlapsCutout ? 0.22 : this.map.geoOverlay ? 0.14 : 0.78,
+        alpha: !theme || overlapsCutout ? 0.22 : this.map.geoOverlay ? 0.06 : 0.78,
       });
     }
 
     if (theme) {
       // Natural parks & layered tree canopies rendered beneath roads/sidewalks
       if (theme.parks) {
-        const parkAlpha = this.map.geoOverlay ? 0.56 : 1.0;
+        const parkAlpha = this.map.geoOverlay ? 0.28 : 1.0;
         for (const pk of theme.parks) {
           if (pk.points.length < 6) continue;
           g.poly(pk.points).fill({ color: pk.color ?? 0x13261d, alpha: parkAlpha });
@@ -202,7 +202,7 @@ export class MapRenderer {
 
       // Standard rectangular roads
       for (const road of theme.roads) {
-        const roadAlpha = rectOverlapsCutout(road.rect) ? 0.72 : 1;
+        const roadAlpha = rectOverlapsCutout(road.rect) ? 0.62 : this.map.geoOverlay ? 0.44 : 1;
         g.rect(road.rect.x, road.rect.y, road.rect.w, road.rect.h).fill({
           color: road.color,
           alpha: roadAlpha,
@@ -211,20 +211,24 @@ export class MapRenderer {
         if (road.dashedAxis === 'h') {
           const cy = road.rect.y + road.rect.h / 2 - 3;
           for (let x = road.rect.x + 60; x < road.rect.x + road.rect.w - 60; x += 96) {
-            g.rect(x, cy, 48, 7).fill({ color: dashCol, alpha: 0.36 });
+            g.rect(x, cy, 48, 7).fill({ color: dashCol, alpha: 0.46 });
           }
         } else if (road.dashedAxis === 'v') {
           const cx = road.rect.x + road.rect.w / 2 - 4;
           for (let y = road.rect.y + 60; y < road.rect.y + road.rect.h - 60; y += 84) {
-            g.rect(cx, y, 8, 42).fill({ color: dashCol, alpha: 0.36 });
+            g.rect(cx, y, 8, 42).fill({ color: dashCol, alpha: 0.46 });
           }
         }
       }
 
       // Diagonal / polygonal radial roads (Shibuya, Hachioji, Kichijoji angled arterials)
       if (theme.polyRoads) {
+        const polyRoadAlpha = cutout ? 0.62 : this.map.geoOverlay ? 0.46 : 1;
         for (const pr of theme.polyRoads) {
-          g.poly(pr.points).fill({ color: pr.color, alpha: cutout ? 0.72 : 1 });
+          g.poly(pr.points).fill({ color: pr.color, alpha: polyRoadAlpha });
+          if (this.map.geoOverlay) {
+            g.poly(pr.points).stroke({ width: 1.5, color: 0x94a3b8, alpha: 0.28 });
+          }
           if (pr.centerLine) {
             const { x1, y1, x2, y2, color } = pr.centerLine;
             const total = Math.hypot(x2 - x1, y2 - y1);
@@ -235,7 +239,7 @@ export class MapRenderer {
                 const segEnd = Math.min(total - 20, d + 40);
                 g.moveTo(x1 + ux * d, y1 + uy * d)
                   .lineTo(x1 + ux * segEnd, y1 + uy * segEnd)
-                  .stroke({ width: 6, color, alpha: 0.38 });
+                  .stroke({ width: 6, color, alpha: 0.56 });
               }
             }
           }
@@ -244,12 +248,12 @@ export class MapRenderer {
 
       // Paved plazas (rectangular or oriented polygon bridges/plazas)
       for (const plaza of theme.plazas) {
-        const plazaAlpha = rectOverlapsCutout(plaza.rect) ? 0.72 : 1;
+        const plazaAlpha = rectOverlapsCutout(plaza.rect) ? 0.62 : this.map.geoOverlay ? 0.42 : 1;
         const step = plaza.gridStep ?? 54;
         const gridCol = plaza.gridColor ?? 0x64748b;
         if (plaza.points && plaza.points.length >= 6) {
           g.poly(plaza.points).fill({ color: plaza.color, alpha: plazaAlpha });
-          g.poly(plaza.points).stroke({ width: 1.6, color: gridCol, alpha: 0.42 });
+          g.poly(plaza.points).stroke({ width: 1.8, color: gridCol, alpha: this.map.geoOverlay ? 0.58 : 0.42 });
           const ang = plaza.angle ?? 0;
           const ux = Math.cos(ang);
           const uy = Math.sin(ang);
@@ -286,7 +290,7 @@ export class MapRenderer {
             const mxMid = (sx + ex) / 2;
             const myMid = (sy + ey) / 2;
             if (pointInPolygon(mxMid, myMid, plaza.points)) {
-              g.moveTo(sx, sy).lineTo(ex, ey).stroke({ width: 1, color: gridCol, alpha: 0.24 });
+              g.moveTo(sx, sy).lineTo(ex, ey).stroke({ width: 1, color: gridCol, alpha: 0.34 });
             }
           }
         } else {
@@ -297,29 +301,30 @@ export class MapRenderer {
           for (let x = plaza.rect.x; x <= plaza.rect.x + plaza.rect.w; x += step) {
             g.moveTo(x, plaza.rect.y)
               .lineTo(x, plaza.rect.y + plaza.rect.h)
-              .stroke({ width: 1, color: gridCol, alpha: 0.18 });
+              .stroke({ width: 1, color: gridCol, alpha: 0.28 });
           }
           for (let y = plaza.rect.y; y <= plaza.rect.y + plaza.rect.h; y += step) {
             g.moveTo(plaza.rect.x, y)
               .lineTo(plaza.rect.x + plaza.rect.w, y)
-              .stroke({ width: 1, color: gridCol, alpha: 0.18 });
+              .stroke({ width: 1, color: gridCol, alpha: 0.28 });
           }
         }
       }
 
       // Raised city-block sidewalks & curbstones framing building footprints
       if (theme.sidewalks) {
+        const swAlpha = this.map.geoOverlay ? 0.46 : 1;
         for (const sw of theme.sidewalks) {
-          const fillCol = sw.color ?? 0x2a3441;
+          const fillCol = sw.color ?? 0x3b4450;
           if (sw.points && sw.points.length >= 6) {
-            g.poly(sw.points).fill({ color: fillCol });
-            g.poly(sw.points).stroke({ width: 2, color: 0x64748b, alpha: 0.55 });
+            g.poly(sw.points).fill({ color: fillCol, alpha: swAlpha });
+            g.poly(sw.points).stroke({ width: 2, color: 0x94a3b8, alpha: 0.62 });
           } else if (sw.rect) {
-            g.rect(sw.rect.x, sw.rect.y, sw.rect.w, sw.rect.h).fill({ color: fillCol });
+            g.rect(sw.rect.x, sw.rect.y, sw.rect.w, sw.rect.h).fill({ color: fillCol, alpha: swAlpha });
             g.rect(sw.rect.x, sw.rect.y, sw.rect.w, sw.rect.h).stroke({
               width: 2,
-              color: 0x64748b,
-              alpha: 0.55,
+              color: 0x94a3b8,
+              alpha: 0.62,
             });
           }
         }

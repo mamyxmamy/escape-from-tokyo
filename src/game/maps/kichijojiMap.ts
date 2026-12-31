@@ -236,11 +236,11 @@ export function buildKichijojiOpenWorldMap(): KabukichoMapData {
 
   // Inokashira Park (Suiseibutsuen, Benzaiten, Boat Pier, Outdoor Stage, South Shore, Hyotan-bashi)
   cs(-386, -310, 'syringe');
-  cs(-342, -340, 'military', 'purple');
-  cs(-198, -390, 'military', 'green');
-  cs(-142, -372, 'military', 'blue');
-  cs(-96, -384, 'wood');
-  cs(-52, -514, 'syringe');
+  cs(-344, -342, 'military', 'purple');
+  cs(-238, -378, 'military', 'green');
+  cs(-138, -334, 'military', 'blue');
+  cs(-88, -372, 'wood');
+  cs(-52, -502, 'syringe');
   cs(222, -586, 'military', 'blue');
 
   // ---- 90 Zombies (NO riot/elite inside Harmonica 4.2m alleys!) ----
@@ -354,94 +354,91 @@ export function buildKichijojiOpenWorldMap(): KabukichoMapData {
 
   // Inokashira Park (Suiseibutsuen, Benzaiten, Bridges, Boat Pier, Stage, South Shore, Hyotan)
   zs(-392, -310, 'walker');
-  zs(-344, -370, 'elite');
-  zs(-312, -326, 'shrieker');
-  zs(-226, -412, 'runner');
-  zs(-196, -378, 'walker');
-  zs(-142, -380, 'runner');
-  zs(-44, -428, 'walker');
+  zs(-344, -374, 'elite');
+  zs(-316, -316, 'shrieker');
+  zs(-226, -342, 'runner');
+  zs(-238, -374, 'walker');
+  zs(-134, -334, 'runner');
+  zs(-44, -476, 'walker');
   zs(56, -468, 'runner');
-  zs(-64, -504, 'riot');
+  zs(-64, -482, 'riot');
   zs(118, -562, 'walker');
   zs(222, -592, 'riot');
 
   // ---- 14 Extraction Candidates spanning N / W / E / S ----
   const extractionCandidates = [
-    { x: mx(35), y: my(424), name: '武蔵野八幡宮・大鳥居前' },
-    { x: mx(70), y: my(406), name: 'サンロード北口・五日市街道' },
-    { x: mx(175), y: my(396), name: '大通り北・四軒寺東' },
+    { x: mx(36), y: my(436), name: '武蔵野八幡宮・大鳥居前' },
+    { x: mx(sunroadE(404)), y: my(404), name: 'サンロード北口・五日市街道' },
+    { x: mx(195), y: my(388), name: '大通り北・四軒寺東' },
     { x: mx(-114), y: my(316), name: '東急北・八丁通り' },
-    { x: mx(-418), y: my(72), name: '中道通り西口' },
+    { x: mx(-418), y: my(126), name: '中道通り西口' },
     { x: mx(222), y: my(182), name: 'ヨドバシカメラ東口' },
     { x: mx(292), y: my(suehiroN(292)), name: '末広通り東口' },
-    { x: mx(-292), y: my(-55), name: 'いせや総本店・公園入口' },
+    { x: mx(-268), y: my(-68), name: 'いせや総本店・公園入口' },
     { x: mx(-424), y: my(-228), name: '自然文化園正門前（吉祥寺通り）' },
     { x: mx(-344), y: my(-338), name: '井の頭弁財天（弁天島）' },
-    { x: mx(-226), y: my(-412), name: '井の頭公園・七井橋' },
-    { x: mx(-164), y: my(-382), name: 'ボート場・野外ステージ前' },
-    { x: mx(-34), y: my(-514), name: '井の頭池南岸園路' },
+    { x: mx(-226), y: my(-342), name: '井の頭公園・七井橋' },
+    { x: mx(-136), y: my(-336), name: 'ボート場・野外ステージ前' },
+    { x: mx(-34), y: my(-498), name: '井の頭池南岸園路' },
     { x: mx(244), y: my(-608), name: 'ひょうたん橋・井の頭公園駅口' },
   ];
 
-  // ---- Clean World Floor Labels ----
-  const [hE1, hN1] = localToEN(-71, 49, 34, -14, THETA_JR);
-  const [hE2, hN2] = localToEN(-71, 49, 16, 14, THETA_JR);
-  const [hE3, hN3] = localToEN(-71, 49, -2, -14, THETA_JR);
-  const [hE4, hN4] = localToEN(-71, 49, -20, 14, THETA_JR);
-  const [hE5, hN5] = localToEN(-71, 49, -38, -14, THETA_JR);
+  // ---- Clean World Floor Labels (GSI-aligned v18!) ----
+  const [hE1, hN1] = localToEN(-72, 68, 34, -14, THETA_JR);
+  const [hE2, hN2] = localToEN(-72, 68, 16, 14, THETA_JR);
+  const [hE3, hN3] = localToEN(-72, 68, -2, -14, THETA_JR);
+  const [hE4, hN4] = localToEN(-72, 68, -20, 14, THETA_JR);
+  const [hE5, hN5] = localToEN(-72, 68, -38, -14, THETA_JR);
 
   const labels = [
     // Station & Rotary
-    { text: 'JR吉祥寺駅', x: mx(0), y: my(2), color: 0xf8fafc, size: 18 },
-    { text: '南北自由通路（はなこみち）', x: mx(0), y: my(-14), color: 0xcbd5e1, size: 11 },
-    { text: '北口バスロータリー', x: mx(36), y: my(18), color: 0x6ee7b7, size: 14 },
+    { text: 'JR吉祥寺駅', x: mx(0), y: my(12), color: 0xf8fafc, size: 18 },
+    { text: '南北自由通路（はなこみち）', x: mx(-3), y: my(-6), color: 0xcbd5e1, size: 11 },
+    { text: '北口バスロータリー', x: mx(34), y: my(54), color: 0x6ee7b7, size: 14 },
     // Harmonica Yokocho 5 alleys (real East -> West order!)
-    { text: 'ハモニカ横丁', x: mx(-71), y: my(72), color: 0xfdba74, size: 15 },
+    { text: 'ハモニカ横丁', x: mx(-72), y: my(88), color: 0xfdba74, size: 15 },
     { text: '仲見世', x: mx(hE1), y: my(hN1), color: 0xfde68a, size: 10 },
     { text: '中央', x: mx(hE2), y: my(hN2), color: 0xfde68a, size: 10 },
     { text: '朝日', x: mx(hE3), y: my(hN3), color: 0xfde68a, size: 10 },
     { text: 'のれん', x: mx(hE4), y: my(hN4), color: 0xfde68a, size: 10 },
     { text: '祥和会', x: mx(hE5), y: my(hN5), color: 0xfde68a, size: 10 },
     // Arterials & Shopping Streets
-    { text: '平和通り', x: mx(-56), y: my(80), color: 0xe2e8f0, size: 13 },
-    { text: '元町通り', x: mx(-32), y: my(164), color: 0xcbd5e1, size: 12 },
-    { text: '大正通り', x: mx(-148), y: my(248), color: 0xcbd5e1, size: 12 },
-    { text: '八丁通り', x: mx(-160), y: my(312), color: 0xcbd5e1, size: 12 },
-    { text: '昭和通り', x: mx(-200), y: my(172), color: 0xcbd5e1, size: 12 },
-    { text: 'プチロード', x: mx(-103), y: my(212), color: 0xcbd5e1, size: 11 },
-    { text: '本町新道', x: mx(82), y: my(220), color: 0xcbd5e1, size: 12 },
-    { text: '中道通り入口', x: mx(-221), y: my(47), color: 0xfef3c7, size: 12 },
-    { text: '中道通り', x: mx(-320), y: my(58), color: 0xfef3c7, size: 13 },
+    { text: '平和通り', x: mx(-72), y: my(38), color: 0xf8fafc, size: 13 },
+    { text: '元町通り', x: mx(-42), y: my(142), color: 0xcbd5e1, size: 12 },
+    { text: '大正通り', x: mx(-148), y: my(226), color: 0xcbd5e1, size: 12 },
+    { text: '八丁通り', x: mx(-160), y: my(290), color: 0xcbd5e1, size: 12 },
+    { text: '昭和通り', x: mx(-196), y: my(154), color: 0xcbd5e1, size: 12 },
+    { text: '本町新道', x: mx(101), y: my(220), color: 0xcbd5e1, size: 12 },
+    { text: '中道通り', x: mx(-320), y: my(94), color: 0xfef3c7, size: 13 },
     { text: 'サンロード商店街', x: mx(sunroadE(240)), y: my(240), color: 0x6ee7b7, size: 13 },
-    { text: '公園通り（東急前）', x: mx(-120), y: my(190), color: 0xfde68a, size: 13 },
-    { text: '吉祥寺通り', x: mx(-302), y: my(190), color: 0xfde68a, size: 14 },
-    { text: '吉祥寺大通り（ヨドバシ前）', x: mx(oodoriE(146)), y: my(146), color: 0xfde68a, size: 13 },
+    { text: '公園通り（東急前）', x: mx(-138), y: my(210), color: 0xfde68a, size: 13 },
+    { text: '吉祥寺通り', x: mx(-212), y: my(160), color: 0xfde68a, size: 14 },
+    { text: '吉祥寺大通り（ヨドバシ前）', x: mx(oodoriE(168)), y: my(168), color: 0xfde68a, size: 13 },
     { text: '五日市街道', x: mx(112), y: my(itsukaichiN(112)), color: 0xe2e8f0, size: 15 },
     { text: '井の頭通り', x: mx(-20), y: my(inokashiraN(-20)), color: 0xfbbf24, size: 15 },
-    { text: 'パークロード', x: mx(-74), y: my(-54), color: 0xe2e8f0, size: 12 },
+    { text: 'パークロード', x: mx(-74), y: my(-48), color: 0xe2e8f0, size: 12 },
     { text: '末広通り', x: mx(206), y: my(suehiroN(206)), color: 0x6ee7b7, size: 13 },
-    { text: '七井橋通り', x: mx(-130), y: my(-224), color: 0xfdba74, size: 13 },
-    { text: '女子大通り・シアター方面 →', x: mx(255), y: my(213), color: 0x94a3b8, size: 11 },
+    { text: '七井橋通り', x: mx(-138), y: my(-250), color: 0xfdba74, size: 13 },
     // Precincts, Park & Real Bridges
-    { text: 'GREENING広場', x: mx(-32), y: my(212), color: 0x86efac, size: 11 },
+    { text: 'GREENING広場', x: mx(-22), y: my(184), color: 0x86efac, size: 11 },
     { text: '武蔵野八幡宮', x: mx(41), y: my(464), color: 0xfca5a5, size: 15 },
-    { text: '水生物園（分園）', x: mx(-388), y: my(-308), color: 0x86efac, size: 12 },
-    { text: 'お茶の水橋', x: mx(-424), y: my(-338), color: 0xfde68a, size: 11 },
-    { text: '弁天橋', x: mx(-310), y: my(-326), color: 0xfde68a, size: 11 },
-    { text: '狛江橋', x: mx(-350), y: my(-388), color: 0xfde68a, size: 11 },
-    { text: '七井橋', x: mx(-226), y: my(-412), color: 0x86efac, size: 14 },
-    { text: 'ボート場桟橋', x: mx(-198), y: my(-394), color: 0xfef3c7, size: 12 },
-    { text: 'ひょうたん橋', x: mx(219), y: my(-590), color: 0xfde68a, size: 12 },
+    { text: '水生物園（分園）', x: mx(-392), y: my(-306), color: 0x86efac, size: 12 },
+    { text: 'お茶の水橋', x: mx(-412), y: my(-340), color: 0xfde68a, size: 11 },
+    { text: '弁天橋', x: mx(-318), y: my(-318), color: 0xfde68a, size: 11 },
+    { text: '狛江橋', x: mx(-350), y: my(-382), color: 0xfde68a, size: 11 },
+    { text: '七井橋', x: mx(-226), y: my(-342), color: 0x86efac, size: 14 },
+    { text: 'ボート場桟橋', x: mx(-236), y: my(-380), color: 0xfef3c7, size: 12 },
+    { text: 'ひょうたん橋', x: mx(220), y: my(-590), color: 0xfde68a, size: 12 },
     { text: '井の頭公園駅口', x: mx(248), y: my(-612), color: 0x86efac, size: 11 },
-    { text: '池畔園路（南岸）', x: mx(-34), y: my(-522), color: 0xd6bfa2, size: 12 },
+    { text: '池畔園路（南岸）', x: mx(-18), y: my(-498), color: 0xd6bfa2, size: 12 },
   ];
 
   return sanitizeMapSpawns({
     width: KICHIJOJI_WIDTH,
     height: KICHIJOJI_HEIGHT,
-    playerSpawn: { x: mx(12), y: my(24) },
-    // Centered cleanly over true WGS84 Sunroad south entrance (e=6, n=74)
-    neonArch: { x: mx(6 - 6), y: my(75), w: 12 * M, h: 28, label: 'サンロード商店街' },
+    playerSpawn: { x: mx(26), y: my(48) },
+    // Centered cleanly inside true GSI Sunroad south entrance (north of crosswalk)
+    neonArch: { x: mx(sunroadE(96) - 6), y: my(96), w: 12 * M, h: 28, label: 'サンロード商店街' },
     raidConfig: {
       pixelsPerMeter: 14,
       explorationDurationSec: 300,
@@ -471,8 +468,8 @@ export function buildKichijojiOpenWorldMap(): KabukichoMapData {
       anchorLon: ANCHOR_LON,
       pixelsPerMeter: M,
       zoom: 18,
-      alpha: 0.42,
-      tint: 0x7b8ea8,
+      alpha: 0.74,
+      tint: 0xb8c8dc,
       attribution: '出典：国土地理院（地理院タイル）',
     },
     visualTheme: {

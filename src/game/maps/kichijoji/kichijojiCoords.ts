@@ -93,15 +93,16 @@ export const polyM = (pairs: [number, number][]): number[] => {
   return out;
 };
 
-// Grid bearing constants (CCW radians in meter (e, n) space)
-export const THETA_JR = Math.atan2(-0.125, 1); // WNW->ESE JR / Heiwa / Atre grid
-export const THETA_ITSUKAICHI = Math.atan2(-0.086, 1); // WNW->ESE Itsukaichi-kaido
-export const THETA_INOKASHIRA = Math.atan2(-0.16, 1); // WNW->ESE Inokashira-dori
-export const THETA_SUEHIRO = Math.atan2(-0.145, 1); // WNW->ESE Suehiro-dori
-export const THETA_OODORI = Math.atan2(1, 0.225) - Math.PI / 2; // aligned with Kichijoji Oodori NNE (-12.7°)
-export const THETA_SUNROAD = Math.atan2(1, 0.285) - Math.PI / 2; // aligned with true Sunroad NNE (-15.9° from 8 Zenrin points)
-export const THETA_KOEN = Math.atan2(1, 0.13) - Math.PI / 2; // aligned with Koen-dori NNE (-7.4°)
-export const THETA_NANAI = Math.atan2(-1, -0.24) + Math.PI / 2; // aligned with Nanaibashi-dori SSW
+// Grid bearing constants (CCW radians in meter (e, n) space) — verified directly on GSI zoom-18 aerial photo!
+export const THETA_JR = Math.atan2(0.016, 1); // +0.92° almost horizontal JR Chuo/Sobu tracks
+export const THETA_GRID = Math.atan2(-0.377, 1); // -20.66° WNW->ESE grid perpendicular to NNE shopping avenues
+export const THETA_ITSUKAICHI = Math.atan2(-0.195, 1); // WNW->ESE Itsukaichi-kaido
+export const THETA_INOKASHIRA = Math.atan2(-0.24, 1); // WNW->ESE Inokashira-dori
+export const THETA_SUEHIRO = Math.atan2(-0.33, 1); // WNW->ESE Suehiro-dori
+export const THETA_OODORI = Math.atan2(1, 0.377) - Math.PI / 2; // -20.66° NNE Kichijoji Oodori
+export const THETA_SUNROAD = Math.atan2(1, 0.377) - Math.PI / 2; // -20.66° NNE Sunroad (matches real white arcade roof!)
+export const THETA_KOEN = Math.atan2(1, 0.377) - Math.PI / 2; // -20.66° NNE Koen-dori / Musashi-dori
+export const THETA_NANAI = Math.atan2(-1, -0.377) + Math.PI / 2; // SSW Nanaibashi-dori
 
 // Helper to interpolate piecewise polylines
 function samplePolylineE(nodes: [number, number][], n: number): number {
@@ -128,58 +129,81 @@ function samplePolylineN(nodes: [number, number][], e: number): number {
   return e < nodes[0][0] ? nodes[0][1] : nodes[nodes.length - 1][1];
 }
 
-// Verified geodetic centerlines (meters relative to JR Kichijoji Station)
-export const jrN = (e: number): number => 3.0 - 0.125 * e;
-export const itsukaichiN = (e: number): number => 411.7 - 0.086 * e;
-export const heiwaN = (e: number): number => 72.0 - 0.125 * e;
-export const oodoriE = (n: number): number => 86.0 + 0.225 * n;
-export const sunroadE = (n: number): number => 6.0 + 0.285 * (n - 70);
-export const honchoShindoE = (n: number): number => 48.0 + 0.26 * (n - 70);
-export const keioE = (n: number): number => 38.0 - 0.435 * (n + 52);
-export const suehiroN = (e: number): number => -121.0 - 0.145 * (e - 74);
+// Verified GSI zoom-18 aerial centerlines (meters relative to JR Kichijoji Station)
+export const jrN = (e: number): number => 12.0 + 0.016 * e;
+export const itsukaichiN = (e: number): number => 434.0 - 0.195 * e;
+export const heiwaN = (e: number): number => 38.0 + 0.008 * e;
+export const sunroadE = (n: number): number => 13.0 + 0.377 * (n - 82);
+export const honchoShindoE = (n: number): number => 56.0 + 0.377 * (n - 100);
+export const suehiroN = (e: number): number => -120.0 - 0.33 * (e - 62);
+
+export const OODORI_NODES: [number, number][] = [
+  [242, 515],
+  [195, 388],
+  [150, 268],
+  [112, 168],
+  [85, 92],
+  [82, 42],
+  [76, -32],
+  [60, -108],
+];
+export const oodoriE = (n: number): number => samplePolylineE(OODORI_NODES, n);
+
+export const KEIO_NODES: [number, number][] = [
+  [40, -68],
+  [82, -148],
+  [118, -238],
+  [148, -338],
+  [182, -432],
+  [222, -520],
+  [264, -604],
+];
+export const keioE = (n: number): number => samplePolylineE(KEIO_NODES, n);
 
 export const INOKASHIRA_NODES: [number, number][] = [
-  [-445, -26],
-  [-275, -55],
-  [-164, -84],
-  [-92, -97],
-  [-49, -102],
-  [62, -124],
-  [315, -162],
+  [-445, -172],
+  [-320, -110],
+  [-268, -68],
+  [-160, -76],
+  [-60, -100],
+  [60, -124],
+  [180, -158],
+  [315, -192],
 ];
 export const inokashiraN = (e: number): number => samplePolylineN(INOKASHIRA_NODES, e);
 
 export const KOEN_NODES: [number, number][] = [
-  [10, 570],
-  [-4, 495],
-  [-18, 413],
-  [-108, 268],
-  [-124, 165],
-  [-136, 88],
-  [-152, 21],
-  [-164, -84],
+  [-12, 558],
+  [-50, 456],
+  [-96, 336],
+  [-132, 240],
+  [-166, 152],
+  [-195, 75],
+  [-220, 10],
+  [-268, -68],
 ];
 export const koenE = (n: number): number => samplePolylineE(KOEN_NODES, n);
 
 export const KICHIJOJI_DORI_NODES: [number, number][] = [
-  [-230, 570],
-  [-256, 434],
-  [-292, 40],
-  [-292, -55],
-  [-296, -122],
-  [-418, -275],
-  [-432, -345],
-  [-432, -620],
+  [-82, 560],
+  [-125, 430],
+  [-170, 290],
+  [-212, 160],
+  [-250, 40],
+  [-268, -68],
+  [-330, -110],
+  [-405, -240],
+  [-430, -340],
+  [-435, -620],
 ];
 export const kichijojiDoriE = (n: number): number => samplePolylineE(KICHIJOJI_DORI_NODES, n);
 
 export const NANAIBASHI_NODES: [number, number][] = [
-  [-92, -97],
-  [-106, -168],
-  [-132, -273],
-  [-176, -342],
-  [-214, -382],
-  [-238, -444],
+  [-62, -102],
+  [-98, -184],
+  [-142, -268],
+  [-192, -326],
+  [-256, -356],
 ];
 export const nanaibashiE = (n: number): number => samplePolylineE(NANAIBASHI_NODES, n);
 
