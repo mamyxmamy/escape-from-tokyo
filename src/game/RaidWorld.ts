@@ -48,6 +48,8 @@ import { buildMapForArea } from './TokyoMaps';
 import { LootSystem } from './LootSystem';
 import { PlayerController } from './PlayerController';
 import { castSingleRay } from './RaycastVisibility';
+import { ShelterGeometry } from './ShelterGeometry';
+import { TrainPassSystem } from './TrainPassSystem';
 import { ZombieSystem, type ZombieEntity, type ZombieTargetCandidate } from './ZombieSystem';
 import type { InputSnapshot } from '../core/InputManager';
 
@@ -197,6 +199,8 @@ export class RaidWorld {
   readonly zombies: ZombieSystem;
   readonly loot: LootSystem;
   readonly buffs: BuffSystem;
+  readonly shelter: ShelterGeometry;
+  readonly trains: TrainPassSystem;
   readonly loadoutStats: WeaponComputedStats;
 
   phase: RaidPhase = 'exploration';
@@ -271,6 +275,8 @@ export class RaidWorld {
     this.coopClient = coopClient;
     this.localPlayerId = coopClient ? coopClient.playerId : 'local';
     this.map = buildMapForArea(area.id);
+    this.shelter = new ShelterGeometry(this.map);
+    this.trains = new TrainPassSystem(this.map);
     const rc = this.map.raidConfig;
     this.phaseTimerSec = rc?.explorationDurationSec ?? EXPLORATION_DURATION_SEC;
     this.extractionRadius = rc?.extractionRadius ?? EXTRACTION_RADIUS;
@@ -616,6 +622,7 @@ export class RaidWorld {
   }
 
   destroy(): void {
+    soundManager.stopAmbience();
     this.coopUnsub?.();
     this.coopUnsub = null;
     this.coopClient?.destroy();
@@ -871,6 +878,20 @@ export class RaidWorld {
     this.showAnnouncement(
       '突進テスト：walker/runner/riot を 6m 周囲に出現（回避＆360°警告確認）',
       'warning',
+      3.8
+    );
+  }
+
+  devTriggerTrainPass(): void {
+    const ev = this.trains.triggerNearest(this.player.state.pos);
+    soundManager.playUiClick();
+    if (!ev) {
+      this.showAnnouncement('このエリアには高架路線がありません（吉祥寺駅等で有効）', 'normal', 3.0);
+      return;
+    }
+    this.showAnnouncement(
+      `電車通過テスト：${ev.corridor.label}（4.5秒・60m以内 銃声探知50%減衰）`,
+      'radio',
       3.8
     );
   }
@@ -1366,7 +1387,9 @@ export class RaidWorld {
             this.zombies.notifyNoise(
               this.player.state.pos.x,
               this.player.state.pos.y,
-              520 * this.buffs.getGunshotNoiseMultiplier()
+              520 *
+                this.buffs.getGunshotNoiseMultiplier() *
+                this.trains.getNoiseMultiplier(this.player.state.pos)
             );
             const hasInc = this.buffs.hasIncendiary();
             const hasCryo = this.buffs.hasCryo();
@@ -1449,7 +1472,7 @@ export class RaidWorld {
           if (this.isCoop() && this.coopClient) {
             this.coopClient.sendGrenade(g);
           }
-          this.zombies.notifyNoise(m.x, m.y, 700);
+          this.zombies.notifyNoise(m.x, m.y, 700 * this.trains.getNoiseMultiplier(m));
           this.shakeAmount = Math.max(this.shakeAmount, 4.5);
         }
       }
@@ -1565,7 +1588,8 @@ export class RaidWorld {
             this.map,
             this.buffs.getShriekerExposureThreshold(),
             this.isCoop() ? this.buildCoopZombieTargets(false) : undefined,
-            this.localPlayerId
+            this.localPlayerId,
+            this.trains.getNoiseMultiplier(this.player.state.pos)
           );
 
     // Broadcast co-op snapshots (player 18Hz, host zombies 10Hz + immediate on lunge transitions)

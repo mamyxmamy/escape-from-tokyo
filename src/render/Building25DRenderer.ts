@@ -31,12 +31,23 @@ export class Building25DRenderer {
   private detailLayer = new Graphics();
   private labelPool: Text[] = [];
   private tallObstacles: MapObstacle[];
+  private aerialRoofBlendEnabled: boolean;
+  private aerialTilesReady = false;
 
   constructor(map: KabukichoMapData) {
     this.tallObstacles = map.obstacles.filter(isTallBuilding);
+    this.aerialRoofBlendEnabled = Boolean(map.geoOverlay);
     this.container.addChild(this.wallLayer);
     this.container.addChild(this.roofLayer);
     this.container.addChild(this.detailLayer);
+  }
+
+  setAerialRoofBlend(enabled: boolean): void {
+    this.aerialRoofBlendEnabled = enabled;
+  }
+
+  setAerialTilesReady(ready: boolean): void {
+    this.aerialTilesReady = ready;
   }
 
   update(camLeft: number, camTop: number, viewW: number, viewH: number, time: number): void {
@@ -292,8 +303,11 @@ export class Building25DRenderer {
     const roofBase = o.roofColor ?? (isBrick ? 0x4c1d1f : isShrine ? 0x2a1414 : 0x1a222f);
     const roofInner = isBrick ? 0x2c3645 : isShrine ? 0x471d1d : 0x232f40;
     const roofRim = o.signColor ?? (isBrick ? 0xd97706 : isShrine ? 0xef4444 : 0x64748b);
+    const blendAerial = this.aerialRoofBlendEnabled && this.aerialTilesReady;
+    const roofFillAlpha = blendAerial ? 0.5 : 1.0;
+    const roofInnerAlpha = blendAerial ? 0.24 : 1.0;
 
-    rg.rect(rx, ry, o.w, o.h).fill({ color: roofBase });
+    rg.rect(rx, ry, o.w, o.h).fill({ color: roofBase, alpha: roofFillAlpha });
     rg.rect(rx, ry, o.w, o.h).stroke({ width: isBrick || isShrine || o.signColor ? 3.0 : 2.6, color: roofRim });
 
     if ((o.heightScale ?? 1) <= 0.62 && o.w >= 30 && o.h >= 30) {
@@ -304,7 +318,7 @@ export class Building25DRenderer {
           .stroke({ width: 1.1, color: 0x0b0f16, alpha: 0.48 });
       }
     } else if (o.w > 54 && o.h > 54) {
-      rg.rect(rx + 12, ry + 12, o.w - 24, o.h - 24).fill({ color: roofInner });
+      rg.rect(rx + 12, ry + 12, o.w - 24, o.h - 24).fill({ color: roofInner, alpha: roofInnerAlpha });
       rg.rect(rx + 12, ry + 12, o.w - 24, o.h - 24).stroke({
         width: 1.2,
         color: isBrick ? 0xfde68a : isShrine ? 0xfbbf24 : 0x475569,

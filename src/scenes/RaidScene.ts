@@ -44,7 +44,17 @@ export class RaidScene {
       coopClient
     );
     this.renderer = new RaidRenderer(canvasHost);
-    this.hud = new RaidHud(() => this.world, this.input, stageRoot);
+    this.hud = new RaidHud(() => this.world, this.input, stageRoot, () => {
+      const enabled = this.renderer.toggleAerialRoofBlend();
+      this.world.showAnnouncement(
+        this.world.map.geoOverlay
+          ? `航空写真 屋上透過ブレンド: ${enabled ? 'ON（0.50）' : 'OFF（不透明）'}`
+          : 'このエリアは航空写真（geoOverlay）未使用のため通常表示です',
+        'normal',
+        2.8
+      );
+      return enabled;
+    });
     this.element.appendChild(this.hud.element);
 
     this.input.attach(

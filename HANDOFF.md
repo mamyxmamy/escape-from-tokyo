@@ -1,7 +1,7 @@
 # HANDOFF.md — ESCAPE FROM TOKYO 引き継ぎ管理
 
-- **現在の担当**: 待機中
-- **触っている範囲**: なし
+- **現在の担当**: Antigravity
+- **触っている範囲**: `src/game/{KabukichoMap,RaidWorld,ZombieSystem,ShelterGeometry,TrainPassSystem}.ts`, `src/render/{GsiTileLayer,MapRenderer,Building25DRenderer,OverheadCanopyRenderer,AtmosphereRenderer,RaidRenderer}.ts`, `src/audio/SoundManager.ts`, `src/scenes/RaidScene.ts`, `src/ui/{DevPanel,RaidHud}.ts`, `src/styles/hud.css`, `public/sw.js`, `HANDOFF.md`
 - **直近更新者**: Antigravity
 
 ---
@@ -145,9 +145,8 @@ Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹�
 ## Geminiアプリ貼付用の現在地要約
 ```text
 【ESCAPE FROM TOKYO 現在地要約】
-・状態: 最大4人Co-opマルチ部屋（docs/SPEC_multiplayer_coop_rooms.md）および敵の飛びかかり攻撃（docs/SPEC_enemy_lunge_attack.md）を実装完了・ビルド/型チェック通過・待機中（直近更新: Antigravity）
-・実装内容: src/shared/coopTypes.ts（6桁コード・定数・同期型）、worker/（Cloudflare Workers + SQLite Durable Object CoopRoomDO・BOTなし・4人上限・箱重複防止）、src/net/（WebSocket＋サーバー不要の同一ブラウザ2〜4タブ用BroadcastChannelフォールバック）、部屋作成/参加ロビー＋?room=自動参加＋招待URLコピー/共有、Thread 2敵windup/lunge/recover同期、集合/ヘルプ/退却ピン全員配信、45sダウン/25%這いずり/31px 3.0s蘇生（HP35%+1.5s無敵）、3.0s個別脱出＋観戦カメラ、動的4枠SQUAD HUD
-・検証済み: npm run build エラー0（828 modules, 12.34s, index-C5_b3XSE.js 1,199.54 kB）、Worker esbuild検証OK、Node疑似5タブテストで4人上限/5人目拒否/箱重複防止/ピン配信/lunge同期/ホスト引継ぎ/45sダウン這いずり/蘇生確認済み。.github/workflows/・マップ定義・秘密情報の混入なし
+・状態: 吉祥寺リアリズム Phase 1（docs/SPEC_kichijoji_realism_phase1.md）実装完了・ビルド/単体検証通過・待機中（直近更新: Antigravity / PWA sw eft-tokyo-v19）
+・実装内容: ① 航空写真屋上ブレンド（geoOverlay有効＆タイル読込時、屋上0.50・内側0.24・地上塗り0.08、オフライン自動フォールバック） ② 新規ShelterGeometry＋OverheadCanopyRenderer（polyArcades/overheadTrackCanopies/interiors 28遮蔽域、進入時0.22sでalpha*0.35透過、雨粒線分＆波紋マスク、水たまり除外、環境雨音45%+620Hz） ③ 新規TrainPassSystem（jr_viaduct/keio_viaduct自動認識、75s±15s周期・4.5s持続・光条走行・180m距離減衰轟音・直下1.5〜2.5px微振動・60m以内銃声/グレ/近接足音50%減衰） ④ [DEV]に「電車通過テスト」「屋上透過 ON/OFF」追加＋TRAIN PASSINGバッジ
+・検証済み: npm run build エラー0（831 modules, 6.84s）、Node単体で雨粒クリップ・路線認識・轟音減衰50%を確認。src/game/maps/kichijoji/ と .github/workflows/ は無変更
 ・公開URL: https://mamyxmamy.github.io/escape-from-tokyo/ （origin/main push・GitHub Pages 反映済み）
-・次候補: 2〜4タブ（?room=XXXXXX）またはwrangler dev＋?ws=での実機テスト、docs/SPEC_kichijoji_realism_phase1.md 実装着手
 ```

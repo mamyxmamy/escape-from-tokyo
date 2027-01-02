@@ -505,7 +505,8 @@ export class ZombieSystem {
     map: KabukichoMapData,
     shriekerExposureThreshold = 1.45,
     allTargets?: ZombieTargetCandidate[],
-    selfPlayerId = 'local'
+    selfPlayerId = 'local',
+    proximityHearingMultiplier = 1.0
   ): ZombieUpdateEvents {
     const events: ZombieUpdateEvents = {
       playerHits: [],
@@ -617,7 +618,7 @@ export class ZombieSystem {
         z.lightExposure = Math.max(0, z.lightExposure - dt * 0.6);
       }
 
-      if (!targetDowned && distToPlayer < 220) {
+      if (!targetDowned && distToPlayer < 220 * proximityHearingMultiplier) {
         z.alerted = true;
         z.targetPlayerId = targetId;
         z.alertTarget = { x: targetPos.x, y: targetPos.y };

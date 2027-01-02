@@ -66,11 +66,13 @@ export class RaidHud {
   private lastAimSubHtml = '';
   private lastAmmoSegKey = '';
   private lastSquadKey = '';
+  private trainBadgeEl: HTMLElement;
 
   constructor(
     private readonly getWorld: () => RaidWorld,
     input: InputManager,
-    stageRoot: HTMLElement
+    stageRoot: HTMLElement,
+    onToggleRoofBlend?: () => boolean
   ) {
     const world = getWorld();
     const initStats = world.loadoutStats;
@@ -160,6 +162,7 @@ export class RaidHud {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
             </button>
           </div>
+          <div class="hud-train-badge" id="hud-train-badge">TRAIN PASSING // 銃声減衰中</div>
         </div>
 
         <!-- Bottom Center Announcement (keeps red neon Kabukicho arch unobstructed!) -->
@@ -279,11 +282,15 @@ export class RaidHud {
     this.minimap = new MinimapView((type) => this.getWorld().sendRadioPing(type));
     chromeLayer.appendChild(this.minimap.element);
 
+    this.trainBadgeEl = this.element.querySelector('#hud-train-badge') as HTMLElement;
     this.devPanel = new DevPanel({
       skipToExtraction: () => this.getWorld().devSkipToExtraction(),
       forceBuff: () => this.getWorld().devForceBuffOffer(),
       spawnHighTierCrate: () => this.getWorld().devSpawnHighTierCrate(),
       spawnLungeTest: () => this.getWorld().devSpawnLungeTest(),
+      triggerTrainPass: () => this.getWorld().devTriggerTrainPass(),
+      toggleRoofBlend: () => (onToggleRoofBlend ? onToggleRoofBlend() : false),
+      initialRoofBlend: Boolean(world.map.geoOverlay),
       forceDown: () => this.getWorld().devForceDown(),
     });
     this.element.querySelector('#hud-dev-slot')?.appendChild(this.devPanel.element);
@@ -523,6 +530,20 @@ export class RaidHud {
     } else {
       this.timerPhaseEl.textContent = world.isTimeFrozen() ? '時間停止' : '探索フェーズ';
       this.timerClockEl.textContent = this.formatClock(world.phaseTimerSec);
+    }
+
+    // Train passing roar stealth indicator
+    const activeTrain = world.trains.activeEvent;
+    this.trainBadgeEl.classList.toggle('is-visible', Boolean(activeTrain));
+    if (activeTrain) {
+      const stealth = world.trains.isStealthActive;
+      this.trainBadgeEl.classList.toggle('is-stealth', stealth);
+      const nextText = stealth
+        ? 'TRAIN PASSING // 銃声減衰中 -50%'
+        : `TRAIN PASSING // ${activeTrain.corridor.label}`;
+      if (this.trainBadgeEl.textContent !== nextText) {
+        this.trainBadgeEl.textContent = nextText;
+      }
     }
 
     // Announcement banner

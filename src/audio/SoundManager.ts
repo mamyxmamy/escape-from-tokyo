@@ -3,6 +3,15 @@ import type { ItemTier, RadioPingType, ZombieType } from '../shared/types';
 export class SoundManager {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private ambienceNoiseBuffer: AudioBuffer | null = null;
+  private rainSrc: AudioBufferSourceNode | null = null;
+  private rainFilter: BiquadFilterNode | null = null;
+  private rainGain: GainNode | null = null;
+  private trainSrc: AudioBufferSourceNode | null = null;
+  private trainLowFilter: BiquadFilterNode | null = null;
+  private trainGain: GainNode | null = null;
+  private trainLfo: OscillatorNode | null = null;
+  private trainLfoGain: GainNode | null = null;
   private muted = false;
 
   unlock(): void {
@@ -418,6 +427,148 @@ export class SoundManager {
 
   playAppraisalReveal(tier: ItemTier): void {
     this.playPickup(tier);
+  }
+
+  private ensureRainLoop(ctx: AudioContext): boolean {
+    if (this.rainSrc && this.rainFilter && this.rainGain) return true;
+    if (!this.ambienceNoiseBuffer) return false;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = this.ambienceNoiseBuffer;
+      src.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 2400;
+      filter.Q.value = 0.7;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+
+      src.connect(filter).connect(gain).connect(ctx.destination);
+      src.start();
+      this.rainSrc = src;
+      this.rainFilter = filter;
+      this.rainGain = gain;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private ensureTrainLoop(ctx: AudioContext): boolean {
+    if (this.trainSrc && this.trainLowFilter && this.trainGain) return true;
+    if (!this.ambienceNoiseBuffer) return false;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = this.ambienceNoiseBuffer;
+      src.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 240;
+      filter.Q.value = 1.6;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+
+      // Subtle rhythmic wheel-joint "gatan-goton" modulation
+      const lfo = ctx.createOscillator();
+      lfo.type = 'triangle';
+      lfo.frequency.value = 3.8;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 0;
+      lfo.connect(lfoGain).connect(gain.gain);
+
+      src.connect(filter).connect(gain).connect(ctx.destination);
+      src.start();
+      lfo.start();
+
+      this.trainSrc = src;
+      this.trainLowFilter = filter;
+      this.trainGain = gain;
+      this.trainLfo = lfo;
+      this.trainLfoGain = lfoGain;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  updateRainAmbience(sheltered: boolean, paused: boolean): void {
+    const ctx = this.ready;
+    if (!ctx) {
+      if (this.rainGain && this.ctx) {
+        this.rainGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+      }
+      return;
+    }
+    if (!this.ensureRainLoop(ctx) || !this.rainFilter || !this.rainGain) return;
+    const t = ctx.currentTime;
+    const outdoorGain = 0.042;
+    const targetGain = paused ? 0.008 : sheltered ? outdoorGain * 0.45 : outdoorGain;
+    const targetFreq = sheltered ? 620 : 2400;
+    this.rainGain.gain.setTargetAtTime(targetGain, t, 0.14);
+    this.rainFilter.frequency.setTargetAtTime(targetFreq, t, 0.14);
+  }
+
+  updateTrainAmbience(intensity: number, paused: boolean): void {
+    const clamped = paused ? 0 : Math.max(0, Math.min(1, intensity));
+    const ctx = this.ready;
+    if (!ctx) {
+      if (this.trainGain && this.ctx) {
+        this.trainGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+      }
+      if (this.trainLfoGain && this.ctx) {
+        this.trainLfoGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+      }
+      return;
+    }
+    if (clamped <= 0.005) {
+      if (this.trainGain) {
+        this.trainGain.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+      }
+      if (this.trainLfoGain) {
+        this.trainLfoGain.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+      }
+      return;
+    }
+    if (!this.ensureTrainLoop(ctx) || !this.trainLowFilter || !this.trainGain || !this.trainLfoGain) {
+      return;
+    }
+    const t = ctx.currentTime;
+    const baseGain = clamped * 0.21;
+    this.trainGain.gain.setTargetAtTime(baseGain, t, 0.08);
+    this.trainLfoGain.gain.setTargetAtTime(baseGain * 0.28, t, 0.08);
+    this.trainLowFilter.frequency.setTargetAtTime(160 + clamped * 260, t, 0.08);
+  }
+
+  stopAmbience(): void {
+    const stopNode = (node: AudioScheduledSourceNode | null) => {
+      if (!node) return;
+      try {
+        node.stop();
+        node.disconnect();
+      } catch {
+        // Ignore already-stopped nodes
+      }
+    };
+    stopNode(this.rainSrc);
+    stopNode(this.trainSrc);
+    stopNode(this.trainLfo);
+    this.rainFilter?.disconnect();
+    this.rainGain?.disconnect();
+    this.trainLowFilter?.disconnect();
+    this.trainGain?.disconnect();
+    this.trainLfoGain?.disconnect();
+    this.rainSrc = null;
+    this.rainFilter = null;
+    this.rainGain = null;
+    this.trainSrc = null;
+    this.trainLowFilter = null;
+    this.trainGain = null;
+    this.trainLfo = null;
+    this.trainLfoGain = null;
   }
 }
 

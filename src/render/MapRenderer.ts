@@ -9,6 +9,7 @@ export class MapRenderer {
   private gsiTileLayer: GsiTileLayer | null = null;
   private asphaltTiling: TilingSprite;
   private staticLayer = new Graphics();
+  private buildingFootprintLayer = new Graphics();
   private backdropContainer = new Container();
   private arcadeOverlay = new Graphics();
   private landmarkLayer = new Graphics();
@@ -16,10 +17,12 @@ export class MapRenderer {
   private neonGlow = new Graphics();
   private archText: Text;
   private destroyed = false;
+  private aerialRoofBlendEnabled: boolean;
   private riotVans: MapObstacle[];
   private waterObstacles: MapObstacle[];
 
   constructor(private readonly map: KabukichoMapData) {
+    this.aerialRoofBlendEnabled = Boolean(map.geoOverlay);
     this.riotVans = map.obstacles.filter((o) => o.kind === 'riot_van');
     this.waterObstacles = map.obstacles.filter((o) => o.kind === 'water');
 
@@ -38,6 +41,7 @@ export class MapRenderer {
     this.container.addChild(this.groundLayer);
     this.container.addChild(this.backdropContainer);
     this.container.addChild(this.asphaltTiling);
+    this.container.addChild(this.buildingFootprintLayer);
     this.container.addChild(this.staticLayer);
     this.container.addChild(this.landmarkLayer);
     this.container.addChild(this.dynamicPropsLayer);
@@ -819,65 +823,7 @@ export class MapRenderer {
       }
     }
 
-    // Continuous overhead elevated railway canopies (JR viaduct over Atre/guards, Keio over intersections)
-    if (theme?.overheadTrackCanopies) {
-      const ag = this.arcadeOverlay;
-      for (const oc of theme.overheadTrackCanopies) {
-        if (oc.points.length < 6) continue;
-        ag.poly(oc.points).fill({ color: oc.color ?? 0x1e2530, alpha: 0.28 });
-        ag.poly(oc.points).stroke({ width: 2.6, color: 0x94a3b8, alpha: 0.58 });
-        let cx = 0;
-        let cy = 0;
-        const vc = oc.points.length / 2;
-        for (let i = 0; i < oc.points.length; i += 2) {
-          cx += oc.points[i];
-          cy += oc.points[i + 1];
-        }
-        cx /= vc;
-        cy /= vc;
-        const ux = Math.cos(oc.trackAngle);
-        const uy = Math.sin(oc.trackAngle);
-        const nx = -uy;
-        const ny = ux;
-        let minP = Infinity;
-        let maxP = -Infinity;
-        let minN = Infinity;
-        let maxN = -Infinity;
-        for (let i = 0; i < oc.points.length; i += 2) {
-          const dx = oc.points[i] - cx;
-          const dy = oc.points[i + 1] - cy;
-          const dp = dx * ux + dy * uy;
-          const dn = dx * nx + dy * ny;
-          if (dp < minP) minP = dp;
-          if (dp > maxP) maxP = dp;
-          if (dn < minN) minN = dn;
-          if (dn > maxN) maxN = dn;
-        }
-        const halfW = (maxN - minN) * 0.46;
-        for (let d = minP + 16; d < maxP - 8; d += 22) {
-          const rx = cx + ux * d;
-          const ry = cy + uy * d;
-          ag.moveTo(rx - nx * halfW, ry - ny * halfW)
-            .lineTo(rx + nx * halfW, ry + ny * halfW)
-            .stroke({ width: 2, color: 0x64748b, alpha: 0.28 });
-        }
-        const railCol = oc.railColor ?? 0xcbd5e1;
-        const trackCount = oc.trackCount ?? 2;
-        const laneCenters =
-          trackCount === 4
-            ? [-0.66 * halfW, -0.22 * halfW, 0.22 * halfW, 0.66 * halfW]
-            : [-0.42 * halfW, 0.42 * halfW];
-        const gaugeHalf = halfW >= 40 ? 7.5 : 4.5;
-        for (const lc of laneCenters) {
-          for (const gOff of [-gaugeHalf, gaugeHalf]) {
-            const off = lc + gOff;
-            ag.moveTo(cx + ux * minP + nx * off, cy + uy * minP + ny * off)
-              .lineTo(cx + ux * maxP + nx * off, cy + uy * maxP + ny * off)
-              .stroke({ width: 1.8, color: railCol, alpha: 0.52 });
-          }
-        }
-      }
-    }
+    // Overhead railway canopies & covered arcades are rendered above entities by OverheadCanopyRenderer.
 
     // Glowing red paper lantern strings (赤提灯) across Harmonica Yokocho & Iseya
     if (theme?.lanternStrings) {
@@ -895,124 +841,6 @@ export class MapRenderer {
           ag.circle(lx, ly, 10).fill({ color: col, alpha: 0.16 });
           ag.circle(lx, ly, 4.2).fill({ color: col, alpha: 0.92 });
           ag.circle(lx, ly, 1.8).fill({ color: 0xfef08a, alpha: 0.95 });
-        }
-      }
-    }
-
-    // Draw semi-transparent covered shopping arcades & angled polyArcades (e.g. Dia-gai 3-branch)
-    if (theme?.arcades) {
-      const ag = this.arcadeOverlay;
-      for (const ac of theme.arcades) {
-        const { x, y, w, h } = ac.rect;
-        ag.rect(x, y, w, h).fill({ color: ac.roofColor, alpha: 0.13 });
-        ag.rect(x, y, w, h).stroke({ width: 2.5, color: ac.ribColor, alpha: 0.52 });
-        if (h >= w) {
-          ag.moveTo(x + w / 2, y)
-            .lineTo(x + w / 2, y + h)
-            .stroke({ width: 2, color: ac.ribColor, alpha: 0.42 });
-          for (let ry = y + 24; ry < y + h; ry += 52) {
-            ag.moveTo(x, ry)
-              .lineTo(x + w, ry)
-              .stroke({ width: 1.5, color: ac.ribColor, alpha: 0.34 });
-          }
-        } else {
-          ag.moveTo(x, y + h / 2)
-            .lineTo(x + w, y + h / 2)
-            .stroke({ width: 2, color: ac.ribColor, alpha: 0.42 });
-          for (let rx = x + 24; rx < x + w; rx += 52) {
-            ag.moveTo(rx, y)
-              .lineTo(rx, y + h)
-              .stroke({ width: 1.5, color: ac.ribColor, alpha: 0.34 });
-          }
-        }
-        if (ac.label) {
-          const t = new Text({
-            text: ac.label,
-            style: {
-              fontFamily: '"Chakra Petch", "Noto Sans JP", sans-serif',
-              fontSize: 16,
-              fontWeight: '700',
-              fill: ac.ribColor,
-              letterSpacing: 3,
-            },
-          });
-          t.alpha = 0.56;
-          t.anchor.set(0.5);
-          t.position.set(x + w / 2, y + h / 2);
-          if (h > w * 1.8) {
-            t.rotation = -Math.PI / 2;
-          }
-          this.container.addChild(t);
-        }
-      }
-    }
-
-    if (theme?.polyArcades) {
-      const ag = this.arcadeOverlay;
-      for (const ac of theme.polyArcades) {
-        if (ac.points.length < 6) continue;
-        ag.poly(ac.points).fill({ color: ac.roofColor, alpha: 0.14 });
-        ag.poly(ac.points).stroke({ width: 2.5, color: ac.ribColor, alpha: 0.56 });
-
-        let cx = 0;
-        let cy = 0;
-        const vCount = ac.points.length / 2;
-        for (let i = 0; i < ac.points.length; i += 2) {
-          cx += ac.points[i];
-          cy += ac.points[i + 1];
-        }
-        cx /= vCount;
-        cy /= vCount;
-
-        const ux = Math.cos(ac.axisAngle);
-        const uy = Math.sin(ac.axisAngle);
-        const nx = -uy;
-        const ny = ux;
-        let minP = Infinity;
-        let maxP = -Infinity;
-        let minN = Infinity;
-        let maxN = -Infinity;
-        for (let i = 0; i < ac.points.length; i += 2) {
-          const dx = ac.points[i] - cx;
-          const dy = ac.points[i + 1] - cy;
-          const dp = dx * ux + dy * uy;
-          const dn = dx * nx + dy * ny;
-          if (dp < minP) minP = dp;
-          if (dp > maxP) maxP = dp;
-          if (dn < minN) minN = dn;
-          if (dn > maxN) maxN = dn;
-        }
-        const halfW = Math.max(20, (maxN - minN) * 0.48);
-        ag.moveTo(cx + ux * minP, cy + uy * minP)
-          .lineTo(cx + ux * maxP, cy + uy * maxP)
-          .stroke({ width: 2, color: ac.ribColor, alpha: 0.44 });
-        for (let d = minP + 26; d < maxP - 18; d += 52) {
-          const rx = cx + ux * d;
-          const ry = cy + uy * d;
-          ag.moveTo(rx - nx * halfW, ry - ny * halfW)
-            .lineTo(rx + nx * halfW, ry + ny * halfW)
-            .stroke({ width: 1.5, color: ac.ribColor, alpha: 0.34 });
-        }
-
-        if (ac.label) {
-          const t = new Text({
-            text: ac.label,
-            style: {
-              fontFamily: '"Chakra Petch", "Noto Sans JP", sans-serif',
-              fontSize: 15,
-              fontWeight: '700',
-              fill: ac.ribColor,
-              letterSpacing: 2.5,
-            },
-          });
-          t.alpha = 0.6;
-          t.anchor.set(0.5);
-          t.position.set(cx, cy);
-          let rot = ac.axisAngle;
-          if (rot > Math.PI / 2) rot -= Math.PI;
-          if (rot < -Math.PI / 2) rot += Math.PI;
-          t.rotation = rot;
-          this.container.addChild(t);
         }
       }
     }
@@ -1142,12 +970,12 @@ export class MapRenderer {
       if (hasPoly && o.poly) {
         const aoPts = o.poly.map((v, idx) => (idx % 2 === 0 ? v + 3 : v + 4));
         g.poly(aoPts).fill({ color: 0x04070c, alpha: 0.36 });
-        g.poly(o.poly).fill({ color: 0x0f151e });
+        this.buildingFootprintLayer.poly(o.poly).fill({ color: 0x0f151e });
         g.poly(o.poly).stroke({ width: 2.2, color: rim, alpha: 0.72 });
       } else {
         // Ground ambient-occlusion foundation footprint (extruded walls & roof drawn by Building25DRenderer)
         g.rect(o.x - 6, o.y - 6, o.w + 12, o.h + 12).fill({ color: 0x04070c, alpha: 0.36 });
-        g.rect(o.x, o.y, o.w, o.h).fill({ color: 0x0f151e });
+        this.buildingFootprintLayer.rect(o.x, o.y, o.w, o.h).fill({ color: 0x0f151e });
         g.rect(o.x, o.y, o.w, o.h).stroke({ width: 2.2, color: rim, alpha: 0.72 });
         if (o.kind === 'building' && o.w >= 180 && ((Math.round(o.x + o.y) / 10) | 0) % 3 === 0) {
           const vx = o.x + Math.min(o.w - 38, 42);
@@ -1379,6 +1207,20 @@ export class MapRenderer {
     this.container.addChild(t);
   }
 
+  setAerialRoofBlend(enabled: boolean): void {
+    this.aerialRoofBlendEnabled = enabled;
+    this.syncFootprintBlendAlpha();
+  }
+
+  hasLoadedAerialTiles(): boolean {
+    return this.gsiTileLayer?.hasLoadedTiles() ?? false;
+  }
+
+  private syncFootprintBlendAlpha(): void {
+    const blendActive = this.aerialRoofBlendEnabled && this.hasLoadedAerialTiles();
+    this.buildingFootprintLayer.alpha = blendActive ? 0.08 : 1.0;
+  }
+
   update(time: number, camLeft = 0, camTop = 0, viewW = 1280, viewH = 720): void {
     const a = this.map.neonArch;
     const theme = this.map.visualTheme;
@@ -1395,6 +1237,7 @@ export class MapRenderer {
     this.archText.alpha = flicker;
 
     this.gsiTileLayer?.update(camLeft, camTop, viewW, viewH);
+    this.syncFootprintBlendAlpha();
 
     // Animated red/blue rotating strobe bars on visible riot police vans & gentle water shimmer
     const dp = this.dynamicPropsLayer;

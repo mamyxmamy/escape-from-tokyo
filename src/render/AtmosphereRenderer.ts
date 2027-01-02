@@ -1,6 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
 import { pointInObstacle, pointInPolygon, type KabukichoMapData } from '../game/KabukichoMap';
 import type { RaidWorld } from '../game/RaidWorld';
+import { ShelterGeometry, type LineSegment2D, type ShelterRegion } from '../game/ShelterGeometry';
 
 interface Puddle {
   x: number;
@@ -65,20 +66,22 @@ export class AtmosphereRenderer {
   private raindrops: RainDrop[] = [];
   private ripples: SplashRipple[] = [];
   private embers: EmberAsh[] = [];
+  private visibleShelters: ShelterRegion[] = [];
+  private clippedSegments: LineSegment2D[] = [];
   private lastViewW = 1280;
   private lastViewH = 720;
 
-  constructor(map: KabukichoMapData, viewW = 1280, viewH = 720) {
+  constructor(map: KabukichoMapData, viewW = 1280, viewH = 720, shelter?: ShelterGeometry) {
     this.puddleContainer.addChild(this.puddleGraphics);
     this.weatherContainer.addChild(this.weatherGraphics);
     this.lastViewW = viewW;
     this.lastViewH = viewH;
 
-    this.generatePuddles(map);
+    this.generatePuddles(map, shelter ?? new ShelterGeometry(map));
     this.seedWeather(viewW, viewH);
   }
 
-  private generatePuddles(map: KabukichoMapData): void {
+  private generatePuddles(map: KabukichoMapData, shelter: ShelterGeometry): void {
     const rng = mulberry32(Math.round(map.playerSpawn.x * 7 + map.playerSpawn.y * 13));
     const areaRatio = (map.width * map.height) / (8000 * 8000);
     const targetCount = Math.min(240, Math.max(120, Math.round(150 * areaRatio)));
@@ -92,7 +95,10 @@ export class AtmosphereRenderer {
       const ry = 14 + rng() * 24;
 
       let blocked = false;
-      if (map.visualTheme?.parks) {
+      if (shelter.isPointSheltered(x, y)) {
+        blocked = true;
+      }
+      if (!blocked && map.visualTheme?.parks) {
         for (const pk of map.visualTheme.parks) {
           if (pointInPolygon(x, y, pk.points)) {
             blocked = true;
@@ -241,6 +247,13 @@ export class AtmosphereRenderer {
     const wg = this.weatherGraphics;
     wg.clear();
 
+    const hasShelterMask = world.shelter.rainMaskRegions.length > 0;
+    if (hasShelterMask) {
+      world.shelter.getVisibleRainMaskRegions(camLeft, camTop, viewW, viewH, this.visibleShelters);
+    } else {
+      this.visibleShelters.length = 0;
+    }
+
     const dxRain = -0.22;
     for (const rd of this.raindrops) {
       if (dt > 0) {
@@ -251,9 +264,28 @@ export class AtmosphereRenderer {
           rd.x = Math.random() * (viewW + 220);
         }
       }
-      wg.moveTo(rd.x, rd.y)
-        .lineTo(rd.x + rd.len * dxRain, rd.y + rd.len)
-        .stroke({ width: 1.1, color: 0xcbe8f6, alpha: rd.alpha });
+      const x1 = rd.x + rd.len * dxRain;
+      const y1 = rd.y + rd.len;
+      if (this.visibleShelters.length === 0) {
+        wg.moveTo(rd.x, rd.y)
+          .lineTo(x1, y1)
+          .stroke({ width: 1.1, color: 0xcbe8f6, alpha: rd.alpha });
+      } else {
+        world.shelter.clipSegmentOutside(
+          camLeft + rd.x,
+          camTop + rd.y,
+          camLeft + x1,
+          camTop + y1,
+          this.visibleShelters,
+          this.clippedSegments
+        );
+        for (let si = 0; si < this.clippedSegments.length; si++) {
+          const seg = this.clippedSegments[si];
+          wg.moveTo(seg.x0 - camLeft, seg.y0 - camTop)
+            .lineTo(seg.x1 - camLeft, seg.y1 - camTop)
+            .stroke({ width: 1.1, color: 0xcbe8f6, alpha: rd.alpha });
+        }
+      }
     }
 
     for (const rp of this.ripples) {
@@ -264,6 +296,12 @@ export class AtmosphereRenderer {
           rp.x = Math.random() * viewW;
           rp.y = Math.random() * viewH;
         }
+      }
+      if (
+        this.visibleShelters.length > 0 &&
+        world.shelter.isPointSheltered(camLeft + rp.x, camTop + rp.y, this.visibleShelters)
+      ) {
+        continue;
       }
       const prog = rp.age / rp.maxAge;
       const r = 1.5 + prog * rp.maxR;

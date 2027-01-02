@@ -9,6 +9,7 @@ import { EntityRenderer } from './EntityRenderer';
 import { FultonRenderer } from './FultonRenderer';
 import { LightingRenderer } from './LightingRenderer';
 import { MapRenderer } from './MapRenderer';
+import { OverheadCanopyRenderer } from './OverheadCanopyRenderer';
 
 export class RaidRenderer {
   private app: Application | null = null;
@@ -17,9 +18,11 @@ export class RaidRenderer {
   private atmosphereRenderer: AtmosphereRenderer | null = null;
   private decalRenderer = new DecalRenderer();
   private buildingRenderer: Building25DRenderer | null = null;
+  private canopyRenderer: OverheadCanopyRenderer | null = null;
   private entityRenderer = new EntityRenderer();
   private lightingRenderer: LightingRenderer | null = null;
   private fultonRenderer = new FultonRenderer();
+  private aerialRoofBlendEnabled = true;
   private time = 0;
   private lastCamLeft = 0;
   private lastCamTop = 0;
@@ -33,6 +36,7 @@ export class RaidRenderer {
     const initial = viewportManager.getSize();
     this.viewW = initial.width;
     this.viewH = initial.height;
+    this.aerialRoofBlendEnabled = Boolean(world.map.geoOverlay);
 
     const app = new Application();
     await app.init({
@@ -47,8 +51,9 @@ export class RaidRenderer {
     this.hostEl.appendChild(app.canvas);
 
     this.mapRenderer = new MapRenderer(world.map);
-    this.atmosphereRenderer = new AtmosphereRenderer(world.map, this.viewW, this.viewH);
+    this.atmosphereRenderer = new AtmosphereRenderer(world.map, this.viewW, this.viewH, world.shelter);
     this.buildingRenderer = new Building25DRenderer(world.map);
+    this.canopyRenderer = new OverheadCanopyRenderer(world.map);
     this.lightingRenderer = new LightingRenderer(this.viewW, this.viewH);
 
     this.worldContainer.addChild(this.mapRenderer.container);
@@ -56,6 +61,7 @@ export class RaidRenderer {
     this.worldContainer.addChild(this.decalRenderer.container);
     this.worldContainer.addChild(this.entityRenderer.container);
     this.worldContainer.addChild(this.buildingRenderer.container);
+    this.worldContainer.addChild(this.canopyRenderer.container);
 
     app.stage.addChild(this.worldContainer);
     app.stage.addChild(this.lightingRenderer.darknessSprite);
@@ -83,6 +89,17 @@ export class RaidRenderer {
       x: lx + this.lastCamLeft,
       y: ly + this.lastCamTop,
     };
+  }
+
+  toggleAerialRoofBlend(): boolean {
+    this.aerialRoofBlendEnabled = !this.aerialRoofBlendEnabled;
+    this.mapRenderer?.setAerialRoofBlend(this.aerialRoofBlendEnabled);
+    this.buildingRenderer?.setAerialRoofBlend(this.aerialRoofBlendEnabled);
+    return this.aerialRoofBlendEnabled;
+  }
+
+  isAerialRoofBlendEnabled(): boolean {
+    return this.aerialRoofBlendEnabled;
   }
 
   render(world: RaidWorld, dt: number): void {
@@ -118,10 +135,12 @@ export class RaidRenderer {
     const cl = camLeft - shakeX;
     const ct = camTop - shakeY;
     this.mapRenderer.update(this.time, cl, ct, this.viewW, this.viewH);
+    this.buildingRenderer.setAerialTilesReady(this.mapRenderer.hasLoadedAerialTiles());
     this.atmosphereRenderer.update(world, cl, ct, this.viewW, this.viewH, dt, this.time);
     this.decalRenderer.update(world, cl, ct, this.viewW, this.viewH);
     this.entityRenderer.update(world, this.time);
     this.buildingRenderer.update(cl, ct, this.viewW, this.viewH, this.time);
+    this.canopyRenderer?.update(world, dt);
     this.lightingRenderer.update(world, cl, ct, this.time);
     this.fultonRenderer.update(world, cl, ct, this.viewW, this.viewH);
   }

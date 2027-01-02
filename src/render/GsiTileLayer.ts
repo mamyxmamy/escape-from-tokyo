@@ -46,6 +46,7 @@ export class GsiTileLayer {
   private enabled = true;
   private maxConcurrent = 6;
   private activeLoads = 0;
+  private loadedTileCount = 0;
   private lastKeyRange = '';
 
   constructor(cfg: GeoOverlayConfig) {
@@ -69,6 +70,10 @@ export class GsiTileLayer {
 
   setAlpha(alpha: number): void {
     this.container.alpha = Math.max(0, Math.min(1, alpha));
+  }
+
+  hasLoadedTiles(): boolean {
+    return this.loadedTileCount > 0;
   }
 
   private worldToLatLon(wx: number, wy: number): { lat: number; lon: number } {
@@ -161,6 +166,7 @@ export class GsiTileLayer {
         entry.state = 'loaded';
         entry.texture = tex;
         entry.sprite = sprite;
+        this.loadedTileCount += 1;
         this.container.addChild(sprite);
       } catch {
         entry.state = 'failed';
