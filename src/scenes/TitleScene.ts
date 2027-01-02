@@ -122,7 +122,7 @@ export class TitleScene {
           </div>
         </div>
       </div>
-      <div class="title-footer-bar">BUILD EFT-V9 // SIGNAL: ACTIVE // STAND BY</div>
+      <div class="title-footer-bar">BUILD EFT-V21 // SIGNAL: ACTIVE // STAND BY</div>
       `
     );
 

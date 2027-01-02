@@ -614,7 +614,22 @@
   pointer-events: none;
 }
 
+.briefing-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 @media (orientation: portrait) {
+  .map-quick-sectors {
+    top: 118px;
+    max-width: calc(100% - 28px);
+  }
+  .map-offline-notice {
+    top: 186px;
+  }
   .area-briefing-card {
     top: auto;
     left: 14px;

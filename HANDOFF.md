@@ -1,15 +1,22 @@
 # HANDOFF.md — ESCAPE FROM TOKYO 引き継ぎ管理
 
-- **現在の担当**: Antigravity
-- **触っている範囲**: `src/game/{KabukichoMap,RaidWorld,ZombieSystem,ShelterGeometry,TrainPassSystem}.ts`, `src/render/{GsiTileLayer,MapRenderer,Building25DRenderer,OverheadCanopyRenderer,AtmosphereRenderer,RaidRenderer}.ts`, `src/audio/SoundManager.ts`, `src/scenes/RaidScene.ts`, `src/ui/{DevPanel,RaidHud}.ts`, `src/styles/hud.css`, `public/sw.js`, `HANDOFF.md`
+- **現在の担当**: 待機中
+- **触っている範囲**: なし
 - **直近更新者**: Antigravity
 
 ---
 
 ## 今の状態
-Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹底強化（A〜E）＆ AAAミリタリーCAD UI統一** ＋ **`escape_from_tokyo_update_pack.zip` 配置** ＋ **敵の飛びかかり攻撃（`docs/SPEC_enemy_lunge_attack.md`）** ＋ **最大4人Co-opマルチ部屋（`docs/SPEC_multiplayer_coop_rooms.md`）実装完了（`origin/main` push・GitHub Pages 反映済み）**。
+Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹底強化（A〜E）＆ AAAミリタリーCAD UI統一** ＋ **`escape_from_tokyo_update_pack.zip` 配置** ＋ **敵の飛びかかり攻撃（`docs/SPEC_enemy_lunge_attack.md`）** ＋ **最大4人Co-opマルチ部屋（`docs/SPEC_multiplayer_coop_rooms.md`）** ＋ **吉祥寺リアリズム Phase 1（`docs/SPEC_kichijoji_realism_phase1.md`）** ＋ **マップ選択・SWキャッシュ再検証修正（`eft-tokyo-v21`）** 実装完了（`origin/main` push・GitHub Pages 反映済み）。
 - **テストプレイ公開 URL（GitHub Pages）**: `https://mamyxmamy.github.io/escape-from-tokyo/`（更新コマンド: `npm run deploy:pages`）
-- **今回反映した作業（`docs/SPEC_multiplayer_coop_rooms.md` 実装）**:
+- **今回反映した修正（`eft-tokyo-v21`：マップ選択堅牢化＆キャッシュ即時反映）**:
+  - **原因**: GitHub Pages の `cache-control: max-age=600` と旧 `public/sw.js` の素の `fetch(req)` により、リロード後も最大10分間旧 `eft-tokyo-v19`（`RoomLobbyPanel` の古い `selectedArea` クロージャバグ）の `index.html` が返され続けていた。
+  - **SW・HTTPキャッシュ再検証（`public/sw.js`, `src/main.ts`）**: `CACHE_NAME` を `eft-tokyo-v21` に更新し、HTML/navigation/manifest は `cache: 'no-cache'` で常に ETag 再検証。`navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })`＋`reg.update()`＋`controllerchange`（既存コントローラ時1回のみ自動リロード）を追加。
+  - **マップ選択UI堅牢化（`src/scenes/TokyoMapScene.ts`, `src/ui/RoomLobbyPanel.ts`, `src/styles/tokyo-map.css`, `src/scenes/TitleScene.ts`）**: `sessionStorage`（`eft_selected_area_id`）による解放済み駅選択保持、永続 `briefingContentEl`/`briefingFooterEl` 分離（`innerHTML` によるロビーDOM破棄防止）、`SOLO`/`全員で出撃`/`部屋を作成`/ゲスト待機に駅名（例: `吉祥寺駅へ出撃（SOLO）`）と `data-area-id` を明示＆選択変更時即時再描画、ロック時文言更新、縦持ちスマホ時のクイックチップ位置調整、`BUILD EFT-V21` 表示更新。
+  - **検証結果**: `npm run build` **エラー0**（`831 modules`, `6.98s`, `index-DFrlL39A.js` `1,217.16 kB`, `index-C45tgbQb.css` `87.26 kB`）。`.github/workflows/`・`src/game/maps/kichijoji/` 無変更。
+- **前回反映した作業（`docs/SPEC_kichijoji_realism_phase1.md` / `6258704`）**:
+  - 新規3モジュール（`src/game/ShelterGeometry.ts`, `src/game/TrainPassSystem.ts`, `src/render/OverheadCanopyRenderer.ts`）＋航空写真屋上ブレンド（`GsiTileLayer.ts`/`MapRenderer.ts`/`Building25DRenderer.ts`/`RaidRenderer.ts`）＋雨粒マスク・環境雨音＆通過轟音（`AtmosphereRenderer.ts`/`SoundManager.ts`）＋`[DEV]` `電車通過テスト`/`屋上透過: ON/OFF`＆`TRAIN PASSING`バッジ実装完了。
+- **前回反映した作業（`docs/SPEC_multiplayer_coop_rooms.md` 実装）**:
   - **共有プロトコル（`src/shared/coopTypes.ts`）**: DOM/PixiJS 非依存の純粋共有型・定数（最大4人、6桁コード、紛らわしい文字除外、`45s` ダウン、`25%` 這いずり、`31px / 3.0s` 蘇生、`HP 35% + 1.5s` 無敵、`3.0s` 個別脱出）、Thread 2 `attackState/stateTimer/targetPlayerId/lungeDir` 同期型。
   - **サーバー（`worker/src/index.ts`, `worker/wrangler.jsonc`, `worker/tsconfig.json`）**: Cloudflare Workers + SQLite Durable Object（`CoopRoomDO`、`compatibility_date: 2027-01-02`、Logs/Traces有効、認証情報ハードコードなし）。最大4人制限（5人目 `ROOM_FULL` 拒否）・BOTなし・ホスト自動引継ぎ・物資箱開封重複防止（`broken_crates` テーブル）・全員ダウン／離脱判定を実装。
   - **クライアント通信（`src/net/CoopTransport.ts`, `src/net/CoopClient.ts`）**: 外部SDKゼロ。`?ws=` または `VITE_COOP_WS_URL` 指定時は `WebSocketTransport`、未指定時は **サーバー不要の `BroadcastChannelTransport`（同一ブラウザ2〜4タブ完全同期）** へ自動切替。
@@ -145,8 +152,8 @@ Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹�
 ## Geminiアプリ貼付用の現在地要約
 ```text
 【ESCAPE FROM TOKYO 現在地要約】
-・状態: 吉祥寺リアリズム Phase 1（docs/SPEC_kichijoji_realism_phase1.md）実装完了・ビルド/単体検証通過・待機中（直近更新: Antigravity / PWA sw eft-tokyo-v19）
-・実装内容: ① 航空写真屋上ブレンド（geoOverlay有効＆タイル読込時、屋上0.50・内側0.24・地上塗り0.08、オフライン自動フォールバック） ② 新規ShelterGeometry＋OverheadCanopyRenderer（polyArcades/overheadTrackCanopies/interiors 28遮蔽域、進入時0.22sでalpha*0.35透過、雨粒線分＆波紋マスク、水たまり除外、環境雨音45%+620Hz） ③ 新規TrainPassSystem（jr_viaduct/keio_viaduct自動認識、75s±15s周期・4.5s持続・光条走行・180m距離減衰轟音・直下1.5〜2.5px微振動・60m以内銃声/グレ/近接足音50%減衰） ④ [DEV]に「電車通過テスト」「屋上透過 ON/OFF」追加＋TRAIN PASSINGバッジ
-・検証済み: npm run build エラー0（831 modules, 6.84s）、Node単体で雨粒クリップ・路線認識・轟音減衰50%を確認。src/game/maps/kichijoji/ と .github/workflows/ は無変更
-・公開URL: https://mamyxmamy.github.io/escape-from-tokyo/ （origin/main push・GitHub Pages 反映済み）
+・状態: マップ選択堅牢化＆SW/HTTPキャッシュ再検証修正（eft-tokyo-v21）実装完了・待機中（直近更新: Antigravity / 吉祥寺リアリズム Phase 1 は 6258704 で完了済）
+・原因と対応: GitHub Pagesの max-age=600 と旧SWの素のfetch(req)で旧eft-tokyo-v19(RoomLobbyPanelの古いareaクロージャバグ)が再読込後も返り続けていた。① public/sw.js を eft-tokyo-v21 に更新＋HTML/navigation/manifest を cache:'no-cache' 再検証 ② src/main.ts で updateViaCache:'none'・reg.update()・controllerchange時1回自動リロード ③ TokyoMapScene で sessionStorage 駅選択保持＋永続ブリーフィングfooter分離＋縦持ちレイアウト調整 ④ RoomLobbyPanel の全出撃ボタンに駅名とdata-area-idを明示＆選択変更時即時再描画 ⑤ TitleScene を BUILD EFT-V21 表示へ更新
+・検証済み: npm run build エラー0（831 modules, 6.98s, index-DFrlL39A.js 1,217.16 kB）。src/game/maps/kichijoji/ と .github/workflows/ は無変更
+・公開URL: https://mamyxmamy.github.io/escape-from-tokyo/?v=21 （キャッシュ回避URL）
 ```

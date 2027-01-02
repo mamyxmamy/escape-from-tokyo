@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eft-tokyo-v20';
+const CACHE_NAME = 'eft-tokyo-v21';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -16,15 +16,21 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first with offline cache fallback so new GitHub Pages deploys show immediately
+// Network-first with HTTP cache bypass for HTML/navigation so GitHub Pages deploys apply immediately
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  const isNavOrRoot =
+    req.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.webmanifest');
+
   event.respondWith(
-    fetch(req)
+    fetch(isNavOrRoot ? new Request(req, { cache: 'no-cache' }) : req)
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();

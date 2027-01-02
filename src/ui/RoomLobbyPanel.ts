@@ -55,10 +55,11 @@ export class RoomLobbyPanel {
     return Boolean(this.client?.isConnected());
   }
 
-  notifySelectedAreaChanged(area: AreaDefinition): void {
-    if (this.client?.isConnected() && this.client.isHost()) {
+  notifySelectedAreaChanged(area: AreaDefinition, syncRoom = true): void {
+    if (syncRoom && this.client?.isConnected() && this.client.isHost()) {
       this.client.selectArea(area.id);
     }
+    this.render();
   }
 
   private ensureClient(): CoopClient {
@@ -197,6 +198,7 @@ export class RoomLobbyPanel {
   private render(): void {
     const room = this.client?.getRoom() ?? null;
     const isHost = Boolean(this.client?.isHost());
+    const currentArea = this.cb.getSelectedArea();
     const modeTag =
       this.client?.getMode() === 'websocket' ? 'LIVE WS' : 'LOCAL TABS';
 
@@ -234,10 +236,10 @@ export class RoomLobbyPanel {
           ${this.errorText ? `<div class="coop-error">${this.errorText}</div>` : ''}
           ${
             isHost
-              ? `<button id="btn-coop-deploy" class="tactical-btn tactical-btn--primary briefing-deploy-btn" type="button">
-                   全員で出撃（${room.members.filter((m) => m.connected).length}/4）
+              ? `<button id="btn-coop-deploy" class="tactical-btn tactical-btn--primary briefing-deploy-btn" type="button" data-area-id="${currentArea.id}">
+                   ${currentArea.shortName}へ全員で出撃（${room.members.filter((m) => m.connected).length}/4）
                  </button>`
-              : `<div class="coop-waiting-note">ホストの出撃開始を待機中…</div>`
+              : `<div class="coop-waiting-note">出撃先: ${currentArea.shortName} — ホストの出撃開始を待機中…</div>`
           }
         </div>
       `;
@@ -253,8 +255,8 @@ export class RoomLobbyPanel {
       this.element.querySelector('#btn-coop-deploy')?.addEventListener('click', () => {
         soundManager.unlock();
         soundManager.playUiClick();
-        const currentArea = this.cb.getSelectedArea();
-        this.client?.startRaid(currentArea.id);
+        const liveArea = this.cb.getSelectedArea();
+        this.client?.startRaid(liveArea.id);
       });
       return;
     }
@@ -268,14 +270,14 @@ export class RoomLobbyPanel {
       ${
         this.mode === 'solo'
           ? `
-        <button id="btn-start-raid" class="tactical-btn tactical-btn--primary briefing-deploy-btn" type="button">
-          レイド開始（SOLO出撃）
+        <button id="btn-start-raid" class="tactical-btn tactical-btn--primary briefing-deploy-btn" type="button" data-area-id="${currentArea.id}">
+          ${currentArea.shortName}へ出撃（SOLO）
         </button>
       `
           : this.mode === 'create'
             ? `
-        <button id="btn-coop-create" class="tactical-btn tactical-btn--primary briefing-deploy-btn" type="button" ${this.busy ? 'disabled' : ''}>
-          ${this.busy ? '作成中...' : '6桁コードで部屋を作成（CREATE）'}
+        <button id="btn-coop-create" class="tactical-btn tactical-btn--primary briefing-deploy-btn" type="button" data-area-id="${currentArea.id}" ${this.busy ? 'disabled' : ''}>
+          ${this.busy ? '作成中...' : `${currentArea.shortName}で部屋を作成（6桁コード）`}
         </button>
       `
             : `
@@ -304,8 +306,8 @@ export class RoomLobbyPanel {
     this.element.querySelector('#btn-start-raid')?.addEventListener('click', () => {
       soundManager.unlock();
       soundManager.playUiClick();
-      const currentArea = this.cb.getSelectedArea();
-      this.cb.onDeploySolo(currentArea);
+      const liveArea = this.cb.getSelectedArea();
+      this.cb.onDeploySolo(liveArea);
     });
 
     this.element.querySelector('#btn-coop-create')?.addEventListener('click', () => {

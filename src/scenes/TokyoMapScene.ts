@@ -17,6 +17,29 @@ import { RoomLobbyPanel } from '../ui/RoomLobbyPanel';
 
 type MapLayerMode = 'dark' | 'street' | 'vector';
 
+const SELECTED_AREA_STORAGE_KEY = 'eft_selected_area_id';
+
+function readStoredArea(): AreaDefinition {
+  try {
+    const id = window.sessionStorage.getItem(SELECTED_AREA_STORAGE_KEY);
+    if (id) {
+      const found = TOKYO_AREAS.find((a) => a.id === id && a.unlocked);
+      if (found) return found;
+    }
+  } catch {
+    // Ignore storage access errors in restricted environments
+  }
+  return TOKYO_AREAS[0];
+}
+
+function saveStoredArea(id: string): void {
+  try {
+    window.sessionStorage.setItem(SELECTED_AREA_STORAGE_KEY, id);
+  } catch {
+    // Ignore storage access errors in restricted environments
+  }
+}
+
 export class TokyoMapScene {
   readonly element: HTMLDivElement;
   private map: L.Map | null = null;
@@ -29,6 +52,8 @@ export class TokyoMapScene {
   private tileErrorCount = 0;
   private offlineNoticeEl: HTMLDivElement;
   private briefingEl: HTMLElement;
+  private briefingContentEl: HTMLDivElement;
+  private briefingFooterEl: HTMLDivElement;
   private lobbyPanel: RoomLobbyPanel;
   private unsubResize: (() => void) | null = null;
 
@@ -37,7 +62,7 @@ export class TokyoMapScene {
     private readonly onBackToBase: () => void,
     initialJoinCode?: string | null
   ) {
-    this.selectedArea = TOKYO_AREAS[0];
+    this.selectedArea = readStoredArea();
     this.lobbyPanel = new RoomLobbyPanel(
       {
         getSelectedArea: () => this.selectedArea,
@@ -104,6 +129,13 @@ export class TokyoMapScene {
     this.briefingEl = document.createElement('aside');
     this.briefingEl.className = 'area-briefing-card';
     this.briefingEl.id = 'area-briefing-card';
+    this.briefingContentEl = document.createElement('div');
+    this.briefingContentEl.className = 'briefing-content';
+    this.briefingFooterEl = document.createElement('div');
+    this.briefingFooterEl.className = 'briefing-footer';
+    this.briefingFooterEl.id = 'briefing-footer';
+    this.briefingEl.appendChild(this.briefingContentEl);
+    this.briefingEl.appendChild(this.briefingFooterEl);
     this.element.appendChild(this.briefingEl);
 
     const backBtn = this.element.querySelector('#btn-map-back') as HTMLButtonElement;
@@ -358,6 +390,9 @@ export class TokyoMapScene {
 
   private selectArea(area: AreaDefinition, fromSync = false): void {
     this.selectedArea = area;
+    if (area.unlocked) {
+      saveStoredArea(area.id);
+    }
     for (const a of TOKYO_AREAS) {
       const m = this.markers.get(a.id);
       const isSelected = a.id === area.id;
@@ -368,8 +403,8 @@ export class TokyoMapScene {
       btn.classList.toggle('is-active', btn.dataset.quickArea === area.id);
     });
     this.map?.panTo([area.lat, area.lng], { animate: true, duration: 0.4 });
-    if (!fromSync && area.unlocked) {
-      this.lobbyPanel.notifySelectedAreaChanged(area);
+    if (area.unlocked) {
+      this.lobbyPanel.notifySelectedAreaChanged(area, !fromSync);
     }
     this.renderBriefing();
   }
@@ -399,7 +434,7 @@ export class TokyoMapScene {
 
   private renderBriefing(): void {
     const a = this.selectedArea;
-    this.briefingEl.innerHTML = `
+    this.briefingContentEl.innerHTML = `
       <div class="briefing-header">
         <div class="briefing-status-row">
           <span class="briefing-badge ${a.unlocked ? 'briefing-badge--active' : 'briefing-badge--locked'}">
@@ -458,38 +493,39 @@ export class TokyoMapScene {
             <div class="briefing-loadout-title" style="color:#94a3b8">ACCESS RESTRICTED // 予告エリア</div>
             <ul class="briefing-loadout-list" style="color:#94a3b8">
               <li>・このエリアは Phase 2 のタスク達成により解放予定です。</li>
-              <li>・現在は「新宿（歌舞伎町封鎖区域）」から出撃できます。</li>
+              <li>・現在は解放済みの7駅（新宿・渋谷・東京・銀座・吉祥寺・調布・八王子）から出撃できます。</li>
             </ul>
           </div>
         `
         }
       </div>
-      <div class="briefing-footer" id="briefing-footer">
-        ${
-          a.unlocked
-            ? ''
-            : `<button class="tactical-btn briefing-deploy-btn" type="button" disabled>
-                 LOCKED（タスク達成で解放）
-               </button>
-               <button id="btn-focus-shinjuku" class="tactical-btn" type="button" style="padding:8px 12px;font-size:11px">
-                 新宿・歌舞伎町を選択
-               </button>`
-        }
-      </div>
     `;
 
     if (a.unlocked) {
-      const footer = this.briefingEl.querySelector('#briefing-footer');
-      footer?.appendChild(this.lobbyPanel.element);
+      if (this.lobbyPanel.element.parentElement !== this.briefingFooterEl) {
+        this.briefingFooterEl.innerHTML = '';
+        this.briefingFooterEl.appendChild(this.lobbyPanel.element);
+      }
+    } else {
+      if (this.lobbyPanel.element.parentElement === this.briefingFooterEl) {
+        this.lobbyPanel.element.remove();
+      }
+      this.briefingFooterEl.innerHTML = `
+        <button class="tactical-btn briefing-deploy-btn" type="button" disabled>
+          LOCKED（タスク達成で解放）
+        </button>
+        <button id="btn-focus-shinjuku" class="tactical-btn" type="button" style="padding:8px 12px;font-size:11px">
+          新宿・歌舞伎町を選択
+        </button>
+      `;
+      const focusBtn = this.briefingFooterEl.querySelector(
+        '#btn-focus-shinjuku'
+      ) as HTMLButtonElement | null;
+      focusBtn?.addEventListener('click', () => {
+        soundManager.playUiClick();
+        this.selectArea(TOKYO_AREAS[0]);
+      });
     }
-
-    const focusBtn = this.briefingEl.querySelector(
-      '#btn-focus-shinjuku'
-    ) as HTMLButtonElement | null;
-    focusBtn?.addEventListener('click', () => {
-      soundManager.playUiClick();
-      this.selectArea(TOKYO_AREAS[0]);
-    });
   }
 
   destroy(): void {
