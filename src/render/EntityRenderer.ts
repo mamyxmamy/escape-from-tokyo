@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { RaidWorld } from '../game/RaidWorld';
+import { ZOMBIE_LUNGE_PROFILES } from '../game/ZombieSystem';
 import { ZOMBIE_STATS } from '../shared/constants';
 
 export class EntityRenderer {
@@ -60,17 +61,117 @@ export class EntityRenderer {
     for (const z of world.zombies.zombies) {
       if (Math.abs(z.pos.x - camX) > cullX || Math.abs(z.pos.y - camY) > cullY) continue;
       const st = ZOMBIE_STATS[z.type];
-      const baseColor = z.hitFlash > 0 ? 0xffffff : st.color;
+      const profile = ZOMBIE_LUNGE_PROFILES[z.type];
+      const isWindup = z.attackState === 'windup';
+      const isLunge = z.attackState === 'lunge';
+      const isRecover = z.attackState === 'recover';
+      const windupProg = isWindup
+        ? 1 - Math.max(0, z.stateTimer) / Math.max(0.05, profile.windupSec)
+        : 0;
+      const windupPulse = isWindup ? Math.sin(time * 36) > 0 : false;
+      const baseColor =
+        z.hitFlash > 0
+          ? 0xffffff
+          : isWindup
+            ? windupPulse
+              ? 0xffffff
+              : 0xff6b6b
+            : isRecover
+              ? 0x64748b
+              : st.color;
       const fx = Math.cos(z.facing);
       const fy = Math.sin(z.facing);
       const px = -fy;
       const py = fx;
+      const lMag = Math.hypot(z.lungeDir.x, z.lungeDir.y);
+      const ldx = lMag > 0.01 ? z.lungeDir.x / lMag : fx;
+      const ldy = lMag > 0.01 ? z.lungeDir.y / lMag : fy;
+      const lungeAngle = Math.atan2(ldy, ldx);
       const sway = Math.sin(time * (z.type === 'runner' ? 12 : 6.2) + z.pos.x * 0.08 + z.pos.y * 0.05);
       const stride = sway * (z.type === 'runner' ? 5.2 : 3.2);
       const s = z.radius / 12; // scale factor relative to standard human radius 12
 
-      // Runner alerted sprint afterimage ghosts (2 translucent trailing silhouettes)
-      if (z.type === 'runner' && z.alerted) {
+      // Ground attack telegraphs (drawn beneath body so silhouette stays readable)
+      if (isWindup) {
+        const lpx = -ldy;
+        const lpy = ldx;
+        const pulseA = 0.55 + 0.35 * Math.sin(time * 28);
+        if (z.type === 'runner') {
+          const len = 110;
+          const tipX = z.pos.x + ldx * len;
+          const tipY = z.pos.y + ldy * len;
+          const headBaseX = z.pos.x + ldx * (len - 18);
+          const headBaseY = z.pos.y + ldy * (len - 18);
+          g.poly([
+            z.pos.x - lpx * 5,
+            z.pos.y - lpy * 5,
+            headBaseX - lpx * 5,
+            headBaseY - lpy * 5,
+            headBaseX + lpx * 5,
+            headBaseY + lpy * 5,
+            z.pos.x + lpx * 5,
+            z.pos.y + lpy * 5,
+          ]).fill({ color: 0xef4444, alpha: 0.22 + windupProg * 0.22 });
+          g.poly([
+            tipX,
+            tipY,
+            headBaseX - lpx * 13,
+            headBaseY - lpy * 13,
+            headBaseX + lpx * 13,
+            headBaseY + lpy * 13,
+          ]).fill({ color: 0xff4d4d, alpha: pulseA * 0.85 });
+          g.moveTo(z.pos.x, z.pos.y)
+            .lineTo(tipX, tipY)
+            .stroke({ width: 2.2, color: 0xfecaca, alpha: pulseA });
+        } else if (z.type === 'riot' || z.type === 'elite') {
+          const fanR = 74;
+          const halfFan = 0.52;
+          g.moveTo(z.pos.x, z.pos.y)
+            .arc(z.pos.x, z.pos.y, fanR, lungeAngle - halfFan, lungeAngle + halfFan)
+            .closePath()
+            .fill({ color: 0xef4444, alpha: 0.22 + windupProg * 0.24 });
+          g.arc(z.pos.x, z.pos.y, fanR, lungeAngle - halfFan, lungeAngle + halfFan).stroke({
+            width: 3,
+            color: 0xfca5a5,
+            alpha: pulseA,
+          });
+        } else if (z.type === 'shrieker') {
+          g.circle(z.pos.x, z.pos.y, z.radius + windupProg * 180).stroke({
+            width: 2.6 + (1 - windupProg) * 2,
+            color: 0xef4444,
+            alpha: 0.85 - windupProg * 0.35,
+          });
+        } else {
+          const len = profile.triggerRange + 26;
+          const ex = z.pos.x + ldx * len;
+          const ey = z.pos.y + ldy * len;
+          g.moveTo(z.pos.x, z.pos.y)
+            .lineTo(ex, ey)
+            .stroke({ width: 6, color: 0xef4444, alpha: 0.25 + windupProg * 0.2, cap: 'round' });
+          g.moveTo(z.pos.x, z.pos.y)
+            .lineTo(ex, ey)
+            .stroke({ width: 2.2, color: 0xfca5a5, alpha: pulseA, cap: 'round' });
+          g.circle(ex, ey, 4.5).fill({ color: 0xff4d4d, alpha: pulseA });
+        }
+        g.circle(z.pos.x, z.pos.y, z.radius + 5 + windupProg * 4).stroke({
+          width: 2,
+          color: 0xff4d4d,
+          alpha: pulseA,
+        });
+      }
+
+      // Runner lunge 3-afterimage trail (strictly behind lunge direction)
+      if (z.type === 'runner' && isLunge) {
+        for (let ai = 3; ai >= 1; ai--) {
+          const ax = z.pos.x - ldx * ai * 10;
+          const ay = z.pos.y - ldy * ai * 10;
+          g.circle(ax, ay, z.radius * (0.94 - ai * 0.1)).fill({
+            color: 0xff5a5a,
+            alpha: 0.32 / ai,
+          });
+        }
+      } else if (z.type === 'runner' && z.alerted) {
+        // Runner alerted sprint afterimage ghosts (2 translucent trailing silhouettes)
         for (let ai = 2; ai >= 1; ai--) {
           const ax = z.pos.x - fx * ai * 8.5;
           const ay = z.pos.y - fy * ai * 8.5;
@@ -95,19 +196,28 @@ export class EntityRenderer {
         });
       }
 
-      // Ground drop shadow (slightly lunged forward during melee swipe)
-      const lungeFrac =
-        z.attackTimer > z.attackCooldown * 0.65
-          ? (z.attackTimer - z.attackCooldown * 0.65) / Math.max(0.05, z.attackCooldown * 0.35)
-          : 0;
-      const lungeOff = lungeFrac * 6.5 * s;
-      const zx = z.pos.x + fx * lungeOff;
-      const zy = z.pos.y + fy * lungeOff;
+      // Ground drop shadow (slightly lunged forward during active lunge or recoiled in recover)
+      const lungeFrac = isLunge
+        ? Math.min(1, Math.max(0.25, z.stateTimer / Math.max(0.05, profile.lungeSec)))
+        : 0;
+      const windupPull = isWindup ? -3.5 * windupProg * s : isRecover ? -2.2 * s : 0;
+      const lungeOff = lungeFrac * 6.5 * s + windupPull;
+      const zx = z.pos.x + (isLunge ? ldx : fx) * lungeOff;
+      const zy = z.pos.y + (isLunge ? ldy : fy) * lungeOff;
 
       g.ellipse(zx + 2, zy + 4, z.radius * 1.15, z.radius * 0.85).fill({
         color: 0x000000,
         alpha: 0.44,
       });
+
+      // Recover stagger outline so punish window is readable
+      if (isRecover) {
+        g.circle(zx, zy, z.radius + 3.5).stroke({
+          width: 1.5,
+          color: 0x94a3b8,
+          alpha: 0.55,
+        });
+      }
 
       // Cryo chilled aura
       if (z.chillTimer > 0) {
@@ -189,10 +299,10 @@ export class EntityRenderer {
       // Melee claw swipe arc during attack lunge
       if (lungeFrac > 0.05) {
         const swipeR = z.radius + 11 * s;
-        g.arc(zx, zy, swipeR, z.facing - 0.85, z.facing + 0.85).stroke({
-          width: 3.0 * lungeFrac,
+        g.arc(zx, zy, swipeR, lungeAngle - 0.9, lungeAngle + 0.9).stroke({
+          width: 3.4 * lungeFrac,
           color: z.type === 'elite' ? 0xf87171 : 0xfecaca,
-          alpha: 0.78 * lungeFrac,
+          alpha: 0.86 * lungeFrac,
           cap: 'round',
         });
       }
@@ -208,9 +318,9 @@ export class EntityRenderer {
       });
       g.circle(zx, zy, shH * 0.88).fill({ color: baseColor });
       g.circle(zx, zy, shH * 0.9).stroke({
-        width: z.type === 'elite' ? 2.4 : 1.3,
-        color: st.accentColor,
-        alpha: z.hitFlash > 0 ? 1 : 0.82,
+        width: z.type === 'elite' ? 2.4 : isWindup ? 2.0 : 1.3,
+        color: isWindup ? 0xff4d4d : isRecover ? 0x94a3b8 : st.accentColor,
+        alpha: z.hitFlash > 0 ? 1 : isRecover ? 0.55 : 0.86,
       });
 
       // Archetype back / shoulder details
@@ -288,9 +398,106 @@ export class EntityRenderer {
       }
     }
 
+    // Remote co-op squadmates & tracer fx
+    for (const rs of world.remoteShots) {
+      const alpha = Math.max(0, 1 - rs.age / rs.maxAge);
+      g.moveTo(rs.from.x, rs.from.y)
+        .lineTo(rs.to.x, rs.to.y)
+        .stroke({ width: 2.2, color: rs.color, alpha: 0.78 * alpha, cap: 'round' });
+    }
+    for (const ally of world.remoteAllies.values()) {
+      if (!ally.connected || ally.aliveStatus === 'extracted' || ally.aliveStatus === 'kia') {
+        continue;
+      }
+      if (Math.abs(ally.pos.x - camX) > cullX || Math.abs(ally.pos.y - camY) > cullY) continue;
+      const afx = Math.cos(ally.aimAngle);
+      const afy = Math.sin(ally.aimAngle);
+      const apx = -afy;
+      const apy = afx;
+
+      // Shadow
+      g.ellipse(ally.pos.x + 2, ally.pos.y + 4, 14, 10).fill({ color: 0x000000, alpha: 0.45 });
+
+      // Downed SOS pulse + revive radius cue
+      if (ally.downed) {
+        const blink = Math.sin(time * 12) > 0;
+        g.circle(ally.pos.x, ally.pos.y, 31).stroke({
+          width: 1.5,
+          color: 0xef4444,
+          alpha: blink ? 0.55 : 0.22,
+        });
+        g.circle(ally.pos.x, ally.pos.y, 17).stroke({
+          width: 2.8,
+          color: 0xef4444,
+          alpha: blink ? 0.95 : 0.35,
+        });
+      }
+
+      // Revive progress arc around ally
+      if (ally.reviveProgress > 0.02) {
+        g.arc(
+          ally.pos.x,
+          ally.pos.y,
+          21,
+          -Math.PI / 2,
+          -Math.PI / 2 + ally.reviveProgress * Math.PI * 2
+        ).stroke({ width: 4, color: 0x4ade80, alpha: 0.95, cap: 'round' });
+      }
+
+      // Identification halo & shoulders
+      g.circle(ally.pos.x, ally.pos.y, 14).stroke({
+        width: 1.8,
+        color: ally.downed ? 0xef4444 : ally.colorHex,
+        alpha: 0.78,
+      });
+      g.circle(ally.pos.x - apx * 6.5, ally.pos.y - apy * 6.5, 5.2).fill({
+        color: ally.downed ? 0x6b1f1f : 0x263547,
+      });
+      g.circle(ally.pos.x + apx * 6.5, ally.pos.y + apy * 6.5, 5.2).fill({
+        color: ally.downed ? 0x6b1f1f : 0x263547,
+      });
+      g.circle(ally.pos.x, ally.pos.y, 8).fill({ color: ally.downed ? 0x7f1d1d : 0x1e293b });
+      g.circle(ally.pos.x, ally.pos.y, 8).stroke({
+        width: 1.8,
+        color: ally.downed ? 0xef4444 : ally.colorHex,
+      });
+
+      // Weapon silhouette + muzzle flash
+      if (!ally.downed) {
+        g.moveTo(ally.pos.x + afx * 6 + apx * 4, ally.pos.y + afy * 6 + apy * 4)
+          .lineTo(ally.pos.x + afx * 23 + apx * 4, ally.pos.y + afy * 23 + apy * 4)
+          .stroke({ width: 3.4, color: 0x475569, cap: 'round' });
+        if (ally.muzzleFlash) {
+          g.circle(ally.pos.x + afx * 25 + apx * 4, ally.pos.y + afy * 25 + apy * 4, 8).fill({
+            color: 0xfef08a,
+            alpha: 0.85,
+          });
+        }
+      }
+
+      // Helmet
+      g.circle(ally.pos.x - afx * 1, ally.pos.y - afy * 1, 6.2).fill({ color: 0x1b222c });
+      g.circle(ally.pos.x - afx * 1, ally.pos.y - afy * 1, 6.2).stroke({
+        width: 1.5,
+        color: ally.colorHex,
+      });
+
+      // Mini HP bar above ally
+      const bw = 28;
+      const bx = ally.pos.x - bw / 2;
+      const by = ally.pos.y - 24;
+      g.rect(bx, by, bw, 3.5).fill({ color: 0x05070a, alpha: 0.85 });
+      g.rect(bx, by, bw * Math.max(0, ally.hp / Math.max(1, ally.maxHp)), 3.5).fill({
+        color: ally.downed ? 0xef4444 : ally.colorHex,
+      });
+    }
+
     // Player Operator (detailed top-down tactical figure!)
     const p = world.player.state;
-    const hidePlayer = world.phase === 'fulton_launch' && world.fultonTimer > 0.7;
+    const hidePlayer =
+      world.localExtracted ||
+      world.localKia ||
+      (world.phase === 'fulton_launch' && world.fultonTimer > 0.7);
     if (!hidePlayer) {
       const fx = Math.cos(p.aimAngle);
       const fy = Math.sin(p.aimAngle);

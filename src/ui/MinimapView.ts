@@ -456,6 +456,37 @@ export class MinimapView {
       ctx.globalAlpha = 1;
     }
 
+    // Remote co-op squadmates on minimap
+    for (const ally of world.remoteAllies.values()) {
+      if (!ally.connected || ally.aliveStatus === 'extracted' || ally.aliveStatus === 'kia') {
+        continue;
+      }
+      const ax = toX(ally.pos.x);
+      const ay = toY(ally.pos.y);
+      if (ax < -12 || ax > W + 12 || ay < -12 || ay > H + 12) continue;
+      const hex = `#${ally.colorHex.toString(16).padStart(6, '0')}`;
+      if (ally.downed) {
+        const pulse = (Math.sin(time * 12) + 1) * 0.5;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(ax, ay, 5 + pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = ally.downed ? '#ef4444' : hex;
+      ctx.beginPath();
+      ctx.arc(ax, ay, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#05090f';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = ally.downed ? '#fecaca' : hex;
+      ctx.fillText(ally.label, ax, ay - 5);
+    }
+
     // Player heading cone & dot
     const px = toX(p.pos.x);
     const py = toY(p.pos.y);

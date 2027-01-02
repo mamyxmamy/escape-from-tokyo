@@ -12,16 +12,16 @@ import type { Rect } from '../../../shared/types';
 import { makeRibbonPoly, type ObstacleStyle } from '../mapUtils';
 
 // ============================================================================
-// 吉祥寺コア 航空写真／WGS84実座標完全再現（1m = 14.0px）
+// 吉祥寺コア OpenStreetMap／MLIT PLATEAU実ポリゴン＆国土地理院航空写真 1:1完全一致（1m = 14.0px）
 // World: 10640 x 16800 px  (760.0m E-W × 1200.0m N-S)
 // Anchor: (0m E, 0m N) = JR吉祥寺駅 南北自由通路 (35.703085°N, 139.579775°E)
 //   X0 = 6230 (e ∈ [-445m, +315m])
 //   Y0 = 7980 (n ∈ [-630m, +570m])
 //   North: 武蔵野八幡宮 (e=+41.2, n=+525.4)
-//   West : 吉祥寺通り〜自然文化園・弁天池・水生物園 (e=-430..-168)
-//   East : ヨドバシ前〜末広通り〜ひょうたん橋 (e=+167..+281)
+//   West : 吉祥寺通り（公園通り）〜自然文化園・弁天池・水生物園 (e=-435..-12)
+//   East : ヨドバシ前〜末広通り〜ひょうたん橋 (e=+159..+281)
 //   South: 井の頭恩賜公園・井の頭池全域 (n=-615)
-// Player radius: 12px → 24px ≈ 1.71m (4.0m = 56px alleys are tight & playable)
+// Player radius: 12px → 24px ≈ 1.71m (3.8m = 53px Harmonica alleys are tight & playable)
 // ============================================================================
 
 export const KICHIJOJI_WIDTH = 10640;
@@ -50,31 +50,31 @@ export const KICHIJOJI_WGS84_ANCHORS: Record<string, { lat: number; lon: number;
   renjoji: { lat: 35.706559, lon: 139.5795, e: -24.8, n: 385.4, label: '蓮乗寺' },
   kosenji: { lat: 35.706448, lon: 139.579908, e: 12.0, n: 373.1, label: '光専寺' },
   gessoji: { lat: 35.706076, lon: 139.580422, e: 58.3, n: 331.8, label: '月窓寺' },
-  sunroad_north: { lat: 35.706742, lon: 139.580548, e: 69.7, n: 405.7, label: 'サンロード北口' },
-  seiyu: { lat: 35.705779, lon: 139.581258, e: 133.7, n: 298.9, label: '西友吉祥寺店' },
-  yodobashi: { lat: 35.704763, lon: 139.58163, e: 167.3, n: 186.2, label: 'ヨドバシ吉祥寺' },
-  coppice: { lat: 35.70495, lon: 139.579416, e: -32.4, n: 206.9, label: 'コピス吉祥寺' },
-  loft_inariya: { lat: 35.705328, lon: 139.579051, e: -65.3, n: 248.9, label: 'いなりやビル' },
+  sunroad_north: { lat: 35.706365, lon: 139.581228, e: 131.0, n: 363.9, label: 'サンロード北口' },
+  seiyu: { lat: 35.705948, lon: 139.581365, e: 143.4, n: 317.6, label: '西友吉祥寺店' },
+  yodobashi: { lat: 35.704713, lon: 139.581543, e: 159.4, n: 180.6, label: 'ヨドバシ吉祥寺' },
+  coppice: { lat: 35.704717, lon: 139.579209, e: -51.0, n: 181.0, label: 'コピス吉祥寺' },
+  loft_inariya: { lat: 35.705283, lon: 139.579062, e: -64.3, n: 243.9, label: 'いなりやビル' },
   cosmo_bldg: { lat: 35.704371, lon: 139.578956, e: -73.8, n: 142.7, label: '吉祥寺コスモ' },
-  rengakan: { lat: 35.704409, lon: 139.578728, e: -94.4, n: 146.9, label: 'レンガ館モール' },
-  satou: { lat: 35.703962, lon: 139.579042, e: -66.1, n: 97.3, label: 'さとう' },
-  tokyu_dept: { lat: 35.704986, lon: 139.577855, e: -173.1, n: 210.9, label: '東急百貨店' },
-  excel_hotel_tokyu: { lat: 35.706223, lon: 139.578509, e: -114.1, n: 348.2, label: 'エクセルホテル東急' },
-  parco: { lat: 35.70359, lon: 139.577914, e: -167.8, n: 56.0, label: '吉祥寺PARCO' },
+  rengakan: { lat: 35.704532, lon: 139.578742, e: -93.1, n: 160.5, label: 'レンガ館モール' },
+  satou: { lat: 35.703994, lon: 139.57905, e: -65.4, n: 100.9, label: 'さとう' },
+  tokyu_dept: { lat: 35.705007, lon: 139.577822, e: -176.1, n: 213.2, label: '東急百貨店' },
+  excel_hotel_tokyu: { lat: 35.706159, lon: 139.578524, e: -112.8, n: 341.1, label: 'エクセルホテル東急' },
+  parco: { lat: 35.703662, lon: 139.578017, e: -158.5, n: 64.0, label: '吉祥寺PARCO' },
   uniqlo: { lat: 35.703726, lon: 139.577334, e: -220.1, n: 71.1, label: 'ユニクロ吉祥寺店' },
   nakamichi_entry: { lat: 35.703511, lon: 139.577326, e: -220.8, n: 47.3, label: '中道通り入口' },
-  odeon: { lat: 35.702846, lon: 139.580938, e: 104.9, n: -26.5, label: '吉祥寺オデヲン' },
-  labi_yamada: { lat: 35.702345, lon: 139.580891, e: 100.6, n: -82.1, label: 'LABI吉祥寺' },
+  odeon: { lat: 35.702847, lon: 139.58114, e: 123.1, n: -26.4, label: '吉祥寺オデヲン' },
+  labi_yamada: { lat: 35.702594, lon: 139.581012, e: 111.5, n: -54.5, label: 'LABI吉祥寺' },
   suehiro_entry: { lat: 35.702098, lon: 139.581087, e: 118.3, n: -109.5, label: '末広通り入口' },
   tokyu_rei: { lat: 35.701649, lon: 139.58032, e: 49.1, n: -159.3, label: '東急REIホテル' },
   musashino_kokaido: { lat: 35.701529, lon: 139.579825, e: 4.5, n: -172.6, label: '武蔵野公会堂' },
-  marui: { lat: 35.701963, lon: 139.57923, e: -49.1, n: -124.5, label: '丸井吉祥寺店' },
+  marui: { lat: 35.701865, lon: 139.579188, e: -52.9, n: -135.4, label: '丸井吉祥寺店' },
   donki_south: { lat: 35.702378, lon: 139.578405, e: -123.5, n: -78.4, label: 'ドン・キホーテ' },
   iseya_honten: { lat: 35.702427, lon: 139.576724, e: -275.1, n: -73.0, label: 'いせや総本店' },
-  iseya_park: { lat: 35.700621, lon: 139.578121, e: -149.1, n: -273.4, label: 'いせや公園店' },
+  iseya_park: { lat: 35.700671, lon: 139.578152, e: -146.3, n: -267.8, label: 'いせや公園店' },
   suiseibutsukan: { lat: 35.700398, lon: 139.575425, e: -392.2, n: -298.1, label: '水生物館' },
-  boat_pier: { lat: 35.699516, lon: 139.577513, e: -203.9, n: -396.0, label: 'ボート場' },
-  hyotan_east: { lat: 35.697545, lon: 139.582529, e: 248.3, n: -614.7, label: 'ひょうたん橋' },
+  boat_pier: { lat: 35.699488, lon: 139.577133, e: -238.2, n: -399.1, label: 'ボート場' },
+  hyotan_east: { lat: 35.698301, lon: 139.581002, e: 110.6, n: -531.6, label: 'ひょうたん橋' },
 };
 
 export const mx = (e: number): number => X0 + e * M;
@@ -93,18 +93,19 @@ export const polyM = (pairs: [number, number][]): number[] => {
   return out;
 };
 
-// Grid bearing constants (CCW radians in meter (e, n) space) — verified directly on GSI zoom-18 aerial photo!
-export const THETA_JR = Math.atan2(0.016, 1); // +0.92° almost horizontal JR Chuo/Sobu tracks
-export const THETA_GRID = Math.atan2(-0.377, 1); // -20.66° WNW->ESE grid perpendicular to NNE shopping avenues
-export const THETA_ITSUKAICHI = Math.atan2(-0.195, 1); // WNW->ESE Itsukaichi-kaido
-export const THETA_INOKASHIRA = Math.atan2(-0.24, 1); // WNW->ESE Inokashira-dori
-export const THETA_SUEHIRO = Math.atan2(-0.33, 1); // WNW->ESE Suehiro-dori
-export const THETA_OODORI = Math.atan2(1, 0.377) - Math.PI / 2; // -20.66° NNE Kichijoji Oodori
-export const THETA_SUNROAD = Math.atan2(1, 0.377) - Math.PI / 2; // -20.66° NNE Sunroad (matches real white arcade roof!)
-export const THETA_KOEN = Math.atan2(1, 0.377) - Math.PI / 2; // -20.66° NNE Koen-dori / Musashi-dori
-export const THETA_NANAI = Math.atan2(-1, -0.377) + Math.PI / 2; // SSW Nanaibashi-dori
+// Grid bearing constants (CCW radians in meter (e, n) space) — verified against OSM & MLIT PLATEAU
+export const THETA_JR = Math.atan2(0.016, 1); // +0.92° horizontal JR Chuo/Sobu viaduct
+export const TH_PLATEAU = (-22.2 * Math.PI) / 180; // -22.2° MLIT PLATEAU commercial grid angle
+export const TH_KIRARINA = (-6.0 * Math.PI) / 180; // -6.0° Kirarina Keio Station building angle
+export const THETA_GRID = TH_PLATEAU;
+export const THETA_ITSUKAICHI = Math.atan2(-0.61, 1); // -31.4° true OSM Itsukaichi-kaido angle
+export const THETA_INOKASHIRA = Math.atan2(-0.36, 1); // WNW->ESE Inokashira-dori
+export const THETA_SUEHIRO = Math.atan2(-0.42, 1); // WNW->ESE Suehiro-dori
+export const THETA_OODORI = TH_PLATEAU + Math.PI / 2;
+export const THETA_SUNROAD = Math.atan2(1, 0.435) - Math.PI / 2; // True OSM Sunroad bearing (308.8m)
+export const THETA_KOEN = TH_PLATEAU + Math.PI / 2;
+export const THETA_NANAI = Math.atan2(-1, -0.377) + Math.PI / 2;
 
-// Helper to interpolate piecewise polylines
 function samplePolylineE(nodes: [number, number][], n: number): number {
   for (let i = 0; i < nodes.length - 1; i++) {
     const [e1, n1] = nodes[i];
@@ -129,20 +130,20 @@ function samplePolylineN(nodes: [number, number][], e: number): number {
   return e < nodes[0][0] ? nodes[0][1] : nodes[nodes.length - 1][1];
 }
 
-// Verified GSI zoom-18 aerial centerlines (meters relative to JR Kichijoji Station)
+// Verified OSM centerlines (meters relative to JR Kichijoji Station)
 export const jrN = (e: number): number => 12.0 + 0.016 * e;
-export const itsukaichiN = (e: number): number => 434.0 - 0.195 * e;
+export const itsukaichiN = (e: number): number => 443.8 - 0.61 * e;
 export const heiwaN = (e: number): number => 38.0 + 0.008 * e;
-export const sunroadE = (n: number): number => 13.0 + 0.377 * (n - 82);
-export const honchoShindoE = (n: number): number => 56.0 + 0.377 * (n - 100);
-export const suehiroN = (e: number): number => -120.0 - 0.33 * (e - 62);
+export const sunroadE = (n: number): number => 4.2 + 0.435 * (n - 74.7);
+export const honchoShindoE = (n: number): number => sunroadE(n) + 28.5;
+export const suehiroN = (e: number): number => -104.0 - 0.42 * (e - 96);
 
 export const OODORI_NODES: [number, number][] = [
   [242, 515],
-  [195, 388],
-  [150, 268],
-  [112, 168],
-  [85, 92],
+  [184, 340],
+  [156, 268],
+  [124, 180],
+  [88, 92],
   [82, 42],
   [76, -32],
   [60, -108],
@@ -161,37 +162,32 @@ export const KEIO_NODES: [number, number][] = [
 export const keioE = (n: number): number => samplePolylineE(KEIO_NODES, n);
 
 export const INOKASHIRA_NODES: [number, number][] = [
-  [-445, -172],
-  [-320, -110],
-  [-268, -68],
-  [-160, -76],
-  [-60, -100],
+  [-445, -18],
+  [-330, -38],
+  [-248, -56],
+  [-160, -82],
+  [-60, -102],
   [60, -124],
-  [180, -158],
-  [315, -192],
+  [180, -176],
+  [315, -232],
 ];
 export const inokashiraN = (e: number): number => samplePolylineN(INOKASHIRA_NODES, e);
 
 export const KOEN_NODES: [number, number][] = [
   [-12, 558],
   [-50, 456],
-  [-96, 336],
-  [-132, 240],
-  [-166, 152],
-  [-195, 75],
-  [-220, 10],
-  [-268, -68],
+  [-92, 342],
+  [-132, 238],
+  [-164, 152],
+  [-194, 72],
+  [-218, 10],
+  [-248, -56],
 ];
 export const koenE = (n: number): number => samplePolylineE(KOEN_NODES, n);
 
 export const KICHIJOJI_DORI_NODES: [number, number][] = [
-  [-82, 560],
-  [-125, 430],
-  [-170, 290],
-  [-212, 160],
-  [-250, 40],
-  [-268, -68],
-  [-330, -110],
+  ...KOEN_NODES,
+  [-318, -165],
   [-405, -240],
   [-430, -340],
   [-435, -620],
@@ -199,11 +195,11 @@ export const KICHIJOJI_DORI_NODES: [number, number][] = [
 export const kichijojiDoriE = (n: number): number => samplePolylineE(KICHIJOJI_DORI_NODES, n);
 
 export const NANAIBASHI_NODES: [number, number][] = [
-  [-62, -102],
-  [-98, -184],
-  [-142, -268],
-  [-192, -326],
-  [-256, -356],
+  [-82, -102],
+  [-110, -184],
+  [-135, -264],
+  [-188, -336],
+  [-253, -365],
 ];
 export const nanaibashiE = (n: number): number => samplePolylineE(NANAIBASHI_NODES, n);
 
@@ -230,7 +226,6 @@ export interface KichijojiBuildCtx {
   storefrontSigns: StorefrontSignShape[];
 }
 
-// Local-to-world transform for an oriented box centered at (ce, cn) with CCW meter angle thetaRad
 export function localToEN(
   ce: number,
   cn: number,
@@ -243,10 +238,6 @@ export function localToEN(
   return [ce + lx * c - ly * s, cn + lx * s + ly * c];
 }
 
-/**
- * Returns 4 corners in meter [e, n] space ordered NW -> NE -> SE -> SW
- * (clockwise in screen coordinates for outward normal calculations).
- */
 export function orientedQuadM(
   ce: number,
   cn: number,
@@ -257,10 +248,10 @@ export function orientedQuadM(
   const hw = wM / 2;
   const hd = dM / 2;
   return [
-    localToEN(ce, cn, -hw, hd, thetaRad), // NW
-    localToEN(ce, cn, hw, hd, thetaRad), // NE
-    localToEN(ce, cn, hw, -hd, thetaRad), // SE
-    localToEN(ce, cn, -hw, -hd, thetaRad), // SW
+    localToEN(ce, cn, -hw, hd, thetaRad),
+    localToEN(ce, cn, hw, hd, thetaRad),
+    localToEN(ce, cn, hw, -hd, thetaRad),
+    localToEN(ce, cn, -hw, -hd, thetaRad),
   ];
 }
 
@@ -329,7 +320,7 @@ export const addOrientedChamferM = (
     [-hw, -hd + c],
     [-hw, hd - c],
   ];
-  const poly = polyM(localPts.map(([lx, ly]) => localToEN(ce, cn, lx, ly, thetaRad)));
+  const poly = ensureClockwisePoly(polyM(localPts.map(([lx, ly]) => localToEN(ce, cn, lx, ly, thetaRad))));
   ctx.addPoly(poly, kind, true, label, undefined, style);
 };
 
@@ -341,7 +332,7 @@ export const addPolyObsM = (
   label?: string,
   style?: ObstacleStyle
 ): void => {
-  ctx.addPoly(polyM(pairs), kind, blocksLight, label, undefined, style);
+  ctx.addPoly(ensureClockwisePoly(polyM(pairs)), kind, blocksLight, label, undefined, style);
 };
 
 export const addWaterPolyM = (
@@ -349,7 +340,7 @@ export const addWaterPolyM = (
   pairs: [number, number][],
   label?: string
 ): void => {
-  ctx.addPoly(polyM(pairs), 'water', false, label);
+  ctx.addPoly(ensureClockwisePoly(polyM(pairs)), 'water', false, label);
 };
 
 export const addRailSegM = (
@@ -391,10 +382,27 @@ export const addBusM = (
   });
 };
 
-/**
- * Attaches a 1F street-facing storefront canopy/awning flush against an oriented building facade.
- * t0, t1 ∈ [0, 1] along the CW facade edge; outward normal automatically points into the street.
- */
+export function addRawStorefrontSignM(
+  ctx: KichijojiBuildCtx,
+  e1: number,
+  n1: number,
+  e2: number,
+  n2: number,
+  color: number,
+  label?: string,
+  depth = 12
+): void {
+  ctx.storefrontSigns.push({
+    x1: mx(e1),
+    y1: my(n1),
+    x2: mx(e2),
+    y2: my(n2),
+    depth,
+    color,
+    label,
+  });
+}
+
 export function addStorefrontSignEdgeM(
   ctx: KichijojiBuildCtx,
   ce: number,
@@ -416,15 +424,7 @@ export function addStorefrontSignEdgeM(
   const n1 = pA[1] + (pB[1] - pA[1]) * t0;
   const e2 = pA[0] + (pB[0] - pA[0]) * t1;
   const n2 = pA[1] + (pB[1] - pA[1]) * t1;
-  ctx.storefrontSigns.push({
-    x1: mx(e1),
-    y1: my(n1),
-    x2: mx(e2),
-    y2: my(n2),
-    depth,
-    color,
-    label,
-  });
+  addRawStorefrontSignM(ctx, e1, n1, e2, n2, color, label, depth);
 }
 
 export function makeCrosswalkM(
@@ -596,13 +596,12 @@ export interface OrientedEnterable1FSpec {
   tileColor?: number;
   accentColor?: number;
   kind?: 'building' | 'red_brick';
-  /** Door [localOffsetM, widthM] pairs relative to wall center */
   doorsN?: [number, number][];
   doorsS?: [number, number][];
   doorsW?: [number, number][];
   doorsE?: [number, number][];
   escalatorLocal?: { lx: number; ly: number; wM: number; dM: number };
-  countersLocal?: [number, number, number, number, string?][]; // [lx, ly, wM, dM, label?]
+  countersLocal?: [number, number, number, number, string?][];
   pillarsLocal?: [number, number][];
 }
 
@@ -625,19 +624,13 @@ function buildWallSegments(
   return segs;
 }
 
-/**
- * Builds an oriented street-aligned enterable 1F flagship building:
- * - strictly convex oriented perimeter walls with automatic-door gaps
- * - rotated tiled InteriorZoneShape floor + glowing entrance polygons
- * - waist-high counters (blocksLight: false), structural pillars & optional escalator core
- */
 export function buildOrientedEnterable1FM(
   ctx: KichijojiBuildCtx,
   spec: OrientedEnterable1FSpec
 ): void {
   const hw = spec.wM / 2;
   const hd = spec.dM / 2;
-  const t = spec.wallThickM ?? 3.2;
+  const t = spec.wallThickM ?? 3.0;
   const kind = spec.kind ?? 'building';
   const accent = spec.accentColor ?? 0x38bdf8;
   const style: ObstacleStyle = {
@@ -668,7 +661,6 @@ export function buildOrientedEnterable1FM(
 
   const entrancePolys: number[][] = [];
 
-  // North wall (ly = +hd - t/2)
   for (const [a, b] of buildWallSegments(-hw, hw, spec.doorsN)) {
     addLocalBox((a + b) / 2, hd - t / 2, b - a, t, kind, true, undefined, style);
   }
@@ -676,7 +668,6 @@ export function buildOrientedEnterable1FM(
     entrancePolys.push(localPoly(c, hd - t / 2, w, t + 1.2));
   }
 
-  // South wall (ly = -hd + t/2)
   for (const [a, b] of buildWallSegments(-hw, hw, spec.doorsS)) {
     addLocalBox((a + b) / 2, -hd + t / 2, b - a, t, kind, true, undefined, style);
   }
@@ -684,7 +675,6 @@ export function buildOrientedEnterable1FM(
     entrancePolys.push(localPoly(c, -hd + t / 2, w, t + 1.2));
   }
 
-  // West wall (clamped between interior N/S edges)
   for (const [a, b] of buildWallSegments(-hd + t, hd - t, spec.doorsW)) {
     addLocalBox(-hw + t / 2, (a + b) / 2, t, b - a, kind, true, undefined, style);
   }
@@ -692,7 +682,6 @@ export function buildOrientedEnterable1FM(
     entrancePolys.push(localPoly(-hw + t / 2, c, t + 1.2, w));
   }
 
-  // East wall
   for (const [a, b] of buildWallSegments(-hd + t, hd - t, spec.doorsE)) {
     addLocalBox(hw - t / 2, (a + b) / 2, t, b - a, kind, true, undefined, style);
   }
@@ -743,7 +732,6 @@ export function buildOrientedEnterable1FM(
   });
 }
 
-// Deterministic tree scatter helper
 export function scatterTrees(
   seed: number,
   eMin: number,

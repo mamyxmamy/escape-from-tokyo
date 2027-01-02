@@ -4,6 +4,7 @@ export interface DevPanelActions {
   skipToExtraction: () => void;
   forceBuff: () => void;
   spawnHighTierCrate: () => void;
+  spawnLungeTest: () => void;
   forceDown: () => void;
 }
 
@@ -29,6 +30,9 @@ export class DevPanel {
         </button>
         <button id="dev-spawn-crate" class="dev-action-btn" type="button">
           ■ 高ティア箱スポーン（紫〜金）
+        </button>
+        <button id="dev-lunge-test" class="dev-action-btn" type="button">
+          ⚡ 敵突進テスト（walker/runner/riot）
         </button>
         <button id="dev-force-down" class="dev-action-btn dev-action-btn--danger" type="button">
           ▼ 自キャラ即ダウン（フルトン検証）
@@ -59,6 +63,7 @@ export class DevPanel {
     bind('#dev-skip-extract', actions.skipToExtraction);
     bind('#dev-force-buff', actions.forceBuff);
     bind('#dev-spawn-crate', actions.spawnHighTierCrate);
+    bind('#dev-lunge-test', actions.spawnLungeTest);
     bind('#dev-force-down', actions.forceDown);
   }
 }

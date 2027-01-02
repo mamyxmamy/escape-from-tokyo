@@ -7,9 +7,60 @@
 ---
 
 ## 今の状態
-Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹底強化（A〜E）＆ AAAミリタリーCAD UI統一** ＋ **吉祥寺コア v18（国土地理院ズーム18航空写真77枚モザイクに全体軸・道路・池・橋・高架・ビルを実測完全追従、`小ざさ`/`さとう`をダイヤ街南側1-1-8へ是正、GSI航空写真＋道路/床パネル色の視認性レイヤー修正、`eft-tokyo-v18`）** が完了し、GitHub Pages へ公開済み。
+Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹底強化（A〜E）＆ AAAミリタリーCAD UI統一** ＋ **`escape_from_tokyo_update_pack.zip` 配置** ＋ **敵の飛びかかり攻撃（`docs/SPEC_enemy_lunge_attack.md`）** ＋ **最大4人Co-opマルチ部屋（`docs/SPEC_multiplayer_coop_rooms.md`）実装完了（`origin/main` push・GitHub Pages 反映済み）**。
 - **テストプレイ公開 URL（GitHub Pages）**: `https://mamyxmamy.github.io/escape-from-tokyo/`（更新コマンド: `npm run deploy:pages`）
-- **今回反映した改修（`eft-tokyo-v18`）**:
+- **今回反映した作業（`docs/SPEC_multiplayer_coop_rooms.md` 実装）**:
+  - **共有プロトコル（`src/shared/coopTypes.ts`）**: DOM/PixiJS 非依存の純粋共有型・定数（最大4人、6桁コード、紛らわしい文字除外、`45s` ダウン、`25%` 這いずり、`31px / 3.0s` 蘇生、`HP 35% + 1.5s` 無敵、`3.0s` 個別脱出）、Thread 2 `attackState/stateTimer/targetPlayerId/lungeDir` 同期型。
+  - **サーバー（`worker/src/index.ts`, `worker/wrangler.jsonc`, `worker/tsconfig.json`）**: Cloudflare Workers + SQLite Durable Object（`CoopRoomDO`、`compatibility_date: 2027-01-02`、Logs/Traces有効、認証情報ハードコードなし）。最大4人制限（5人目 `ROOM_FULL` 拒否）・BOTなし・ホスト自動引継ぎ・物資箱開封重複防止（`broken_crates` テーブル）・全員ダウン／離脱判定を実装。
+  - **クライアント通信（`src/net/CoopTransport.ts`, `src/net/CoopClient.ts`）**: 外部SDKゼロ。`?ws=` または `VITE_COOP_WS_URL` 指定時は `WebSocketTransport`、未指定時は **サーバー不要の `BroadcastChannelTransport`（同一ブラウザ2〜4タブ完全同期）** へ自動切替。
+  - **ロビー・招待URL動線（`src/ui/RoomLobbyPanel.ts`, `src/scenes/TokyoMapScene.ts`, `src/core/AppController.ts`, `src/styles/tokyo-map.css`）**: `SOLO出撃` / `部屋を作成`（6桁コード表示＋`招待URLをコピー` / `navigator.share`）/ `コードで参加` を実装。`?room=XXXXXX` で開くと自動で参加フローへ遷移。
+  - **ゲームロジック（`src/game/{PlayerController,LootSystem,ZombieSystem,RaidWorld}.ts`, `src/scenes/RaidScene.ts`）**:
+    - マルチ `DOWNED`（`45s` 出血・`25%` 這いずり移動・射撃/グレネード不可）＆近接蘇生（`31px` 以内 `3.0s` 維持 → `HP 35%` + 無敵 `1.5s`）。全員ダウン／離脱で部隊全滅。
+    - 脱出フェーズ中、回収円 `3.0s` 滞在で他味方を待たずに **個別脱出成功**（ソロは従来通り即脱出）。脱出後／出血離脱後は生存味方を **観戦カメラ** で追従（`対象切替`＋`リザルト／ロビーへ戻る`）。
+    - ホスト主導ゾンビ同期（`10Hz`＋`windup`/`lunge` 遷移時即時送信）とゲストダメージ反映、物資箱二重開封防止、`集合`/`ヘルプ`/`退却` クイックピン全員配信（発信者 `[P1..P4]` トースト＋方向マーカー）。
+  - **描画・HUD（`src/render/{EntityRenderer,LightingRenderer}.ts`, `src/ui/{MinimapView,RaidHud}.ts`, `src/styles/hud.css`）**: リモート味方シルエット・識別カラー・HPバー・トレーサー・ライトホール・ミニマップ表示、暗闇上の `SOS / REVIVE` 赤方向マーカー＆通信ピン方向マーカー、動的4枠 `SQUAD` 表示（`SQUAD 2/4 // ROOM: XXXXXX`）、大きな `蘇生中...` リングゲージ、個別脱出バー、観戦操作バーを追加。
+  - **ローカルでのマルチ接続テスト手順**:
+    1. **サーバー不要（同一ブラウザ2〜4タブ）**: `npm run dev`（または `npm run preview`）を開き、`東京戦術マップ` → `部屋を作成` → 発行された6桁コードの `招待URLをコピー`（`?room=XXXXXX`）を **別タブ（最大4タブ）** で開く。5タブ目は `ROOM_FULL` で拒否され、BOTなしで `集合`/`ヘルプ`/`退却`・物資箱同期・敵飛びかかり同期・蘇生（`[DEV] 自キャラ即ダウン` で45秒ダウン確認可）・個別脱出・観戦を即検証可能。
+    2. **別端末／スマホ間（WebSocket）**: `worker/` で `npx wrangler dev --ip 0.0.0.0 --port 8787` を起動し、アプリURLに `?ws=ws://<PCのLAN-IP>:8787` を付与して接続（またはデプロイ後に `VITE_COOP_WS_URL` へ設定）。
+  - **検証結果**:
+    - `npm run build`（`tsc --noEmit && vite build`）**エラー0**（`828 modules`, `12.34s`, `index-C5_b3XSE.js` `1,199.54 kB`, `index-BVrroGAH.css` `86.53 kB`）。
+    - `esbuild` で `worker/src/index.ts` のバンドル検証通過（`14.5kb`）。`.github/workflows/`・マップ定義・秘密情報の混入なし。
+    - Node 単体／疑似5タブ検証: 6桁コード生成、4人上限＋5人目拒否、物資箱重複開封防止（`crateBreaks: 1`）、`P2:rally` ピン配信、`windup` / `targetPlayerId: 'u2'` 同期、P1離脱時のホスト自動引継ぎ、`45s` ダウン・`43.75px/s`（`25%`）這いずり・`HP 35 / invuln 1.5s` 蘇生を確認済み。
+- **前回反映した作業（`docs/SPEC_enemy_lunge_attack.md` 実装）**:
+  - `src/shared/types.ts`: `ZombieAttackState`（`'chase' | 'windup' | 'lunge' | 'recover'`）および同期用 `ZombieAttackSyncState` を追加。
+  - `src/game/PlayerController.ts`: `invulnTimer`（被弾／装甲ガード後 `0.45s` 無敵）、3ステップ障害物解決付き `applyKnockback()` を追加し、`applyDamage()` が `{ downed, shieldBlocked, ignoredInvuln }` を返すよう更新。
+  - `src/game/ZombieSystem.ts`: `ZOMBIE_LUNGE_PROFILES`（5種別パラメータ）と `'chase' | 'windup' | 'lunge' | 'recover'` ステートマシンを実装。接触スリップダメージを廃止し、`lunge` 中の単発ヒット・`shrieker` 咆哮予備動作（`0.60s`）＋周囲 `22m (308px)` 興奮アグロ（`enrageSec: 5.0`）・`spawnLungeTestEnemies()`（`6m = 84px` 周囲に `walker`/`runner`/`riot` 出現）を追加。
+  - `src/audio/SoundManager.ts`: 外部音源なしで `playLungeWindup(type)`・`playLungeSwipe()`・`playPlayerHitSlash()` を Web Audio API 合成で追加。
+  - `src/game/RaidWorld.ts`: `SlashEffect`・`hitStopTimer`（`0.035s`）・`damageVignetteTimer`/`Angle`・`devSpawnLungeTest()` を追加し、`zEvents.lungeWindups`/`lungeStarts`/`playerHits` を処理（SFXスロットル、ノックバック、装甲ガード軽減ノックバック `0.45x`、画面揺れ、ヒットストップ、3本爪スラッシュ、無敵スキップ）。
+  - `src/render/EntityRenderer.ts`: 既存 `Graphics` 再利用のまま、種別ごとの地面テレグラフ（`walker` 赤線・`runner` 長矢印・`riot`/`elite` 扇形・`shrieker` 咆哮円）、`windup` 点滅、`runner` 突進3連残像、`lungeAngle` 追従スワイプ、`recover` 硬直アウトラインを描画。
+  - `src/render/LightingRenderer.ts`: 暗闇オーバーレイより上の `screenOptics`（再利用 `Graphics`＋GCゼロ配列）に、**画面中央360°警告リング**（半径 `88px`：`windup`/`lunge` は赤点滅楔、ライト外 `9m (126px)` 以内の接近 `runner`/`walker` は薄橙楔）、方向強調付き赤ビネットフラッシュ、**方向付き3本爪スラッシュ（`0.22s`）** を描画。
+  - `src/ui/DevPanel.ts` / `src/ui/RaidHud.ts`: `[DEV]` メニューに `⚡ 敵突進テスト（walker/runner/riot）`（`#dev-lunge-test`）ボタンを追加・接続。
+  - **検証結果**:
+    - `npm run build`（`tsc --noEmit && vite build`）**エラー0**（`824 modules`, `10.95s`, `index-BFrDpYXR.js` `1,150.48 kB`）。`.github/` 変更なし・マップ定義ファイル無変更。
+    - ロジック単体確認（`esbuild` + `node`）: `walker`/`runner`/`riot` の `84px` スポーン → `windup → lunge → recover` 全遷移＆`playerHits` 発火、`PlayerController` 無敵 `0.45s`（`ignoredInvuln: true`）・ノックバック `42px`、`shrieker` 咆哮による `walker` アグロ・興奮を確認。
+    - ブラウザ目視確認注記: リモート検証ブラウザのサンドボックス環境で動的チャンク（`WebGLRenderer-*.js` 等）と `base_rooftop.webp` が `403` となり（`curl` では `200 OK`）、`#dev-lunge-test` ボタン表示＆クリック動作まで確認・Raidメインキャンバスのスクリーンショット目視は未完了（実機または通常ブラウザでの確認推奨）。
+- **前回反映した作業（`escape_from_tokyo_update_pack.zip`）**:
+  - ターミナルの `unzip` / `cp` で9ファイルをそのまま配置（`cmp -s` で完全一致確認済み・コード手動書き換え＆`.github/workflows/` 変更なし）：
+    - `src/game/maps/kichijojiMap.ts`（21,477B）
+    - `src/game/maps/kichijoji/kichijojiCoords.ts`（23,642B）
+    - `src/game/maps/kichijoji/kichijojiInfra.ts`（39,477B）
+    - `src/game/maps/kichijoji/kichijojiBlocksNorth.ts`（148,189B）
+    - `src/game/maps/kichijoji/kichijojiBlocksSouth.ts`（101,245B）
+    - `tools/compile_osm_plateau_map.py`（12,502B・新規）
+    - `docs/SPEC_enemy_lunge_attack.md`（6,804B・新規）
+    - `docs/SPEC_multiplayer_coop_rooms.md`（7,186B・新規）
+    - `docs/SPEC_kichijoji_realism_phase1.md`（7,426B・新規）
+  - **検証・清掃**: `npm run build`（`tsc --noEmit && vite build`）**エラー0**（`824 modules`, `12.10s`, `index-*.js` `1,137.90 kB`）。一時展開先 `/tmp/eft_update_pack_apply` を削除済み。`git status` に `.env*`・`.dev.vars`・キャッシュ・`.zip`・`.github/` 変更の混入なし。
+- **前回反映した作業**:
+  - ユーザー提供の添付5ファイルを一字一句変更せず上書き反映（`cmp -s` で完全一致確認済み）：
+    - `src/game/maps/kichijoji/kichijojiCoords.ts`（772行）
+    - `src/game/maps/kichijoji/kichijojiInfra.ts`（472行）
+    - `src/game/maps/kichijoji/kichijojiBlocksNorth.ts`（597行）
+    - `src/game/maps/kichijoji/kichijojiBlocksSouth.ts`（455行）
+    - `src/game/maps/kichijojiMap.ts`（504行）
+  - **禁止事項遵守**: 座標の再調整・他コードファイルの変更・リモート push・デプロイは一切実施せず。
+  - **検証結果**: `npm run build`（`tsc --noEmit && vite build`）エラー0（`824 modules`、`9.95s`）。
+- **前回反映した改修（`eft-tokyo-v18`）**:
   - **全体軸・道路・高架・池を国土地理院ズーム18航空写真へ完全再整合**（`kichijojiCoords.ts` / `kichijojiInfra.ts` / `kichijojiBlocksNorth.ts` / `kichijojiBlocksSouth.ts`）:
     - JR中央線 `THETA_JR = atan2(0.016, 1)`（`+0.92°`・ほぼ水平）、`平和通り`（アトレ北〜ハモニカ/ロータリー南）へ補正。
     - 商業グリッド・サンロード・大通り・公園通り・武蔵通りを実測勾配 `0.377`（`-20.66°`）へ統一し、**`京王井の頭線高架` をカーブポリライン化**。
@@ -94,9 +145,9 @@ Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹�
 ## Geminiアプリ貼付用の現在地要約
 ```text
 【ESCAPE FROM TOKYO 現在地要約】
-・状態: 吉祥寺コア v17（Googleストリートビュー Wave 1・2＋国土地理院航空写真直接監査反映）完了・待機中（直近更新: Antigravity）
-・テストプレイURL: https://mamyxmamy.github.io/escape-from-tokyo/ （GitHub Pages / PWA sw v17 / npm run deploy:pages）
-・今回完了した改修: maps.gsi.go.jp / www.google.com での直接STV・航空写真監査に基づき、サンロード東西テナント完全補正（西: サンドラッグ→マック→シュープラザ/ダイソー2F/魚べい3F/メガネスーパー→OSドラッグ/サンドラッグ2号→洋服の青山/アパマン→ココカラ/ねぎし2F、東: 卑弥呼/まち案内所/シェーキーズ/三菱UFJ→靴のダイワ/Lattice/松屋/エクセルシオール→外口書店/楽天モバイル/マツモトキヨシ→BOOKSルーエ/AOKI→Re.Ra.Ku→リンデ/ABC-MART→ROUND1）・春木屋を大正通り実座標へ移設・みずほ銀行重複解消・公社第三ビル(立ち寿司/Menicon/P.S.FA)・さとう/小ざさNW角(レンガ館)・ハモニカ実面(天音/富士そば/ポヨ/みんみん/ミュンヘン/ささの葉/片口)・ダイヤ街乳白色ガラス屋根化・ペパカフェ南岸(-254,-464)/野外ステージ北岸(-94,-356)実座標化・丸井前SUIT SQUARE・平和通り横断歩道追加
-・検証済み: tsc & vite build エラー0(824 modules)、障害物339(非凸0)、BFS到達78.0%(箱83/83・ゾンビ90/90・脱出14/14・1F室内13/13)
-・次候補: v18候補＝THETA_JR全体軸補正(-7.1°→実地図約+1.5〜2°東上がり)＆平和通りルート(アトレ北/ハモニカ南)のGSI航空写真完全重畳、他6駅の順次WGS84 GIS化
+・状態: 最大4人Co-opマルチ部屋（docs/SPEC_multiplayer_coop_rooms.md）および敵の飛びかかり攻撃（docs/SPEC_enemy_lunge_attack.md）を実装完了・ビルド/型チェック通過・待機中（直近更新: Antigravity）
+・実装内容: src/shared/coopTypes.ts（6桁コード・定数・同期型）、worker/（Cloudflare Workers + SQLite Durable Object CoopRoomDO・BOTなし・4人上限・箱重複防止）、src/net/（WebSocket＋サーバー不要の同一ブラウザ2〜4タブ用BroadcastChannelフォールバック）、部屋作成/参加ロビー＋?room=自動参加＋招待URLコピー/共有、Thread 2敵windup/lunge/recover同期、集合/ヘルプ/退却ピン全員配信、45sダウン/25%這いずり/31px 3.0s蘇生（HP35%+1.5s無敵）、3.0s個別脱出＋観戦カメラ、動的4枠SQUAD HUD
+・検証済み: npm run build エラー0（828 modules, 12.34s, index-C5_b3XSE.js 1,199.54 kB）、Worker esbuild検証OK、Node疑似5タブテストで4人上限/5人目拒否/箱重複防止/ピン配信/lunge同期/ホスト引継ぎ/45sダウン這いずり/蘇生確認済み。.github/workflows/・マップ定義・秘密情報の混入なし
+・公開URL: https://mamyxmamy.github.io/escape-from-tokyo/ （origin/main push・GitHub Pages 反映済み）
+・次候補: 2〜4タブ（?room=XXXXXX）またはwrangler dev＋?ws=での実機テスト、docs/SPEC_kichijoji_realism_phase1.md 実装着手
 ```

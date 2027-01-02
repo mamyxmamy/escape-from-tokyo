@@ -1,4 +1,4 @@
-import type { ItemTier, RadioPingType } from '../shared/types';
+import type { ItemTier, RadioPingType, ZombieType } from '../shared/types';
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
@@ -255,6 +255,100 @@ export class SoundManager {
     osc.connect(gain).connect(ctx.destination);
     osc.start(t);
     osc.stop(t + 0.6);
+  }
+
+  playLungeWindup(type: ZombieType): void {
+    const ctx = this.ready;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    if (type === 'runner') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(280, t);
+      osc.frequency.exponentialRampToValueAtTime(640, t + 0.16);
+      gain.gain.setValueAtTime(0.06, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.19);
+    } else if (type === 'riot' || type === 'elite') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(115, t);
+      osc.frequency.exponentialRampToValueAtTime(68, t + 0.22);
+      gain.gain.setValueAtTime(0.11, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.25);
+    } else if (type === 'shrieker') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(340, t);
+      osc.frequency.linearRampToValueAtTime(760, t + 0.28);
+      gain.gain.setValueAtTime(0.055, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.31);
+    } else {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(175, t);
+      osc.frequency.exponentialRampToValueAtTime(250, t + 0.14);
+      gain.gain.setValueAtTime(0.055, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.17);
+    }
+  }
+
+  playLungeSwipe(): void {
+    const ctx = this.ready;
+    if (!ctx || !this.noiseBuffer) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1850, t);
+    filter.frequency.exponentialRampToValueAtTime(420, t + 0.12);
+    filter.Q.setValueAtTime(1.4, t);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.095, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.start(t);
+    src.stop(t + 0.14);
+  }
+
+  playPlayerHitSlash(): void {
+    const ctx = this.ready;
+    if (!ctx || !this.noiseBuffer) return;
+    const t = ctx.currentTime;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(950, t);
+    filter.frequency.exponentialRampToValueAtTime(240, t + 0.16);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.2, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.start(t);
+    src.stop(t + 0.18);
+
+    const thud = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(135, t);
+    thud.frequency.exponentialRampToValueAtTime(38, t + 0.11);
+    tGain.gain.setValueAtTime(0.22, t);
+    tGain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    thud.connect(tGain).connect(ctx.destination);
+    thud.start(t);
+    thud.stop(t + 0.13);
   }
 
   playRadioPing(type: RadioPingType): void {

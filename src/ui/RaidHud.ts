@@ -3,6 +3,7 @@ import type { InputManager, StickVisualState } from '../core/InputManager';
 import { viewportManager } from '../core/ViewportManager';
 import type { RaidWorld } from '../game/RaidWorld';
 import { TIER_META } from '../shared/constants';
+import { INDIVIDUAL_EXTRACT_HOLD_SEC, SQUAD_SLOT_CSS } from '../shared/coopTypes';
 import type { Vec2 } from '../shared/types';
 import { BagModal } from './BagModal';
 import { BuffSelectBar } from './BuffSelectBar';
@@ -27,6 +28,7 @@ export class RaidHud {
   private zoneEl: HTMLElement;
   private vestBtnEl: HTMLButtonElement;
   private buffBadgesEl: HTMLElement;
+  private squadMetaEl: HTMLElement;
   private squadBoxEl: HTMLElement;
   private timerPillEl: HTMLElement;
   private timerPhaseEl: HTMLElement;
@@ -38,6 +40,15 @@ export class RaidHud {
   private downedCtaEl: HTMLElement;
   private downedTimerEl: HTMLElement;
   private shockwaveBtnEl: HTMLButtonElement;
+  private reviveHudEl: HTMLElement;
+  private reviveArcEl: SVGCircleElement;
+  private revivePctEl: HTMLElement;
+  private reviveLabelEl: HTMLElement;
+  private extractHudEl: HTMLElement;
+  private extractLabelEl: HTMLElement;
+  private extractFillEl: HTMLElement;
+  private spectateBarEl: HTMLElement;
+  private spectateLabelEl: HTMLElement;
 
   private movePuniconEl: HTMLElement;
   private moveKnobEl: HTMLElement;
@@ -54,6 +65,7 @@ export class RaidHud {
   private lastBuffBadgeKey = '';
   private lastAimSubHtml = '';
   private lastAmmoSegKey = '';
+  private lastSquadKey = '';
 
   constructor(
     private readonly getWorld: () => RaidWorld,
@@ -130,12 +142,9 @@ export class RaidHud {
               style="font-family:var(--font-mono);font-size:10px;padding:4px 8px;border:1px solid rgba(148,163,184,.35);border-radius:1px;background:rgba(10,14,20,.88);color:#cbd5e1;letter-spacing:.08em">
               SQUAD
             </button>
-            <span style="font-family:var(--font-mono);font-size:9px;color:rgba(203,213,225,.7)">SOLO // NO BOT</span>
+            <span id="hud-squad-meta" style="font-family:var(--font-mono);font-size:9px;color:rgba(203,213,225,.85)">SOLO // NO BOT</span>
           </div>
-          <div class="hud-squad-box" id="hud-squad-box">
-            <div class="hud-squad-slot">ALLY 2: 空枠</div>
-            <div class="hud-squad-slot">ALLY 3: 空枠</div>
-          </div>
+          <div class="hud-squad-box" id="hud-squad-box"></div>
           <div class="hud-buff-badges" id="hud-buff-badges"></div>
         </div>
 
@@ -155,6 +164,32 @@ export class RaidHud {
 
         <!-- Bottom Center Announcement (keeps red neon Kabukicho arch unobstructed!) -->
         <div class="hud-announcement" id="hud-announcement"></div>
+
+        <!-- Co-op Individual Extraction Progress Bar -->
+        <div class="coop-extract-hud" id="coop-extract-hud">
+          <div class="coop-extract-label" id="coop-extract-label">個別脱出中 0.0 / 3.0s</div>
+          <div class="coop-extract-track"><div class="coop-extract-fill" id="coop-extract-fill"></div></div>
+        </div>
+
+        <!-- Co-op Revive Progress Ring -->
+        <div class="coop-revive-hud" id="coop-revive-hud">
+          <div class="coop-revive-ring-wrap">
+            <svg width="68" height="68" viewBox="0 0 68 68">
+              <circle cx="34" cy="34" r="28" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="6" />
+              <circle id="coop-revive-arc" cx="34" cy="34" r="28" fill="none" stroke="#4ade80" stroke-width="6"
+                stroke-linecap="round" stroke-dasharray="175.93" stroke-dashoffset="175.93" transform="rotate(-90 34 34)" />
+            </svg>
+            <span class="coop-revive-pct" id="coop-revive-pct">0%</span>
+          </div>
+          <div class="coop-revive-label" id="coop-revive-label">蘇生中...</div>
+        </div>
+
+        <!-- Co-op Spectate Controls -->
+        <div class="coop-spectate-bar" id="coop-spectate-bar" data-interactive="true" data-ui-block="true">
+          <span class="coop-spectate-label" id="coop-spectate-label">SPECTATING: P2</span>
+          <button id="btn-spectate-next" class="coop-spectate-btn" type="button">対象切替</button>
+          <button id="btn-spectate-exit" class="coop-spectate-btn coop-spectate-btn--exit" type="button">リザルト／ロビーへ戻る</button>
+        </div>
 
         <!-- Downed CTA -->
         <div class="downed-overlay-cta" id="downed-cta" data-interactive="true" data-ui-block="true">
@@ -194,6 +229,7 @@ export class RaidHud {
     this.zoneEl = this.element.querySelector('#hud-zone-line') as HTMLElement;
     this.vestBtnEl = this.element.querySelector('#hud-vest-status') as HTMLButtonElement;
     this.buffBadgesEl = this.element.querySelector('#hud-buff-badges') as HTMLElement;
+    this.squadMetaEl = this.element.querySelector('#hud-squad-meta') as HTMLElement;
     this.squadBoxEl = this.element.querySelector('#hud-squad-box') as HTMLElement;
     this.timerPillEl = this.element.querySelector('#hud-timer-pill') as HTMLElement;
     this.timerPhaseEl = this.element.querySelector('#hud-timer-phase') as HTMLElement;
@@ -205,6 +241,27 @@ export class RaidHud {
     this.downedCtaEl = this.element.querySelector('#downed-cta') as HTMLElement;
     this.downedTimerEl = this.element.querySelector('#downed-timer-label') as HTMLElement;
     this.shockwaveBtnEl = this.element.querySelector('#btn-shockwave-revive') as HTMLButtonElement;
+    this.reviveHudEl = this.element.querySelector('#coop-revive-hud') as HTMLElement;
+    this.reviveArcEl = this.element.querySelector('#coop-revive-arc') as unknown as SVGCircleElement;
+    this.revivePctEl = this.element.querySelector('#coop-revive-pct') as HTMLElement;
+    this.reviveLabelEl = this.element.querySelector('#coop-revive-label') as HTMLElement;
+    this.extractHudEl = this.element.querySelector('#coop-extract-hud') as HTMLElement;
+    this.extractLabelEl = this.element.querySelector('#coop-extract-label') as HTMLElement;
+    this.extractFillEl = this.element.querySelector('#coop-extract-fill') as HTMLElement;
+    this.spectateBarEl = this.element.querySelector('#coop-spectate-bar') as HTMLElement;
+    this.spectateLabelEl = this.element.querySelector('#coop-spectate-label') as HTMLElement;
+
+    this.element.querySelector('#btn-spectate-next')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundManager.unlock();
+      this.getWorld().cycleSpectateTarget();
+    });
+    this.element.querySelector('#btn-spectate-exit')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundManager.unlock();
+      soundManager.playUiClick();
+      this.getWorld().leaveSpectateToResult();
+    });
 
     this.movePuniconEl = this.element.querySelector('#punicon-move-visual') as HTMLElement;
     this.moveKnobEl = this.element.querySelector('#punicon-move-knob') as HTMLElement;
@@ -226,6 +283,7 @@ export class RaidHud {
       skipToExtraction: () => this.getWorld().devSkipToExtraction(),
       forceBuff: () => this.getWorld().devForceBuffOffer(),
       spawnHighTierCrate: () => this.getWorld().devSpawnHighTierCrate(),
+      spawnLungeTest: () => this.getWorld().devSpawnLungeTest(),
       forceDown: () => this.getWorld().devForceDown(),
     });
     this.element.querySelector('#hud-dev-slot')?.appendChild(this.devPanel.element);
@@ -475,8 +533,114 @@ export class RaidHud {
       this.announcementEl.className = 'hud-announcement';
     }
 
+    // Dynamic SQUAD header + up to 4 real player slots (NO BOT slots)
+    const room = world.coopClient?.getRoom() ?? null;
+    if (room) {
+      const connectedMembers = room.members
+        .filter((m) => m.connected)
+        .sort((a, b) => a.slotIndex - b.slotIndex);
+      const aliveCount = connectedMembers.filter((m) => {
+        if (m.id === world.localPlayerId) return !p.downed && !world.localExtracted && !world.localKia;
+        const a = world.remoteAllies.get(m.id);
+        return a ? !a.downed && a.aliveStatus === 'alive' : m.aliveStatus === 'alive';
+      }).length;
+      const metaText = `SQUAD ${connectedMembers.length}/4 // ROOM: ${room.roomCode}`;
+      if (this.squadMetaEl.textContent !== metaText) {
+        this.squadMetaEl.textContent = metaText;
+      }
+      const sqKey = connectedMembers
+        .map((m) => {
+          if (m.id === world.localPlayerId) {
+            return `${m.label}:Y:${Math.ceil(p.hp)}:${world.localExtracted ? 'EX' : world.localKia ? 'KIA' : p.downed ? 'DN' : 'OK'}`;
+          }
+          const a = world.remoteAllies.get(m.id);
+          const hpVal = Math.ceil(a?.hp ?? m.hp);
+          const st = a?.aliveStatus ?? m.aliveStatus;
+          return `${m.label}:A:${hpVal}:${st}`;
+        })
+        .join('|') + `|${aliveCount}`;
+      if (sqKey !== this.lastSquadKey) {
+        this.lastSquadKey = sqKey;
+        this.squadBoxEl.innerHTML = connectedMembers
+          .map((m) => {
+            const css = SQUAD_SLOT_CSS[(m.slotIndex - 1) % SQUAD_SLOT_CSS.length];
+            const isSelf = m.id === world.localPlayerId;
+            const ally = isSelf ? null : world.remoteAllies.get(m.id);
+            const hpVal = isSelf ? Math.ceil(p.hp) : Math.ceil(ally?.hp ?? m.hp);
+            const status = isSelf
+              ? world.localExtracted
+                ? 'EXTRACTED'
+                : world.localKia
+                  ? 'KIA'
+                  : p.downed
+                    ? 'DOWNED'
+                    : `${hpVal}HP`
+              : ally?.aliveStatus === 'extracted'
+                ? 'EXTRACTED'
+                : ally?.aliveStatus === 'kia'
+                  ? 'KIA'
+                  : ally?.downed
+                    ? 'SOS'
+                    : `${hpVal}HP`;
+            const statusCol =
+              status === 'DOWNED' || status === 'SOS' || status === 'KIA'
+                ? '#fca5a5'
+                : status === 'EXTRACTED'
+                  ? '#6ee7b7'
+                  : '#e2e8f0';
+            return `<div class="hud-squad-slot" style="border-left:2px solid ${css};display:flex;justify-content:space-between">
+              <span style="color:${css};font-weight:700">${m.label}${isSelf ? ' (YOU)' : ''}</span>
+              <span style="color:${statusCol}">${status}</span>
+            </div>`;
+          })
+          .join('');
+      }
+    } else if (this.lastSquadKey !== 'solo') {
+      this.lastSquadKey = 'solo';
+      this.squadMetaEl.textContent = 'SOLO // NO BOT';
+      this.squadBoxEl.innerHTML = '<div class="hud-squad-slot">SOLO 出撃（BOTなし）</div>';
+    }
+
+    // Revive progress ring (reviving ally or being revived)
+    const revProg = world.revivingTargetId
+      ? world.revivingProgress
+      : p.downed && world.localReviveProgress > 0.01
+        ? world.localReviveProgress
+        : 0;
+    const showRevive = revProg > 0.01 && !world.localExtracted && !world.localKia;
+    this.reviveHudEl.classList.toggle('is-visible', showRevive);
+    if (showRevive) {
+      const pct = Math.round(revProg * 100);
+      const circ = 175.93;
+      this.reviveArcEl.setAttribute('stroke-dashoffset', String(circ * (1 - revProg)));
+      this.revivePctEl.textContent = `${pct}%`;
+      if (world.revivingTargetId) {
+        const target = world.remoteAllies.get(world.revivingTargetId);
+        this.reviveLabelEl.textContent = `${target?.label ?? '味方'} を蘇生中...`;
+      } else {
+        this.reviveLabelEl.textContent = '味方が蘇生中...';
+      }
+    }
+
+    // Individual extraction progress bar (co-op)
+    const showExt = world.isCoop() && world.extractHoldSec > 0.02 && !world.localExtracted && !world.localKia;
+    this.extractHudEl.classList.toggle('is-visible', showExt);
+    if (showExt) {
+      this.extractLabelEl.textContent = `個別脱出中 ${world.extractHoldSec.toFixed(1)} / ${INDIVIDUAL_EXTRACT_HOLD_SEC.toFixed(1)}s`;
+      this.extractFillEl.style.width = `${Math.min(100, (world.extractHoldSec / INDIVIDUAL_EXTRACT_HOLD_SEC) * 100)}%`;
+    }
+
+    // Spectate overlay bar (after individual extraction or bleedout while allies live)
+    const showSpec = world.isSpectating();
+    this.spectateBarEl.classList.toggle('is-visible', showSpec);
+    if (showSpec && world.spectatingTargetId) {
+      const specAlly = world.remoteAllies.get(world.spectatingTargetId);
+      const prefix = world.localExtracted ? '脱出完了 · 観戦中:' : '離脱 · 観戦中:';
+      this.spectateLabelEl.textContent = `${prefix} ${specAlly?.label ?? 'ALLY'}`;
+    }
+
     // Downed CTA
-    const showDowned = world.phase === 'downed';
+    const showDowned = world.phase === 'downed' && !world.localKia && !world.localExtracted;
     this.downedCtaEl.classList.toggle('is-visible', showDowned);
     if (showDowned) {
       this.downedTimerEl.textContent = `DOWNED — 出血残り ${p.bleedoutTimer.toFixed(1)}s`;

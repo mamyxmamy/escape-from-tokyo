@@ -3,14 +3,17 @@ import 'leaflet/dist/leaflet.css';
 import { soundManager } from '../audio/SoundManager';
 import { profileStore } from '../core/ProfileStore';
 import { viewportManager } from '../core/ViewportManager';
+import type { CoopClient } from '../net/CoopClient';
 import {
   TOKYO_AREAS,
   TOKYO_MAP_CENTER,
   TOKYO_MAP_DEFAULT_ZOOM,
   TOKYO_VECTOR_GEOGRAPHY,
 } from '../shared/areas';
+import { PLAYER_MAX_HP } from '../shared/constants';
 import { VEST_CATALOG, WEAPON_MOD_SLOTS } from '../shared/gunsmith';
 import type { AreaDefinition } from '../shared/types';
+import { RoomLobbyPanel } from '../ui/RoomLobbyPanel';
 
 type MapLayerMode = 'dark' | 'street' | 'vector';
 
@@ -26,13 +29,31 @@ export class TokyoMapScene {
   private tileErrorCount = 0;
   private offlineNoticeEl: HTMLDivElement;
   private briefingEl: HTMLElement;
+  private lobbyPanel: RoomLobbyPanel;
   private unsubResize: (() => void) | null = null;
 
   constructor(
-    private readonly onDeploy: (area: AreaDefinition) => void,
-    private readonly onBackToBase: () => void
+    private readonly onDeploy: (area: AreaDefinition, coopClient?: CoopClient | null) => void,
+    private readonly onBackToBase: () => void,
+    initialJoinCode?: string | null
   ) {
     this.selectedArea = TOKYO_AREAS[0];
+    this.lobbyPanel = new RoomLobbyPanel(
+      {
+        getSelectedArea: () => this.selectedArea,
+        getMaxHp: () => PLAYER_MAX_HP,
+        onSyncArea: (area) => this.selectArea(area, true),
+        onDeploySolo: (area) => {
+          viewportManager.tryRequestFullscreen();
+          this.onDeploy(area, null);
+        },
+        onDeployCoop: (area, client) => {
+          viewportManager.tryRequestFullscreen();
+          this.onDeploy(area, client);
+        },
+      },
+      initialJoinCode
+    );
 
     this.element = document.createElement('div');
     this.element.className = 'scene-layer tokyo-map-scene';
@@ -335,7 +356,7 @@ export class TokyoMapScene {
     });
   }
 
-  private selectArea(area: AreaDefinition): void {
+  private selectArea(area: AreaDefinition, fromSync = false): void {
     this.selectedArea = area;
     for (const a of TOKYO_AREAS) {
       const m = this.markers.get(a.id);
@@ -347,6 +368,9 @@ export class TokyoMapScene {
       btn.classList.toggle('is-active', btn.dataset.quickArea === area.id);
     });
     this.map?.panTo([area.lat, area.lng], { animate: true, duration: 0.4 });
+    if (!fromSync && area.unlocked) {
+      this.lobbyPanel.notifySelectedAreaChanged(area);
+    }
     this.renderBriefing();
   }
 
@@ -440,12 +464,10 @@ export class TokyoMapScene {
         `
         }
       </div>
-      <div class="briefing-footer">
+      <div class="briefing-footer" id="briefing-footer">
         ${
           a.unlocked
-            ? `<button id="btn-start-raid" class="tactical-btn tactical-btn--primary briefing-deploy-btn" type="button">
-                 レイド開始（出撃）
-               </button>`
+            ? ''
             : `<button class="tactical-btn briefing-deploy-btn" type="button" disabled>
                  LOCKED（タスク達成で解放）
                </button>
@@ -456,13 +478,10 @@ export class TokyoMapScene {
       </div>
     `;
 
-    const deployBtn = this.briefingEl.querySelector('#btn-start-raid') as HTMLButtonElement | null;
-    deployBtn?.addEventListener('click', () => {
-      soundManager.unlock();
-      soundManager.playUiClick();
-      viewportManager.tryRequestFullscreen();
-      this.onDeploy(a);
-    });
+    if (a.unlocked) {
+      const footer = this.briefingEl.querySelector('#briefing-footer');
+      footer?.appendChild(this.lobbyPanel.element);
+    }
 
     const focusBtn = this.briefingEl.querySelector(
       '#btn-focus-shinjuku'
@@ -474,6 +493,7 @@ export class TokyoMapScene {
   }
 
   destroy(): void {
+    this.lobbyPanel.destroy();
     this.unsubResize?.();
     this.unsubResize = null;
     this.map?.remove();

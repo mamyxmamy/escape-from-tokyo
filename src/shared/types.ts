@@ -172,6 +172,15 @@ export interface BuffDefinition {
 
 export type ZombieType = 'walker' | 'runner' | 'riot' | 'shrieker' | 'elite';
 
+export type ZombieAttackState = 'chase' | 'windup' | 'lunge' | 'recover';
+
+export interface ZombieAttackSyncState {
+  attackState: ZombieAttackState;
+  stateTimer: number;
+  targetPlayerId: string | null;
+  lungeDir: Vec2;
+}
+
 export type RadioPingType = 'rally' | 'help' | 'retreat';
 
 export interface AreaDefinition {

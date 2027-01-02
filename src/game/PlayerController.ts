@@ -31,6 +31,7 @@ export interface PlayerState {
   lightHalfAngle: number;
   shieldReady: boolean;
   shieldCooldown: number;
+  invulnTimer: number;
 }
 
 export class PlayerController {
@@ -62,6 +63,7 @@ export class PlayerController {
       lightHalfAngle: stats.lightHalfAngle,
       shieldReady: false,
       shieldCooldown: 0,
+      invulnTimer: 0,
     };
   }
 
@@ -85,6 +87,7 @@ export class PlayerController {
     const s = this.state;
     if (s.muzzleFlashTimer > 0) s.muzzleFlashTimer = Math.max(0, s.muzzleFlashTimer - dt);
     if (s.hitFlashTimer > 0) s.hitFlashTimer = Math.max(0, s.hitFlashTimer - dt);
+    if (s.invulnTimer > 0) s.invulnTimer = Math.max(0, s.invulnTimer - dt);
     if (s.fireCooldown > 0) s.fireCooldown = Math.max(0, s.fireCooldown - dt);
     if (s.subCooldown > 0) s.subCooldown = Math.max(0, s.subCooldown - dt);
 
@@ -98,6 +101,26 @@ export class PlayerController {
 
     if (s.downed) {
       s.bleedoutTimer = Math.max(0, s.bleedoutTimer - dt);
+      if (moveX !== 0 || moveY !== 0) {
+        const speedScale = map.raidConfig?.moveSpeedMultiplier ?? 1;
+        const crawlSpeed = PLAYER_BASE_SPEED * speedScale * 0.25;
+        s.pos.x += moveX * crawlSpeed * dt;
+        s.pos.y += moveY * crawlSpeed * dt;
+        const pr = s.radius;
+        for (const o of map.obstacles) {
+          if (
+            s.pos.x + pr < o.x ||
+            s.pos.x - pr > o.x + o.w ||
+            s.pos.y + pr < o.y ||
+            s.pos.y - pr > o.y + o.h
+          ) {
+            continue;
+          }
+          resolveCircleObstacle(s.pos, pr, o);
+        }
+        s.pos.x = Math.max(s.radius + 48, Math.min(map.width - s.radius - 48, s.pos.x));
+        s.pos.y = Math.max(s.radius + 48, Math.min(map.height - s.radius - 48, s.pos.y));
+      }
       return { reloadCompleted: false };
     }
 
@@ -239,33 +262,77 @@ export class PlayerController {
     return true;
   }
 
-  applyDamage(amount: number, buffs: BuffSystem): { downed: boolean; shieldBlocked: boolean } {
+  applyKnockback(dir: Vec2, distance: number, map: KabukichoMapData): void {
     const s = this.state;
-    if (s.downed) return { downed: false, shieldBlocked: false };
+    if (s.downed || distance <= 0) return;
+    const len = Math.hypot(dir.x, dir.y) || 1;
+    const nx = dir.x / len;
+    const ny = dir.y / len;
+    const steps = 3;
+    const pr = s.radius;
+    for (let step = 0; step < steps; step++) {
+      s.pos.x += (nx * distance) / steps;
+      s.pos.y += (ny * distance) / steps;
+      for (const o of map.obstacles) {
+        if (
+          s.pos.x + pr < o.x ||
+          s.pos.x - pr > o.x + o.w ||
+          s.pos.y + pr < o.y ||
+          s.pos.y - pr > o.y + o.h
+        ) {
+          continue;
+        }
+        resolveCircleObstacle(s.pos, pr, o);
+      }
+    }
+    s.pos.x = Math.max(s.radius + 48, Math.min(map.width - s.radius - 48, s.pos.x));
+    s.pos.y = Math.max(s.radius + 48, Math.min(map.height - s.radius - 48, s.pos.y));
+  }
+
+  applyDamage(
+    amount: number,
+    buffs: BuffSystem,
+    bleedoutOverrideSec?: number
+  ): { downed: boolean; shieldBlocked: boolean; ignoredInvuln: boolean } {
+    const s = this.state;
+    if (s.downed) return { downed: false, shieldBlocked: false, ignoredInvuln: true };
+    if (s.invulnTimer > 0) {
+      return { downed: false, shieldBlocked: false, ignoredInvuln: true };
+    }
     if (s.shieldReady) {
       s.shieldReady = false;
       s.shieldCooldown = 12.0;
       s.hitFlashTimer = 0.1;
-      return { downed: false, shieldBlocked: true };
+      s.invulnTimer = 0.45;
+      return { downed: false, shieldBlocked: true, ignoredInvuln: false };
     }
     const reduced = Math.max(1, Math.round(amount * buffs.getIncomingDamageMultiplier()));
     s.hp = Math.max(0, s.hp - reduced);
-    s.hitFlashTimer = 0.16;
+    s.hitFlashTimer = 0.18;
+    s.invulnTimer = 0.45;
     if (s.hp <= 0) {
       s.downed = true;
-      s.bleedoutTimer = buffs.getBleedoutDurationSec();
+      s.bleedoutTimer = bleedoutOverrideSec ?? buffs.getBleedoutDurationSec();
       s.reloading = false;
-      return { downed: true, shieldBlocked: false };
+      return { downed: true, shieldBlocked: false, ignoredInvuln: false };
     }
-    return { downed: false, shieldBlocked: false };
+    return { downed: false, shieldBlocked: false, ignoredInvuln: false };
   }
 
-  forceDown(buffs: BuffSystem): void {
+  forceDown(buffs: BuffSystem, bleedoutOverrideSec?: number): void {
     const s = this.state;
     s.hp = 0;
     s.downed = true;
-    s.bleedoutTimer = buffs.getBleedoutDurationSec();
+    s.bleedoutTimer = bleedoutOverrideSec ?? buffs.getBleedoutDurationSec();
     s.reloading = false;
+  }
+
+  reviveFromAlly(hpRatio = 0.35, invulnSec = 1.5): void {
+    const s = this.state;
+    s.downed = false;
+    s.hp = Math.max(1, Math.round(s.maxHp * hpRatio));
+    s.invulnTimer = invulnSec;
+    s.hitFlashTimer = 0.25;
   }
 
   reviveWithShockwave(buffs: BuffSystem): void {

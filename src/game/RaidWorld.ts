@@ -1,4 +1,5 @@
 import { soundManager } from '../audio/SoundManager';
+import type { CoopClient } from '../net/CoopClient';
 import {
   ACTIVE_EXTRACTION_COUNT,
   EXPLORATION_DURATION_SEC,
@@ -11,6 +12,19 @@ import {
   TIER_META,
   ZOMBIE_STATS,
 } from '../shared/constants';
+import {
+  COOP_DOWNED_BLEEDOUT_SEC,
+  COOP_REVIVE_DURATION_SEC,
+  COOP_REVIVE_HP_RATIO,
+  COOP_REVIVE_INVULN_SEC,
+  COOP_REVIVE_RADIUS,
+  INDIVIDUAL_EXTRACT_HOLD_SEC,
+  PLAYER_SYNC_HZ,
+  SQUAD_SLOT_COLORS,
+  ZOMBIE_SYNC_HZ,
+  type CoopAliveStatus,
+  type CoopMemberInfo,
+} from '../shared/coopTypes';
 import { appraiseLoot } from '../shared/lootTables';
 import type {
   AreaDefinition,
@@ -34,8 +48,36 @@ import { buildMapForArea } from './TokyoMaps';
 import { LootSystem } from './LootSystem';
 import { PlayerController } from './PlayerController';
 import { castSingleRay } from './RaycastVisibility';
-import { ZombieSystem, type ZombieEntity } from './ZombieSystem';
+import { ZombieSystem, type ZombieEntity, type ZombieTargetCandidate } from './ZombieSystem';
 import type { InputSnapshot } from '../core/InputManager';
+
+export interface RemoteAllyState {
+  id: string;
+  label: string;
+  colorHex: number;
+  pos: Vec2;
+  targetPos: Vec2;
+  aimAngle: number;
+  hp: number;
+  maxHp: number;
+  firing: boolean;
+  muzzleFlash: boolean;
+  reloading: boolean;
+  downed: boolean;
+  bleedoutTimer: number;
+  reviveProgress: number;
+  aliveStatus: CoopAliveStatus;
+  pocketCap: number;
+  connected: boolean;
+}
+
+export interface RemoteShotFx {
+  from: Vec2;
+  to: Vec2;
+  color: number;
+  age: number;
+  maxAge: number;
+}
 
 export type TracerKind = 'normal' | 'incendiary' | 'cryo' | 'ap' | 'ricochet' | 'explosive';
 
@@ -138,6 +180,13 @@ export interface FloatingText {
   maxAge: number;
 }
 
+export interface SlashEffect {
+  angle: number;
+  age: number;
+  maxAge: number;
+  heavy: boolean;
+}
+
 const MAX_DECALS = 220;
 const MAX_SMOKE = 75;
 
@@ -172,9 +221,26 @@ export class RaidWorld {
   smokePuffs: SmokePuff[] = [];
   pings: RadioPingEffect[] = [];
   floatingTexts: FloatingText[] = [];
+  slashEffects: SlashEffect[] = [];
+  remoteShots: RemoteShotFx[] = [];
+
+  // Co-op multiplayer state (null in SOLO mode)
+  readonly coopClient: CoopClient | null;
+  readonly localPlayerId: string;
+  remoteAllies = new Map<string, RemoteAllyState>();
+  localExtracted = false;
+  localKia = false;
+  localReviveProgress = 0; // progress being revived by an ally (0..1)
+  revivingTargetId: string | null = null;
+  revivingProgress = 0; // progress reviving a nearby downed ally (0..1)
+  extractHoldSec = 0;
+  spectatingTargetId: string | null = null;
 
   cameraPos: Vec2;
   shakeAmount = 0;
+  hitStopTimer = 0;
+  damageVignetteTimer = 0;
+  damageVignetteAngle = 0;
   announcement: { text: string; tone: 'normal' | 'warning' | 'extract' | 'radio'; timer: number } | null =
     null;
   detectedCrateId: string | null = null;
@@ -183,20 +249,42 @@ export class RaidWorld {
   private onComplete?: (summary: RaidResultSummary) => void;
   private bagFullCooldown = 0;
   private pausedForBag = false;
+  private windupSfxCooldown = 0;
+  private swipeSfxCooldown = 0;
+  private coopUnsub: (() => void) | null = null;
+  private playerSyncTimer = 0;
+  private zombieSyncTimer = 0;
+  private phaseSyncTimer = 0;
+  private reviveTickTimer = 0;
+  private lastInputFiring = false;
+  private pendingOutcome: RaidOutcome | null = null;
 
   constructor(
     area: AreaDefinition,
     loadoutStats: WeaponComputedStats,
-    onComplete?: (summary: RaidResultSummary) => void
+    onComplete?: (summary: RaidResultSummary) => void,
+    coopClient: CoopClient | null = null
   ) {
     this.area = area;
     this.loadoutStats = loadoutStats;
     this.onComplete = onComplete;
+    this.coopClient = coopClient;
+    this.localPlayerId = coopClient ? coopClient.playerId : 'local';
     this.map = buildMapForArea(area.id);
     const rc = this.map.raidConfig;
     this.phaseTimerSec = rc?.explorationDurationSec ?? EXPLORATION_DURATION_SEC;
     this.extractionRadius = rc?.extractionRadius ?? EXTRACTION_RADIUS;
     this.player = new PlayerController(this.map.playerSpawn, loadoutStats);
+    if (coopClient) {
+      this.player.state.bleedoutTimer = COOP_DOWNED_BLEEDOUT_SEC;
+      // Offset spawn slightly by slotIndex so squadmates don't overlap on frame 0
+      const selfMember = coopClient.getSelfMember();
+      if (selfMember && selfMember.slotIndex > 1) {
+        const ang = ((selfMember.slotIndex - 1) * Math.PI * 2) / 3;
+        this.player.state.pos.x += Math.cos(ang) * 28;
+        this.player.state.pos.y += Math.sin(ang) * 28;
+      }
+    }
     if (rc?.lightRangeMultiplier) {
       this.player.state.lightRange *= rc.lightRangeMultiplier;
     }
@@ -207,19 +295,368 @@ export class RaidWorld {
     this.zombies.loadSpawns(this.map.zombieSpawns);
     this.loot.loadSpawns(this.map.crateSpawns);
 
+    if (coopClient) {
+      this.setupCoopSubscriptions(coopClient);
+    }
+
     this.checkZoneDiscovery(true);
 
     this.cameraPos = { x: this.player.state.pos.x, y: this.player.state.pos.y };
     const districtLabel = rc?.pixelsPerMeter
       ? `${area.shortName} 完全再現封鎖区`
       : `${area.shortName} 広域封鎖区（8K）`;
+    const roomNote = coopClient?.getRoom()
+      ? ` [ROOM: ${coopClient.getRoom()!.roomCode}]`
+      : '';
     this.showAnnouncement(
       loadoutStats.safetyPocketCapacity > 0
-        ? `${districtLabel}に降下。物資箱を破壊し脱出に備えろ。`
-        : '⚠ 安全ベスト未装着！死亡時は全ロストします。慎重に脱出せよ。',
+        ? `${districtLabel}${roomNote}に降下。物資箱を破壊し脱出に備えろ。`
+        : `⚠ 安全ベスト未装着！${roomNote} 死亡時は全ロストします。`,
       loadoutStats.safetyPocketCapacity > 0 ? 'normal' : 'warning',
       5.0
     );
+  }
+
+  private setupCoopSubscriptions(client: CoopClient): void {
+    const initialRoom = client.getRoom();
+    if (initialRoom) {
+      this.syncMembersFromRoom(initialRoom.members);
+      for (const cid of initialRoom.brokenCrateIds) {
+        this.loot.markCrateBrokenByRemote(cid);
+      }
+    }
+
+    this.coopUnsub = client.subscribe({
+      onRoomState: (room) => {
+        this.syncMembersFromRoom(room.members);
+      },
+      onPlayerState: (snap) => {
+        if (snap.id === this.localPlayerId) return;
+        let ally = this.remoteAllies.get(snap.id);
+        if (!ally) {
+          const member = client.getRoom()?.members.find((m) => m.id === snap.id);
+          const slotIdx = (member?.slotIndex ?? 2) - 1;
+          ally = {
+            id: snap.id,
+            label: member?.label ?? 'ALLY',
+            colorHex: member?.colorHex ?? SQUAD_SLOT_COLORS[slotIdx % SQUAD_SLOT_COLORS.length],
+            pos: { x: snap.pos.x, y: snap.pos.y },
+            targetPos: { x: snap.pos.x, y: snap.pos.y },
+            aimAngle: snap.aimAngle,
+            hp: snap.hp,
+            maxHp: snap.maxHp,
+            firing: snap.firing,
+            muzzleFlash: snap.muzzleFlash,
+            reloading: snap.reloading,
+            downed: snap.downed,
+            bleedoutTimer: snap.bleedoutTimer,
+            reviveProgress: snap.reviveProgress,
+            aliveStatus: snap.aliveStatus,
+            pocketCap: snap.pocketCap,
+            connected: true,
+          };
+          this.remoteAllies.set(snap.id, ally);
+        } else {
+          ally.targetPos.x = snap.pos.x;
+          ally.targetPos.y = snap.pos.y;
+          ally.aimAngle = snap.aimAngle;
+          ally.hp = snap.hp;
+          ally.maxHp = snap.maxHp;
+          ally.firing = snap.firing;
+          ally.muzzleFlash = snap.muzzleFlash;
+          ally.reloading = snap.reloading;
+          ally.downed = snap.downed;
+          ally.bleedoutTimer = snap.bleedoutTimer;
+          ally.reviveProgress = Math.max(ally.reviveProgress, snap.reviveProgress);
+          ally.aliveStatus = snap.aliveStatus;
+          ally.pocketCap = snap.pocketCap;
+          ally.connected = true;
+        }
+      },
+      onPlayerShot: (playerId, fx) => {
+        if (playerId === this.localPlayerId) return;
+        this.remoteShots.push({
+          from: { ...fx.from },
+          to: { ...fx.to },
+          color: fx.color,
+          age: 0,
+          maxAge: 0.09,
+        });
+        if (this.remoteShots.length > 24) {
+          this.remoteShots.splice(0, this.remoteShots.length - 24);
+        }
+      },
+      onGrenadeThrow: (playerId, g) => {
+        if (playerId === this.localPlayerId) return;
+        this.grenades.push({
+          x: g.x,
+          y: g.y,
+          vx: g.vx,
+          vy: g.vy,
+          fuse: g.fuse,
+        });
+        soundManager.playGrenadeLaunch();
+      },
+      onRadioPing: (playerId, label, pingType, pos) => {
+        const meta = RADIO_PING_META[pingType];
+        soundManager.playRadioPing(pingType);
+        this.pings.push({
+          type: pingType,
+          x: pos.x,
+          y: pos.y,
+          age: 0,
+          maxAge: 4.5,
+        });
+        const prefix = playerId === this.localPlayerId ? `[${label}]` : `[${label}]`;
+        const shortReq =
+          pingType === 'rally' ? '集合要請！' : pingType === 'help' ? '援護要請！' : '退却要請！';
+        this.showAnnouncement(`${prefix} ${shortReq} ${meta.label}`, 'radio', 3.4);
+      },
+      onCrateBroken: (crateId) => {
+        const c = this.loot.crates.find((x) => x.id === crateId);
+        if (c && this.loot.markCrateBrokenByRemote(crateId)) {
+          this.addDecal(
+            'debris',
+            c.x,
+            c.y,
+            Math.random() * Math.PI * 2,
+            c.kind === 'military' ? 1.15 : 1,
+            c.kind === 'military' ? 0x385747 : 0x9a6b3e,
+            0.9
+          );
+        }
+      },
+      onZombieSnapshot: (zombies) => {
+        if (this.isCoopHost()) return;
+        this.zombies.applySyncSnapshots(zombies);
+      },
+      onZombieDamage: (_playerId, zombieId, damage, sourcePos, ignoreShield) => {
+        if (!this.isCoopHost()) return;
+        const res = this.zombies.damageZombieById(zombieId, damage, sourcePos, ignoreShield, false);
+        if (res.killed && res.zombie) {
+          this.handleZombieKilled(res.zombie, ignoreShield);
+        }
+      },
+      onReviveTick: (_reviverId, targetId, progress) => {
+        if (targetId === this.localPlayerId) {
+          this.localReviveProgress = progress;
+        } else {
+          const ally = this.remoteAllies.get(targetId);
+          if (ally) ally.reviveProgress = progress;
+        }
+      },
+      onReviveComplete: (_reviverId, targetId) => {
+        if (targetId === this.localPlayerId) {
+          this.player.reviveFromAlly(COOP_REVIVE_HP_RATIO, COOP_REVIVE_INVULN_SEC);
+          this.localReviveProgress = 0;
+          this.phase = this.extractionPoints.length > 0 ? 'extraction' : 'exploration';
+          soundManager.playSyringe();
+          this.showAnnouncement('味方の蘇生で復帰！（HP 35% / 無敵 1.5s）', 'extract', 3.2);
+        } else {
+          const ally = this.remoteAllies.get(targetId);
+          if (ally) {
+            ally.downed = false;
+            ally.reviveProgress = 0;
+            ally.aliveStatus = 'alive';
+            ally.hp = Math.round(ally.maxHp * COOP_REVIVE_HP_RATIO);
+          }
+          if (this.revivingTargetId === targetId) {
+            this.revivingTargetId = null;
+            this.revivingProgress = 0;
+          }
+          soundManager.playSyringe();
+        }
+      },
+      onPhaseSync: (phase, phaseTimerSec, extractionPoints) => {
+        if (this.isCoopHost()) return;
+        if (phase === 'extraction' && this.phase === 'exploration') {
+          this.phase = 'extraction';
+          this.extractionPoints = extractionPoints;
+          soundManager.playExtractionAlert();
+          this.showAnnouncement(
+            '回収ポイント開放！回収円に 3.0秒 滞在で個別脱出可能',
+            'extract',
+            5.5
+          );
+        }
+        if (phase === 'extraction' || phase === 'exploration') {
+          this.phaseTimerSec = phaseTimerSec;
+        }
+      },
+      onExtractComplete: (playerId) => {
+        const ally = this.remoteAllies.get(playerId);
+        if (ally) {
+          ally.aliveStatus = 'extracted';
+          ally.downed = false;
+          this.showAnnouncement(`[${ally.label}] 個別脱出成功！`, 'extract', 3.0);
+        }
+        this.refreshSpectateTarget();
+      },
+      onPlayerKia: (playerId) => {
+        const ally = this.remoteAllies.get(playerId);
+        if (ally) {
+          ally.aliveStatus = 'kia';
+          this.showAnnouncement(`[${ally.label}] 戦線離脱（出血）`, 'warning', 3.0);
+        }
+        this.refreshSpectateTarget();
+      },
+      onRaidEnded: (_room, reason) => {
+        if (this.phase === 'complete') return;
+        if (this.localExtracted) {
+          this.finalizeRaid('extracted');
+        } else if (reason === 'squad_wipe') {
+          if (this.pendingOutcome) {
+            this.finalizeRaid(this.pendingOutcome);
+          } else {
+            this.startFultonOrKia();
+          }
+        }
+      },
+    });
+  }
+
+  private syncMembersFromRoom(members: CoopMemberInfo[]): void {
+    for (const m of members) {
+      if (m.id === this.localPlayerId) continue;
+      const existing = this.remoteAllies.get(m.id);
+      if (existing) {
+        existing.label = m.label;
+        existing.colorHex = m.colorHex;
+        existing.connected = m.connected;
+        existing.aliveStatus = m.aliveStatus;
+      } else {
+        this.remoteAllies.set(m.id, {
+          id: m.id,
+          label: m.label,
+          colorHex: m.colorHex,
+          pos: { x: this.map.playerSpawn.x, y: this.map.playerSpawn.y },
+          targetPos: { x: this.map.playerSpawn.x, y: this.map.playerSpawn.y },
+          aimAngle: -Math.PI / 2,
+          hp: m.hp,
+          maxHp: m.maxHp,
+          firing: false,
+          muzzleFlash: false,
+          reloading: false,
+          downed: m.aliveStatus === 'downed',
+          bleedoutTimer: COOP_DOWNED_BLEEDOUT_SEC,
+          reviveProgress: 0,
+          aliveStatus: m.aliveStatus,
+          pocketCap: 2,
+          connected: m.connected,
+        });
+      }
+    }
+  }
+
+  isCoop(): boolean {
+    return this.coopClient !== null && Boolean(this.coopClient.getRoom());
+  }
+
+  isCoopHost(): boolean {
+    return !this.coopClient || this.coopClient.isHost();
+  }
+
+  isSpectating(): boolean {
+    return (this.localExtracted || this.localKia) && this.spectatingTargetId !== null;
+  }
+
+  getLivingRemoteAllies(): RemoteAllyState[] {
+    const out: RemoteAllyState[] = [];
+    for (const a of this.remoteAllies.values()) {
+      if (a.connected && (a.aliveStatus === 'alive' || a.aliveStatus === 'downed')) {
+        out.push(a);
+      }
+    }
+    return out;
+  }
+
+  hasOtherLivingAlly(): boolean {
+    for (const a of this.remoteAllies.values()) {
+      if (a.connected && a.aliveStatus === 'alive' && !a.downed) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private refreshSpectateTarget(): void {
+    if (!this.localExtracted && !this.localKia) return;
+    const candidates = this.getLivingRemoteAllies();
+    if (candidates.length === 0) {
+      this.spectatingTargetId = null;
+      return;
+    }
+    if (!candidates.some((c) => c.id === this.spectatingTargetId)) {
+      this.spectatingTargetId = candidates[0].id;
+    }
+  }
+
+  cycleSpectateTarget(): void {
+    const candidates = this.getLivingRemoteAllies();
+    if (candidates.length === 0) {
+      this.spectatingTargetId = null;
+      return;
+    }
+    const idx = candidates.findIndex((c) => c.id === this.spectatingTargetId);
+    this.spectatingTargetId = candidates[(idx + 1) % candidates.length].id;
+    soundManager.playUiClick();
+  }
+
+  leaveSpectateToResult(): void {
+    if (this.phase === 'complete') return;
+    this.finalizeRaid(this.localExtracted ? 'extracted' : this.pendingOutcome ?? 'kia_fulton');
+  }
+
+  getCameraTargetPos(): Vec2 {
+    if (this.isSpectating() && this.spectatingTargetId) {
+      const target = this.remoteAllies.get(this.spectatingTargetId);
+      if (target) return target.pos;
+    }
+    return this.player.state.pos;
+  }
+
+  destroy(): void {
+    this.coopUnsub?.();
+    this.coopUnsub = null;
+    this.coopClient?.destroy();
+  }
+
+  private buildCoopZombieTargets(localExcluded: boolean): ZombieTargetCandidate[] {
+    const out: ZombieTargetCandidate[] = [
+      {
+        id: this.localPlayerId,
+        pos: this.player.state.pos,
+        aimAngle: this.player.state.aimAngle,
+        downed: localExcluded || this.player.state.downed || this.localExtracted || this.localKia,
+      },
+    ];
+    for (const ally of this.remoteAllies.values()) {
+      if (!ally.connected) continue;
+      out.push({
+        id: ally.id,
+        pos: ally.pos,
+        aimAngle: ally.aimAngle,
+        downed: ally.downed || ally.aliveStatus !== 'alive',
+      });
+    }
+    return out;
+  }
+
+  private handleLocalExtractionSuccess(): void {
+    if (!this.isCoop() || !this.coopClient) {
+      this.finalizeRaid('extracted');
+      return;
+    }
+    this.localExtracted = true;
+    this.pendingOutcome = 'extracted';
+    this.coopClient.sendExtractComplete();
+    if (this.hasOtherLivingAlly()) {
+      this.refreshSpectateTarget();
+      soundManager.playPickup('gold');
+      this.showAnnouncement('個別脱出成功！生存味方を観戦中（帰還ボタンでリザルトへ）', 'extract', 5.0);
+    } else {
+      this.finalizeRaid('extracted');
+    }
   }
 
   getNearestExtractionPoint(): ActiveExtractionPoint | null {
@@ -281,6 +718,13 @@ export class RaidWorld {
   }
 
   sendRadioPing(type: RadioPingType): void {
+    if (this.isCoop() && this.coopClient) {
+      this.coopClient.sendRadioPing(type, {
+        x: this.player.state.pos.x,
+        y: this.player.state.pos.y,
+      });
+      return;
+    }
     const meta = RADIO_PING_META[type];
     soundManager.playRadioPing(type);
     this.pings.push({
@@ -405,9 +849,30 @@ export class RaidWorld {
 
   devForceDown(): void {
     if (this.phase === 'fulton_launch' || this.phase === 'complete') return;
-    this.player.forceDown(this.buffs);
+    this.player.forceDown(this.buffs, this.isCoop() ? COOP_DOWNED_BLEEDOUT_SEC : undefined);
     this.phase = 'downed';
-    this.showAnnouncement('ダウン状態発生：出血カウントダウン開始', 'warning', 3.5);
+    this.showAnnouncement(
+      this.isCoop()
+        ? 'ダウン状態発生：45秒以内に味方の蘇生を待て！'
+        : 'ダウン状態発生：出血カウントダウン開始',
+      'warning',
+      3.5
+    );
+  }
+
+  devSpawnLungeTest(): void {
+    if (this.phase === 'fulton_launch' || this.phase === 'complete') return;
+    this.zombies.spawnLungeTestEnemies(
+      this.player.state.pos,
+      this.player.state.aimAngle,
+      this.map
+    );
+    soundManager.playUiClick();
+    this.showAnnouncement(
+      '突進テスト：walker/runner/riot を 6m 周囲に出現（回避＆360°警告確認）',
+      'warning',
+      3.8
+    );
   }
 
   private getScavengerChance(): number {
@@ -642,8 +1107,13 @@ export class RaidWorld {
 
     this.zombies.triggerExtractionAlert(p, this.map);
     soundManager.playExtractionAlert();
+    if (this.isCoop() && this.isCoopHost() && this.coopClient) {
+      this.coopClient.sendPhaseSync(this.phase, this.phaseTimerSec, this.extractionPoints);
+    }
     this.showAnnouncement(
-      '回収ポイントが3箇所（EX-A / EX-B / EX-C）開放！120秒以内にいずれかの回収円へ到達せよ',
+      this.isCoop()
+        ? '回収ポイント開放！回収円に 3.0秒 滞在で味方を待たずに個別脱出可能'
+        : '回収ポイントが3箇所（EX-A / EX-B / EX-C）開放！120秒以内にいずれかの回収円へ到達せよ',
       'extract',
       6.5
     );
@@ -712,7 +1182,15 @@ export class RaidWorld {
       if (this.announcement.timer <= 0) this.announcement = null;
     }
     if (this.bagFullCooldown > 0) this.bagFullCooldown -= dt;
+    if (this.windupSfxCooldown > 0) this.windupSfxCooldown -= dt;
+    if (this.swipeSfxCooldown > 0) this.swipeSfxCooldown -= dt;
     this.shakeAmount = Math.max(0, this.shakeAmount - dt * 28);
+
+    // Crisp 35ms hitstop freeze on player slash impact
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+      return;
+    }
 
     // Fulton launch dramatic sequence
     if (this.phase === 'fulton_launch') {
@@ -727,10 +1205,68 @@ export class RaidWorld {
     this.elapsedSec += dt;
 
     // Phase timers
+    // Smoothly interpolate remote allies in co-op
+    if (this.isCoop()) {
+      for (const ally of this.remoteAllies.values()) {
+        if (!ally.connected) continue;
+        const dx = ally.targetPos.x - ally.pos.x;
+        const dy = ally.targetPos.y - ally.pos.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 160) {
+          ally.pos.x = ally.targetPos.x;
+          ally.pos.y = ally.targetPos.y;
+        } else {
+          const lerp = Math.min(1, dt * 14);
+          ally.pos.x += dx * lerp;
+          ally.pos.y += dy * lerp;
+        }
+      }
+    }
+
+    // If local player already extracted or bled out in co-op, remain in spectate mode
+    if (this.isCoop() && (this.localExtracted || this.localKia)) {
+      this.refreshSpectateTarget();
+      this.updateBullets(dt);
+      this.updateGrenades(dt);
+      this.updateEffects(dt);
+      const specPos = this.getCameraTargetPos();
+      const sLerp = 1 - Math.exp(-8.5 * dt);
+      this.cameraPos.x += (specPos.x - this.cameraPos.x) * sLerp;
+      this.cameraPos.y += (specPos.y - this.cameraPos.y) * sLerp;
+      if (this.isCoopHost()) {
+        const hostTargets = this.buildCoopZombieTargets(true);
+        const zEv = this.zombies.update(
+          dt,
+          this.player.state.pos,
+          this.player.state.aimAngle,
+          0.6,
+          0,
+          true,
+          this.phase === 'extraction',
+          this.map,
+          this.buffs.getShriekerExposureThreshold(),
+          hostTargets,
+          this.localPlayerId
+        );
+        this.zombieSyncTimer += dt;
+        if (zEv.lungeStateChanged || this.zombieSyncTimer >= 1 / ZOMBIE_SYNC_HZ) {
+          this.zombieSyncTimer = 0;
+          const centers = hostTargets.filter((t) => !t.downed).map((t) => t.pos);
+          this.coopClient?.sendZombieSnapshots(this.zombies.exportSyncSnapshots(centers));
+        }
+      } else {
+        this.zombies.updateClientGuest(dt, this.player.state.pos, true, this.localPlayerId);
+      }
+      return;
+    }
+
+    // Phase timers
     if (this.phase === 'exploration') {
       this.phaseTimerSec -= dt;
       if (this.phaseTimerSec <= 0) {
-        this.startExtractionPhase();
+        if (!this.isCoop() || this.isCoopHost()) {
+          this.startExtractionPhase();
+        }
       }
     } else if (this.phase === 'extraction') {
       this.phaseTimerSec -= dt;
@@ -743,7 +1279,7 @@ export class RaidWorld {
             ) <= this.extractionRadius
         );
         if (inside && !this.player.state.downed) {
-          this.finalizeRaid('extracted');
+          this.handleLocalExtractionSuccess();
         } else {
           this.startFultonOrKia();
         }
@@ -753,6 +1289,7 @@ export class RaidWorld {
 
     const moveX = this.pausedForBag ? 0 : input.moveX;
     const moveY = this.pausedForBag ? 0 : input.moveY;
+    this.lastInputFiring = !this.pausedForBag && !this.player.state.downed && input.firing;
     const moveRes = this.player.updateMovementAndAim(
       dt,
       moveX,
@@ -785,10 +1322,24 @@ export class RaidWorld {
     // Downed bleedout handling
     if (this.player.state.downed) {
       if (this.phase !== 'downed') this.phase = 'downed';
+      this.extractHoldSec = 0;
+      if (this.revivingTargetId) {
+        this.coopClient?.sendReviveTick(this.revivingTargetId, 0);
+        this.revivingTargetId = null;
+        this.revivingProgress = 0;
+      }
       // Auto-trigger shockwave revive right before bleedout ends if player didn't tap manually
       if (this.player.state.bleedoutTimer <= 0.7 && this.buffs.hasShockwaveRevive()) {
         this.triggerShockwaveRevive();
       } else if (this.player.state.bleedoutTimer <= 0) {
+        if (this.isCoop() && this.hasOtherLivingAlly()) {
+          this.localKia = true;
+          this.pendingOutcome = 'kia_fulton';
+          this.coopClient?.sendPlayerKia();
+          this.refreshSpectateTarget();
+          this.showAnnouncement('出血タイムアウト — 生存味方を観戦中', 'warning', 4.0);
+          return;
+        }
         this.startFultonOrKia();
         return;
       }
@@ -822,6 +1373,19 @@ export class RaidWorld {
             const hasAp = this.buffs.hasArmorPiercing();
             const muzzlePos = this.player.getMuzzleWorldPos();
             this.spawnSmoke(muzzlePos.x, muzzlePos.y, 1, 0xcbd5e1, 4.2, 22, 0.42, 0.16);
+            if (this.isCoop() && this.coopClient && res.spawnBullets[0]) {
+              const b0 = res.spawnBullets[0];
+              const spd = Math.hypot(b0.vx, b0.vy) || 1;
+              const to = {
+                x: b0.x + (b0.vx / spd) * 420,
+                y: b0.y + (b0.vy / spd) * 420,
+              };
+              this.coopClient.sendShot({
+                from: { x: muzzlePos.x, y: muzzlePos.y },
+                to,
+                color: hasInc ? 0xfb923c : hasCryo ? 0x38bdf8 : 0xfef08a,
+              });
+            }
             for (const b of res.spawnBullets) {
               const tracerKind: TracerKind = b.isExplosiveMicro
                 ? 'explosive'
@@ -874,19 +1438,66 @@ export class RaidWorld {
         if (input.fireSubQueued && this.player.tryFireSubWeapon()) {
           soundManager.playGrenadeLaunch();
           const m = this.player.getMuzzleWorldPos();
-          this.grenades.push({
+          const g = {
             x: m.x,
             y: m.y,
             vx: Math.cos(this.player.state.aimAngle) * GRENADE_SPEED,
             vy: Math.sin(this.player.state.aimAngle) * GRENADE_SPEED,
             fuse: GRENADE_FUSE_SEC,
-          });
+          };
+          this.grenades.push(g);
+          if (this.isCoop() && this.coopClient) {
+            this.coopClient.sendGrenade(g);
+          }
           this.zombies.notifyNoise(m.x, m.y, 700);
           this.shakeAmount = Math.max(this.shakeAmount, 4.5);
         }
       }
 
-      // Check immediate extraction when living solo player enters any green zone
+      // Co-op proximity revive (within 2.2m / 31px for 3.0s -> HP 35% + 1.5s invuln)
+      if (this.isCoop() && this.coopClient) {
+        let candidate: RemoteAllyState | null = null;
+        let bestDist = COOP_REVIVE_RADIUS;
+        for (const ally of this.remoteAllies.values()) {
+          if (!ally.connected || !ally.downed || ally.aliveStatus !== 'downed') continue;
+          const d = Math.hypot(
+            ally.pos.x - this.player.state.pos.x,
+            ally.pos.y - this.player.state.pos.y
+          );
+          if (d <= bestDist) {
+            bestDist = d;
+            candidate = ally;
+          }
+        }
+        if (candidate) {
+          if (this.revivingTargetId !== candidate.id) {
+            this.revivingTargetId = candidate.id;
+            this.revivingProgress = 0;
+          }
+          this.revivingProgress = Math.min(
+            1,
+            this.revivingProgress + dt / COOP_REVIVE_DURATION_SEC
+          );
+          candidate.reviveProgress = this.revivingProgress;
+          this.reviveTickTimer += dt;
+          if (this.reviveTickTimer >= 0.12) {
+            this.reviveTickTimer = 0;
+            this.coopClient.sendReviveTick(candidate.id, this.revivingProgress);
+          }
+          if (this.revivingProgress >= 1) {
+            const doneId = candidate.id;
+            this.revivingTargetId = null;
+            this.revivingProgress = 0;
+            this.coopClient.sendReviveComplete(doneId);
+          }
+        } else if (this.revivingTargetId) {
+          this.coopClient.sendReviveTick(this.revivingTargetId, 0);
+          this.revivingTargetId = null;
+          this.revivingProgress = 0;
+        }
+      }
+
+      // Extraction check: instant in SOLO, 3.0s individual hold in CO-OP
       if (this.extractionPoints.length > 0) {
         const reached = this.extractionPoints.some(
           (ep) =>
@@ -897,8 +1508,18 @@ export class RaidWorld {
             this.extractionRadius - 12
         );
         if (reached) {
-          this.finalizeRaid('extracted');
-          return;
+          if (this.isCoop()) {
+            this.extractHoldSec = Math.min(INDIVIDUAL_EXTRACT_HOLD_SEC, this.extractHoldSec + dt);
+            if (this.extractHoldSec >= INDIVIDUAL_EXTRACT_HOLD_SEC) {
+              this.handleLocalExtractionSuccess();
+              return;
+            }
+          } else {
+            this.finalizeRaid('extracted');
+            return;
+          }
+        } else {
+          this.extractHoldSec = Math.max(0, this.extractHoldSec - dt * 1.5);
         }
       }
     }
@@ -919,23 +1540,73 @@ export class RaidWorld {
     // Update grenades
     this.updateGrenades(dt);
 
-    // Update zombies with effective flashlight stats & Shrieker jammer threshold
+    // Update zombies (host-authoritative in co-op; guests mirror exact lunge state snapshots)
     const effectiveLightHalfAngle = Math.min(
       1.28,
       this.player.state.lightHalfAngle * this.buffs.getLightAngleMultiplier()
     );
     const effectiveLightRange = this.player.state.lightRange * this.buffs.getLightRangeMultiplier();
-    const zEvents = this.zombies.update(
-      dt,
-      this.player.state.pos,
-      this.player.state.aimAngle,
-      effectiveLightHalfAngle,
-      effectiveLightRange,
-      this.player.state.downed,
-      this.phase === 'extraction',
-      this.map,
-      this.buffs.getShriekerExposureThreshold()
-    );
+    const zEvents =
+      this.isCoop() && !this.isCoopHost()
+        ? this.zombies.updateClientGuest(
+            dt,
+            this.player.state.pos,
+            this.player.state.downed,
+            this.localPlayerId
+          )
+        : this.zombies.update(
+            dt,
+            this.player.state.pos,
+            this.player.state.aimAngle,
+            effectiveLightHalfAngle,
+            effectiveLightRange,
+            this.player.state.downed,
+            this.phase === 'extraction',
+            this.map,
+            this.buffs.getShriekerExposureThreshold(),
+            this.isCoop() ? this.buildCoopZombieTargets(false) : undefined,
+            this.localPlayerId
+          );
+
+    // Broadcast co-op snapshots (player 18Hz, host zombies 10Hz + immediate on lunge transitions)
+    if (this.isCoop() && this.coopClient) {
+      this.playerSyncTimer += dt;
+      if (this.playerSyncTimer >= 1 / PLAYER_SYNC_HZ) {
+        this.playerSyncTimer = 0;
+        const ps = this.player.state;
+        this.coopClient.sendPlayerState({
+          id: this.localPlayerId,
+          pos: { x: Math.round(ps.pos.x * 10) / 10, y: Math.round(ps.pos.y * 10) / 10 },
+          aimAngle: Math.round(ps.aimAngle * 1000) / 1000,
+          hp: ps.hp,
+          maxHp: ps.maxHp,
+          firing: this.lastInputFiring,
+          muzzleFlash: ps.muzzleFlashTimer > 0,
+          reloading: ps.reloading,
+          downed: ps.downed,
+          bleedoutTimer: ps.bleedoutTimer,
+          reviveProgress: this.localReviveProgress,
+          aliveStatus: ps.downed ? 'downed' : 'alive',
+          pocketCap: this.loot.safetyPocketCapacity,
+        });
+      }
+      if (this.isCoopHost()) {
+        this.zombieSyncTimer += dt;
+        if (zEvents.lungeStateChanged || this.zombieSyncTimer >= 1 / ZOMBIE_SYNC_HZ) {
+          this.zombieSyncTimer = 0;
+          const centers = this.buildCoopZombieTargets(false)
+            .filter((t) => !t.downed)
+            .map((t) => t.pos);
+          this.coopClient.sendZombieSnapshots(this.zombies.exportSyncSnapshots(centers));
+        }
+        this.phaseSyncTimer += dt;
+        if (this.phaseSyncTimer >= 0.5) {
+          this.phaseSyncTimer = 0;
+          this.coopClient.sendPhaseSync(this.phase, this.phaseTimerSec, this.extractionPoints);
+        }
+      }
+    }
+
     if (zEvents.killedByBurn > 0 && this.buffs.hasVampiric() && !this.player.state.downed) {
       this.player.heal(zEvents.killedByBurn * 3);
     }
@@ -948,10 +1619,26 @@ export class RaidWorld {
       this.loot.spawnEliteDrop(ePos.x, ePos.y);
       this.showAnnouncement('エリート変異体撃破！高ティア未鑑定品ドロップ！', 'extract', 3.5);
     }
-    if (zEvents.playerDamage > 0) {
-      const dmgRes = this.player.applyDamage(zEvents.playerDamage, this.buffs);
+    if (zEvents.lungeWindups.length > 0 && this.windupSfxCooldown <= 0) {
+      soundManager.playLungeWindup(zEvents.lungeWindups[0].type);
+      this.windupSfxCooldown = 0.18;
+    }
+    if (zEvents.lungeStarts.length > 0 && this.swipeSfxCooldown <= 0) {
+      soundManager.playLungeSwipe();
+      this.swipeSfxCooldown = 0.12;
+    }
+    for (const hit of zEvents.playerHits) {
+      const dmgRes = this.player.applyDamage(
+        hit.damage,
+        this.buffs,
+        this.isCoop() ? COOP_DOWNED_BLEEDOUT_SEC : undefined
+      );
+      if (dmgRes.ignoredInvuln) continue;
       if (dmgRes.shieldBlocked) {
         soundManager.playRiotRicochet();
+        if (hit.knockback > 0) {
+          this.player.applyKnockback(hit.dir, hit.knockback * 0.45, this.map);
+        }
         this.floatingTexts.push({
           text: '装甲ガード!',
           x: this.player.state.pos.x,
@@ -961,10 +1648,33 @@ export class RaidWorld {
           maxAge: 0.9,
         });
       } else {
-        this.shakeAmount = Math.max(this.shakeAmount, 7);
+        if (hit.knockback > 0) {
+          this.player.applyKnockback(hit.dir, hit.knockback, this.map);
+        }
+        const heavy = hit.attackerType === 'riot' || hit.attackerType === 'elite';
+        this.shakeAmount = Math.max(this.shakeAmount, heavy ? 7 : 4.5);
+        this.hitStopTimer = 0.035;
+        this.slashEffects.push({
+          angle: Math.atan2(hit.dir.y, hit.dir.x),
+          age: 0,
+          maxAge: 0.22,
+          heavy,
+        });
+        if (this.slashEffects.length > 6) {
+          this.slashEffects.splice(0, this.slashEffects.length - 6);
+        }
+        this.damageVignetteTimer = 0.28;
+        this.damageVignetteAngle = Math.atan2(-hit.dir.y, -hit.dir.x);
+        soundManager.playPlayerHitSlash();
         if (dmgRes.downed) {
           this.phase = 'downed';
-          this.showAnnouncement('HP 0 — ダウン状態！出血カウントダウン開始', 'warning', 4);
+          this.showAnnouncement(
+            this.isCoop()
+              ? 'HP 0 — ダウン状態！45秒以内に味方の蘇生を待て！'
+              : 'HP 0 — ダウン状態！出血カウントダウン開始',
+            'warning',
+            4
+          );
         }
       }
     }
@@ -1124,6 +1834,9 @@ export class RaidWorld {
         if (c.broken) continue;
         if (Math.hypot(b.x - c.x, b.y - c.y) <= c.size * 0.68) {
           this.loot.breakCrate(c, scav);
+          if (this.isCoop() && this.coopClient) {
+            this.coopClient.sendCrateBreak(c.id);
+          }
           soundManager.playCrateBreak();
           this.addDecal(
             'debris',
@@ -1167,7 +1880,11 @@ export class RaidWorld {
             finalDmg *= 1.8;
           }
 
-          const res = this.zombies.damageZombie(z, Math.round(finalDmg), hitPos, false, hasAp);
+          const dmgInt = Math.round(finalDmg);
+          if (this.isCoop() && !this.isCoopHost() && this.coopClient) {
+            this.coopClient.sendZombieDamage(z.id, dmgInt, hitPos, false);
+          }
+          const res = this.zombies.damageZombie(z, dmgInt, hitPos, false, hasAp);
           if (res.shielded) {
             soundManager.playRiotRicochet();
             this.spawnSparks(b.x, b.y, 0x93c5fd, 6);
@@ -1402,6 +2119,21 @@ export class RaidWorld {
       ft.age += dt;
       ft.y -= 28 * dt;
       if (ft.age >= ft.maxAge) this.floatingTexts.splice(i, 1);
+    }
+    if (this.damageVignetteTimer > 0) {
+      this.damageVignetteTimer = Math.max(0, this.damageVignetteTimer - dt);
+    }
+    for (let i = this.slashEffects.length - 1; i >= 0; i--) {
+      this.slashEffects[i].age += dt;
+      if (this.slashEffects[i].age >= this.slashEffects[i].maxAge) {
+        this.slashEffects.splice(i, 1);
+      }
+    }
+    for (let i = this.remoteShots.length - 1; i >= 0; i--) {
+      this.remoteShots[i].age += dt;
+      if (this.remoteShots[i].age >= this.remoteShots[i].maxAge) {
+        this.remoteShots.splice(i, 1);
+      }
     }
   }
 }

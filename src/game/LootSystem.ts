@@ -95,6 +95,13 @@ export class LootSystem {
     return crate;
   }
 
+  markCrateBrokenByRemote(crateId: string): boolean {
+    const c = this.crates.find((x) => x.id === crateId);
+    if (!c || c.broken) return false;
+    c.broken = true;
+    return true;
+  }
+
   breakCrate(crate: CrateEntity, bonusDropChance = 0): void {
     if (crate.broken) return;
     crate.broken = true;

@@ -1,9 +1,10 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import type { RaidWorld } from '../game/RaidWorld';
-import { computeLightConePolygon } from '../game/RaycastVisibility';
+import { computeLightConePolygon, isPointInTacticalLight } from '../game/RaycastVisibility';
 import { PERSONAL_HALO_RADIUS, RADIO_PING_META, TIER_META } from '../shared/constants';
 
 const LIGHT_SCALE = 0.5;
+const MAX_THREAT_MARKERS = 16;
 
 export class LightingRenderer {
   readonly darknessSprite: Sprite;
@@ -21,6 +22,8 @@ export class LightingRenderer {
   private floatingTextNodes: Text[] = [];
   private waypointLabelNodes: Text[] = [];
   private extractWorldLabelNodes: Text[] = [];
+  private redMarkerAngles = new Float32Array(MAX_THREAT_MARKERS);
+  private orangeMarkerAngles = new Float32Array(MAX_THREAT_MARKERS);
 
   constructor(viewW: number, viewH: number) {
     this.viewW = viewW;
@@ -129,6 +132,24 @@ export class LightingRenderer {
     ctx.beginPath();
     ctx.arc(px, py, hr, 0, Math.PI * 2);
     ctx.fill();
+
+    // 2b. Remote co-op ally awareness halos (so allies are visible in darkness)
+    for (const ally of world.remoteAllies.values()) {
+      if (!ally.connected || ally.aliveStatus === 'extracted' || ally.aliveStatus === 'kia') {
+        continue;
+      }
+      const ax = toLightX(ally.pos.x);
+      const ay = toLightY(ally.pos.y);
+      const ar = (ally.downed ? 95 : 135) * LIGHT_SCALE;
+      const ag = ctx.createRadialGradient(ax, ay, 8, ax, ay, ar);
+      ag.addColorStop(0, 'rgba(255,255,255,0.88)');
+      ag.addColorStop(0.65, 'rgba(255,255,255,0.40)');
+      ag.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 3. Surviving Kabukicho streetlamps & neon ambient pools
     const camRight = camLeft + this.viewW;
@@ -456,17 +477,56 @@ export class LightingRenderer {
       fx.circle(ping.x, ping.y, 7).fill({ color: meta.hex, alpha });
     }
 
-    this.syncScreenOptics(world, nvg, time);
+    this.syncScreenOptics(world, nvg, time, camLeft, camTop);
     this.syncExtractionLabelsAndWaypoints(world, camLeft, camTop, time);
     this.syncFloatingTexts(world, camLeft, camTop);
   }
 
-  private syncScreenOptics(world: RaidWorld, nvg: boolean, time: number): void {
+  private drawThreatChevron(
+    og: Graphics,
+    cx: number,
+    cy: number,
+    ringR: number,
+    angle: number,
+    size: number,
+    spread: number,
+    color: number,
+    alpha: number
+  ): void {
+    const ux = Math.cos(angle);
+    const uy = Math.sin(angle);
+    const px = -uy;
+    const py = ux;
+    const tipX = cx + ux * (ringR + size);
+    const tipY = cy + uy * (ringR + size);
+    const baseX = cx + ux * ringR;
+    const baseY = cy + uy * ringR;
+    const lx = baseX - px * spread;
+    const ly = baseY - py * spread;
+    const rx = baseX + px * spread;
+    const ry = baseY + py * spread;
+    og.poly([tipX, tipY, lx, ly, rx, ry]).fill({ color, alpha });
+    og.poly([tipX, tipY, lx, ly, rx, ry]).stroke({
+      width: 1.5,
+      color: 0x05070a,
+      alpha: Math.min(0.85, alpha),
+    });
+  }
+
+  private syncScreenOptics(
+    world: RaidWorld,
+    nvg: boolean,
+    time: number,
+    camLeft: number,
+    camTop: number
+  ): void {
     const og = this.screenOptics;
     og.clear();
     const W = this.viewW;
     const H = this.viewH;
     const p = world.player.state;
+    const playerScreenX = p.pos.x - camLeft;
+    const playerScreenY = p.pos.y - camTop;
 
     // Subtle tactical edge vignette borders (lightweight 4-edge gradient bands)
     const edge = 76;
@@ -484,7 +544,25 @@ export class LightingRenderer {
       bloodAlpha = (1 - hpRatio / 0.38) * (0.2 + 0.1 * Math.sin(time * 6.5));
     }
     if (p.hitFlashTimer > 0) {
-      bloodAlpha = Math.max(bloodAlpha, 0.32 * (p.hitFlashTimer / 0.14));
+      bloodAlpha = Math.max(bloodAlpha, 0.3 * (p.hitFlashTimer / 0.18));
+    }
+    if (world.damageVignetteTimer > 0) {
+      const dv = Math.min(1, world.damageVignetteTimer / 0.28);
+      bloodAlpha = Math.max(bloodAlpha, 0.24 * dv);
+      // Directional red edge emphasis showing where the slash came from
+      const dirX = Math.cos(world.damageVignetteAngle);
+      const dirY = Math.sin(world.damageVignetteAngle);
+      const dThick = 84;
+      if (dirX > 0.25) {
+        og.rect(W - dThick, 0, dThick, H).fill({ color: 0xdc2626, alpha: 0.42 * dv * dirX });
+      } else if (dirX < -0.25) {
+        og.rect(0, 0, dThick, H).fill({ color: 0xdc2626, alpha: 0.42 * dv * -dirX });
+      }
+      if (dirY > 0.25) {
+        og.rect(0, H - dThick, W, dThick).fill({ color: 0xdc2626, alpha: 0.42 * dv * dirY });
+      } else if (dirY < -0.25) {
+        og.rect(0, 0, W, dThick).fill({ color: 0xdc2626, alpha: 0.42 * dv * -dirY });
+      }
     }
     if (bloodAlpha > 0.01) {
       const bThick = 58;
@@ -492,6 +570,162 @@ export class LightingRenderer {
       og.rect(0, H - bThick, W, bThick).fill({ color: 0x991b1b, alpha: bloodAlpha });
       og.rect(0, 0, bThick, H).fill({ color: 0x991b1b, alpha: bloodAlpha });
       og.rect(W - bThick, 0, bThick, H).fill({ color: 0x991b1b, alpha: bloodAlpha });
+    }
+
+    // Center 360° threat warning ring (drawn strictly above darkness veil)
+    if (!p.downed && !world.localExtracted && !world.localKia && world.phase !== 'fulton_launch') {
+      const effLightRange = p.lightRange * world.buffs.getLightRangeMultiplier();
+      const effLightHalfAngle = Math.min(1.28, p.lightHalfAngle * world.buffs.getLightAngleMultiplier());
+      const muzzleOrigin = world.player.getMuzzleWorldPos();
+      let redCount = 0;
+      let orangeCount = 0;
+
+      for (const z of world.zombies.zombies) {
+        const dx = z.pos.x - p.pos.x;
+        const dy = z.pos.y - p.pos.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 520 || dist < 1) continue;
+        if (
+          (z.targetPlayerId === world.localPlayerId || z.targetPlayerId === 'local') &&
+          (z.attackState === 'windup' || z.attackState === 'lunge')
+        ) {
+          if (redCount < MAX_THREAT_MARKERS) {
+            this.redMarkerAngles[redCount++] = Math.atan2(dy, dx);
+          }
+        } else if (
+          (z.type === 'runner' || z.type === 'walker') &&
+          z.attackState === 'chase' &&
+          dist <= 126 && // 9m (1m = 14px)
+          !isPointInTacticalLight(
+            z.pos,
+            muzzleOrigin,
+            p.aimAngle,
+            effLightHalfAngle,
+            effLightRange,
+            world.map.obstacles
+          )
+        ) {
+          if (orangeCount < MAX_THREAT_MARKERS) {
+            this.orangeMarkerAngles[orangeCount++] = Math.atan2(dy, dx);
+          }
+        }
+      }
+
+      const ringR = 88;
+      if (redCount > 0 || orangeCount > 0) {
+        og.circle(playerScreenX, playerScreenY, ringR).stroke({
+          width: redCount > 0 ? 1.8 : 1.1,
+          color: redCount > 0 ? 0xef4444 : 0xf97316,
+          alpha: redCount > 0 ? 0.24 : 0.14,
+        });
+      }
+      for (let i = 0; i < orangeCount; i++) {
+        this.drawThreatChevron(
+          og,
+          playerScreenX,
+          playerScreenY,
+          ringR - 2,
+          this.orangeMarkerAngles[i],
+          10,
+          6.5,
+          0xf97316,
+          0.46
+        );
+      }
+      if (redCount > 0) {
+        const pulse = 0.72 + 0.28 * Math.sin(time * 24);
+        const sz = 14 + 3 * pulse;
+        for (let i = 0; i < redCount; i++) {
+          this.drawThreatChevron(
+            og,
+            playerScreenX,
+            playerScreenY,
+            ringR,
+            this.redMarkerAngles[i],
+            sz,
+            9.5,
+            0xff3b3b,
+            pulse
+          );
+        }
+      }
+
+      // SOS / REVIVE directional chevron for downed co-op allies
+      for (const ally of world.remoteAllies.values()) {
+        if (!ally.connected || !ally.downed || ally.aliveStatus !== 'downed') continue;
+        const dx = ally.pos.x - p.pos.x;
+        const dy = ally.pos.y - p.pos.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 28) continue;
+        const ang = Math.atan2(dy, dx);
+        const sosPulse = 0.65 + 0.35 * Math.sin(time * 14);
+        this.drawThreatChevron(
+          og,
+          playerScreenX,
+          playerScreenY,
+          ringR + 18,
+          ang,
+          14,
+          9,
+          0xef4444,
+          sosPulse
+        );
+        const dotX = playerScreenX + Math.cos(ang) * (ringR + 14);
+        const dotY = playerScreenY + Math.sin(ang) * (ringR + 14);
+        og.circle(dotX, dotY, 4.5).fill({ color: 0xfef2f2, alpha: sosPulse });
+      }
+
+      // Quick communication ping directional chevrons (集合 / ヘルプ / 退却)
+      for (const ping of world.pings) {
+        const dx = ping.x - p.pos.x;
+        const dy = ping.y - p.pos.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 42) continue;
+        const ang = Math.atan2(dy, dx);
+        const fade = Math.max(0, 1 - ping.age / ping.maxAge);
+        const meta = RADIO_PING_META[ping.type];
+        this.drawThreatChevron(
+          og,
+          playerScreenX,
+          playerScreenY,
+          ringR + 28,
+          ang,
+          12,
+          8,
+          meta.hex,
+          fade * 0.9
+        );
+      }
+    }
+
+    // Directional 3-claw hit slash FX (0.22s fade)
+    for (const sl of world.slashEffects) {
+      const prog = Math.min(1, sl.age / Math.max(0.01, sl.maxAge));
+      const fade = Math.max(0, 1 - prog);
+      const drawT = Math.min(1, prog / 0.28);
+      const dx = Math.cos(sl.angle);
+      const dy = Math.sin(sl.angle);
+      const px = -dy;
+      const py = dx;
+      const halfLen = sl.heavy ? 52 : 40;
+      const spacing = sl.heavy ? 16 : 12;
+      const coreW = (sl.heavy ? 3.8 : 2.6) * fade;
+      const glowW = (sl.heavy ? 9.5 : 7.0) * fade;
+
+      for (let c = -1; c <= 1; c++) {
+        const off = c * spacing;
+        const jitter = c === 0 ? 0 : -4;
+        const sx = playerScreenX + px * off - dx * (halfLen - jitter);
+        const sy = playerScreenY + py * off - dy * (halfLen - jitter);
+        const ex = sx + dx * (halfLen * 2 - jitter * 2) * drawT;
+        const ey = sy + dy * (halfLen * 2 - jitter * 2) * drawT;
+        og.moveTo(sx, sy)
+          .lineTo(ex, ey)
+          .stroke({ width: glowW, color: 0xef4444, alpha: 0.58 * fade, cap: 'round' });
+        og.moveTo(sx, sy)
+          .lineTo(ex, ey)
+          .stroke({ width: coreW, color: 0xfecaca, alpha: 0.96 * fade, cap: 'round' });
+      }
     }
 
     // NVG phosphor-green scanlines & tactical corner brackets
