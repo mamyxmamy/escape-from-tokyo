@@ -197,7 +197,6 @@ export class RoomLobbyPanel {
   private render(): void {
     const room = this.client?.getRoom() ?? null;
     const isHost = Boolean(this.client?.isHost());
-    const area = this.cb.getSelectedArea();
     const modeTag =
       this.client?.getMode() === 'websocket' ? 'LIVE WS' : 'LOCAL TABS';
 
@@ -254,7 +253,8 @@ export class RoomLobbyPanel {
       this.element.querySelector('#btn-coop-deploy')?.addEventListener('click', () => {
         soundManager.unlock();
         soundManager.playUiClick();
-        this.client?.startRaid(area.id);
+        const currentArea = this.cb.getSelectedArea();
+        this.client?.startRaid(currentArea.id);
       });
       return;
     }
@@ -304,7 +304,8 @@ export class RoomLobbyPanel {
     this.element.querySelector('#btn-start-raid')?.addEventListener('click', () => {
       soundManager.unlock();
       soundManager.playUiClick();
-      this.cb.onDeploySolo(area);
+      const currentArea = this.cb.getSelectedArea();
+      this.cb.onDeploySolo(currentArea);
     });
 
     this.element.querySelector('#btn-coop-create')?.addEventListener('click', () => {
