@@ -566,6 +566,8 @@ const OSM_ROAD_SEGMENTS: [number, number, number, number, number, number, number
   [239.3, 306.5, 200.4, 206.2, 7.0, 0x394654],
   [-327.2, 307.3, -312.3, 300.9, 6.8, 0x8f7758],
   [48.4, 36.6, 28.0, 36.3, 7.0, 0x394654],
+  [-49.6, 213.6, -31.8, 257.1, 5.0, 0x475569],
+  [-31.8, 257.1, -23.2, 262.7, 5.0, 0x475569],
 ];
 
 // Real OpenStreetMap covered shopping arcades: [e1, n1, e2, n2, widthM, roofColor, ribColor, label?]
@@ -650,6 +652,9 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
     makeSidewalkRibbonM(70.4, -18, 56.1, -55, 6.5, 0x4b5b6c),
     makeSidewalkRibbonM(-157.0, 33, -157.0, -8, 6.5, 0x4b5b6c), // アトレ本館西口脇〜パークロード連絡路
     makeSidewalkRibbonM(-157.0, -8, -143.5, -33, 6.5, 0x4b5b6c),
+    makeSidewalkRibbonM(-157.0, -4.2, -4.0, -3.5, 7.5, 0x4b5b6c), // アトレ本館南口高架沿い歩道
+    makeSidewalkRibbonM(-99.8, 19.5, -99.8, 37.5, 5.5, 0x4b5b6c), // アトレ本館〜平和通り中央連絡路
+    makeSidewalkRibbonM(154.8, 333.5, 154.0, 353.5, 5.8, 0x4b5b6c), // 西友北口〜五日市街道連絡路
   ];
 
   const roads: KichijojiInfraBundle['roads'] = [];
@@ -667,6 +672,7 @@ export function buildKichijojiInfra(): KichijojiInfraBundle {
 
   const plazas: PlazaShape[] = [
     makeOrientedPlazaBoxM(34, 52, 70, 25, THETA_JR, 0x45535c, 0x94a3b8, 48), // 北口駅前ロータリー
+    makeOrientedPlazaBoxM(32.5, -8.0, 74, 16, THETA_JR, 0x45535c, 0x94a3b8, 28), // JR公園口〜アトレ東館南口〜キラリナ京王連絡コンコース
     makeOrientedPlazaBoxM(31, 52, 32, 10, THETA_JR, 0x2d4a3a, 0x6ee7b7, 24), // 北口中央アイランド
     makeOrientedPlazaBoxM(4.2, 74.7, 18, 12, TH_PLATEAU, 0x736b61, 0xcbd5e1, 16), // サンロード・ダイヤ街 V字分岐石畳
     makeOrientedPlazaBoxM(-30, 207.5, 28, 8.5, TH_PLATEAU, 0x6b533b, 0xd6bfa2, 20), // コピス GREENING広場

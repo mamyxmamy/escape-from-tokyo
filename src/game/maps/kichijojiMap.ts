@@ -119,8 +119,9 @@ export function buildKichijojiOpenWorldMap(): KabukichoMapData {
     { x: mx(-43.5), y: my(188.2), radius: 340, color: 0x6ee7b7 }, // coppice_a
     { x: mx(-7.6), y: my(220.4), radius: 340, color: 0x7dd3fc },  // coppice_b
     { x: mx(-64.1), y: my(245.2), radius: 310, color: 0xfde68a }, // loft
-    { x: mx(143.4), y: my(317.6), radius: 370, color: 0xfca5a5 }, // seiyu
-    { x: mx(-93.1), y: my(160.8), radius: 270, color: 0xfdba74 }, // rengakan
+    { x: mx(124.2), y: my(281.1), radius: 340, color: 0xfca5a5 }, // seiyu_sunroad
+    { x: mx(143.1), y: my(315.5), radius: 370, color: 0xfca5a5 }, // seiyu
+    { x: mx(-92.6), y: my(147.4), radius: 310, color: 0xfdba74 }, // rengakan
     { x: mx(-156.8), y: my(67.2), radius: 310, color: 0xfda4af }, // parco
     { x: mx(-176.1), y: my(213.2), radius: 440, color: 0xfef08a },// tokyu
     { x: mx(159.4), y: my(180.6), radius: 420, color: 0x7dd3fc }, // yodobashi
@@ -173,7 +174,7 @@ export function buildKichijojiOpenWorldMap(): KabukichoMapData {
   cs(44.7, 130.1, 'wood');
   cs(82.0, 210.0, 'wood');
   cs(-28.0, 194.0, 'wood');
-  cs(-29.5, 210.0, 'syringe');
+  cs(-28.0, 210.0, 'syringe');
   cs(51.0, 314.0, 'wood');
   cs(12.0, 352.0, 'syringe');
   cs(-24.0, 366.0, 'wood');
@@ -198,9 +199,11 @@ export function buildKichijojiOpenWorldMap(): KabukichoMapData {
   cs(4.0, 227.0, 'wood');
   cs(-72.0, 238.0, 'military', 'blue');
   cs(-56.0, 250.0, 'syringe');
+  cs(116.0, 285.0, 'military', 'green');
   cs(139.0, 303.0, 'military', 'blue');
   cs(148.0, 331.0, 'syringe');
-  cs(-93.0, 160.5, 'military', 'green');
+  cs(-92.5, 148.0, 'military', 'green');
+  cs(-96.5, 136.0, 'wood');
   cs(-166.0, 58.0, 'military', 'blue');
   cs(-151.0, 70.0, 'syringe');
   cs(-184.0, 194.0, 'military', 'purple');
@@ -293,9 +296,10 @@ export function buildKichijojiOpenWorldMap(): KabukichoMapData {
   zs(-43.5, 195.0, 'walker');
   zs(-6.0, 223.0, 'runner');
   zs(-64.3, 243.9, 'walker');
+  zs(120.0, 283.0, 'walker');
   zs(140.0, 308.0, 'riot');
   zs(147.0, 326.0, 'walker');
-  zs(-93.1, 164.0, 'walker');
+  zs(-92.6, 151.0, 'walker');
   zs(-157.0, 72.0, 'runner');
   zs(-176.0, 196.0, 'elite');
   zs(-176.0, 230.0, 'runner');

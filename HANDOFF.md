@@ -7,9 +7,17 @@
 ---
 
 ## 今の状態
-Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹底強化（A〜E）＆ AAAミリタリーCAD UI統一** ＋ **`escape_from_tokyo_update_pack.zip` 配置** ＋ **敵の飛びかかり攻撃（`docs/SPEC_enemy_lunge_attack.md`）** ＋ **最大4人Co-opマルチ部屋（`docs/SPEC_multiplayer_coop_rooms.md`）** ＋ **吉祥寺リアリズム Phase 1（`docs/SPEC_kichijoji_realism_phase1.md`）** ＋ **マップ選択・SWキャッシュ再検証修正（`eft-tokyo-v21`）** 実装完了（`origin/main` push・GitHub Pages 反映済み）。
+Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹底強化（A〜E）＆ AAAミリタリーCAD UI統一** ＋ **`escape_from_tokyo_update_pack.zip` 配置** ＋ **敵の飛びかかり攻撃（`docs/SPEC_enemy_lunge_attack.md`）** ＋ **最大4人Co-opマルチ部屋（`docs/SPEC_multiplayer_coop_rooms.md`）** ＋ **吉祥寺リアリズム Phase 1（`docs/SPEC_kichijoji_realism_phase1.md`）** ＋ **マップ選択・SWキャッシュ再検証修正（`eft-tokyo-v21`）** ＋ **吉祥寺通り抜け通路修正（`kichijoji_through_passages_fix` / `eft-tokyo-v22`）** 実装完了（`origin/main` push・GitHub Pages 反映済み）。
 - **テストプレイ公開 URL（GitHub Pages）**: `https://mamyxmamy.github.io/escape-from-tokyo/`（更新コマンド: `npm run deploy:pages`）
-- **今回反映した修正（`eft-tokyo-v21`：マップ選択堅牢化＆キャッシュ即時反映）**:
+- **今回反映した修正（`eft-tokyo-v22`：`kichijoji_through_passages_fix` 適用）**:
+  - 添付ZIP `kichijoji_through_passages_fix_(1)-26b3av.zip` をリポジトリ直下で `unzip -o` 展開し、`src/game/maps/` 配下の5ファイルを上書き（`kichijojiCoords.ts` は差分なし・4ファイル更新）：
+    - `src/game/maps/kichijoji/kichijojiBlocksNorth.ts`（`+492/-` ブロック整形・通り抜け調整）
+    - `src/game/maps/kichijoji/kichijojiBlocksSouth.ts`（ブロック整形・通り抜け調整）
+    - `src/game/maps/kichijoji/kichijojiInfra.ts`（道路セグメント2本・アトレ本館南口/中央連絡歩道/西友北口連絡歩道・JR公園口〜アトレ東館南口〜キラリナ京王連絡コンコース追加）
+    - `src/game/maps/kichijojiMap.ts`（`seiyu_sunroad`/`seiyu`/`rengakan` 1Fインテリア半径・物資箱・ゾンビスポーン座標同期）
+  - **SWキャッシュ更新**: `public/sw.js` の `CACHE_NAME` を `eft-tokyo-v21` → `eft-tokyo-v22` に更新。
+  - **検証結果**: `npm run build`（`tsc --noEmit && vite build`）**エラー0**（`831 modules`, `10.92s`, `index-B49QsCo7.js` `1,218.17 kB`, `index-C45tgbQb.css` `87.26 kB`）。`.github/workflows/` 無変更・リポジトリ内に一時ZIP混入なし。
+- **前回反映した修正（`eft-tokyo-v21`：マップ選択堅牢化＆キャッシュ即時反映）**:
   - **原因**: GitHub Pages の `cache-control: max-age=600` と旧 `public/sw.js` の素の `fetch(req)` により、リロード後も最大10分間旧 `eft-tokyo-v19`（`RoomLobbyPanel` の古い `selectedArea` クロージャバグ）の `index.html` が返され続けていた。
   - **SW・HTTPキャッシュ再検証（`public/sw.js`, `src/main.ts`）**: `CACHE_NAME` を `eft-tokyo-v21` に更新し、HTML/navigation/manifest は `cache: 'no-cache'` で常に ETag 再検証。`navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })`＋`reg.update()`＋`controllerchange`（既存コントローラ時1回のみ自動リロード）を追加。
   - **マップ選択UI堅牢化（`src/scenes/TokyoMapScene.ts`, `src/ui/RoomLobbyPanel.ts`, `src/styles/tokyo-map.css`, `src/scenes/TitleScene.ts`）**: `sessionStorage`（`eft_selected_area_id`）による解放済み駅選択保持、永続 `briefingContentEl`/`briefingFooterEl` 分離（`innerHTML` によるロビーDOM破棄防止）、`SOLO`/`全員で出撃`/`部屋を作成`/ゲスト待機に駅名（例: `吉祥寺駅へ出撃（SOLO）`）と `data-area-id` を明示＆選択変更時即時再描画、ロック時文言更新、縦持ちスマホ時のクイックチップ位置調整、`BUILD EFT-V21` 表示更新。
@@ -152,8 +160,8 @@ Phase 1 MVP ＋ **全7駅オープンワールド** ＋ **グラフィック徹�
 ## Geminiアプリ貼付用の現在地要約
 ```text
 【ESCAPE FROM TOKYO 現在地要約】
-・状態: マップ選択堅牢化＆SW/HTTPキャッシュ再検証修正（eft-tokyo-v21）実装完了・待機中（直近更新: Antigravity / 吉祥寺リアリズム Phase 1 は 6258704 で完了済）
-・原因と対応: GitHub Pagesの max-age=600 と旧SWの素のfetch(req)で旧eft-tokyo-v19(RoomLobbyPanelの古いareaクロージャバグ)が再読込後も返り続けていた。① public/sw.js を eft-tokyo-v21 に更新＋HTML/navigation/manifest を cache:'no-cache' 再検証 ② src/main.ts で updateViaCache:'none'・reg.update()・controllerchange時1回自動リロード ③ TokyoMapScene で sessionStorage 駅選択保持＋永続ブリーフィングfooter分離＋縦持ちレイアウト調整 ④ RoomLobbyPanel の全出撃ボタンに駅名とdata-area-idを明示＆選択変更時即時再描画 ⑤ TitleScene を BUILD EFT-V21 表示へ更新
-・検証済み: npm run build エラー0（831 modules, 6.98s, index-DFrlL39A.js 1,217.16 kB）。src/game/maps/kichijoji/ と .github/workflows/ は無変更
-・公開URL: https://mamyxmamy.github.io/escape-from-tokyo/?v=21 （キャッシュ回避URL）
+・状態: 吉祥寺通り抜け通路修正（kichijoji_through_passages_fix / eft-tokyo-v22）適用完了・待機中（直近更新: Antigravity）
+・今回の対応: 添付ZIP（kichijoji_through_passages_fix_(1)-26b3av.zip）をリポジトリ直下で unzip -o 展開し src/game/maps/ 配下5ファイルを上書き（kichijojiCoords.ts は差分なし・kichijojiBlocksNorth/South.ts・kichijojiInfra.ts・kichijojiMap.ts 更新）、public/sw.js の CACHE_NAME を eft-tokyo-v22 に更新
+・検証済み: npm run build エラー0（831 modules, 10.92s, index-B49QsCo7.js 1,218.17 kB, index-C45tgbQb.css 87.26 kB）。.github/workflows/ 無変更・一時ZIP混入なし
+・公開URL: https://mamyxmamy.github.io/escape-from-tokyo/?v=22 （キャッシュ回避URL）
 ```
